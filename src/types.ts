@@ -1,0 +1,84 @@
+export type FieldType = 'text' | 'number' | 'rating' | 'date' | 'select' | 'checkbox';
+
+export interface FieldDef {
+  id: string;
+  label: string;
+  type: FieldType;
+  options?: string[];
+  required?: boolean;
+  quick?: boolean;
+  unit?: string;
+  withTime?: boolean;
+  placeholder?: string;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+  secret: boolean;
+  builtin?: string;
+  sort: number;
+  fields: FieldDef[];
+}
+
+export type Value = string | number | boolean;
+
+export interface Entry {
+  id: string;
+  categoryId: string;
+  createdAt: number;
+  updatedAt: number;
+  pinned: boolean;
+  values: Record<string, Value>;
+}
+
+export interface StoredCategory {
+  id: string;
+  secret: boolean;
+  sort: number;
+  builtin?: string;
+  name?: string;
+  icon?: string;
+  color?: string;
+  fields?: FieldDef[];
+  iv?: string;
+  ct?: string;
+}
+
+export interface StoredEntry {
+  id: string;
+  categoryId: string;
+  secret: boolean;
+  createdAt: number;
+  updatedAt: number;
+  pinned?: boolean;
+  values?: Record<string, Value>;
+  iv?: string;
+  ct?: string;
+}
+
+export interface Settings {
+  v: 1;
+  saltB64: string;
+  verifierB64: string;
+  iterations: number;
+  idleMs: number;
+  hideLockMs: number;
+  seeded: boolean;
+}
+
+export interface Lockout {
+  fails: number;
+  until: number;
+}
+
+export interface BackupPlain {
+  magic: 'hibi-note';
+  v: 1;
+  exportedAt: number;
+  prefs: { idleMs: number; hideLockMs: number };
+  categories: Category[];
+  entries: Entry[];
+}

@@ -1,0 +1,141 @@
+import { decryptJson, encryptJson } from './crypto';
+import type { Category, Entry, FieldDef, StoredCategory, StoredEntry } from './types';
+
+interface SecretCategoryPayload {
+  name: string;
+  icon: string;
+  color: string;
+  fields: FieldDef[];
+  builtin?: string;
+}
+
+interface SecretEntryPayload {
+  createdAt: number;
+  updatedAt: number;
+  pinned: boolean;
+  values: Record<string, Entry['values'][string]>;
+}
+
+export function categoryToStored(cat: Category): StoredCategory {
+  return {
+    id: cat.id,
+    secret: false,
+    sort: cat.sort,
+    builtin: cat.builtin,
+    name: cat.name,
+    icon: cat.icon,
+    color: cat.color,
+    fields: cat.fields,
+  };
+}
+
+export async function encryptCategory(cat: Category, key: CryptoKey): Promise<StoredCategory> {
+  const payload: SecretCategoryPayload = {
+    name: cat.name,
+    icon: cat.icon,
+    color: cat.color,
+    fields: cat.fields,
+    builtin: cat.builtin,
+  };
+  const sealed = await encryptJson(payload, key);
+  return { id: cat.id, secret: true, sort: cat.sort, iv: sealed.iv, ct: sealed.ct };
+}
+
+export async function decryptCategory(stored: StoredCategory, key: CryptoKey | null): Promise<Category> {
+  if (!stored.secret) {
+    return {
+      id: stored.id,
+      name: stored.name || 'カテゴリ',
+      icon: stored.icon || '📝',
+      color: stored.color || '#E07A5F',
+      secret: false,
+      builtin: stored.builtin,
+      sort: stored.sort,
+      fields: stored.fields ?? [],
+    };
+  }
+  if (!key || !stored.iv || !stored.ct) throw new Error('locked');
+  const payload = await decryptJson<SecretCategoryPayload>(stored.iv, stored.ct, key);
+  return {
+    id: stored.id,
+    name: payload.name,
+    icon: payload.icon,
+    color: payload.color,
+    secret: true,
+    builtin: payload.builtin,
+    sort: stored.sort,
+    fields: payload.fields ?? [],
+  };
+}
+
+export function entryToStored(entry: Entry): StoredEntry {
+  return {
+    id: entry.id,
+    categoryId: entry.categoryId,
+    secret: false,
+    createdAt: entry.createdAt,
+    updatedAt: entry.updatedAt,
+    pinned: entry.pinned,
+    values: entry.values,
+  };
+}
+
+export async function encryptEntry(entry: Entry, key: CryptoKey): Promise<StoredEntry> {
+  const payload: SecretEntryPayload = {
+    createdAt: entry.createdAt,
+    updatedAt: entry.updatedAt,
+    pinned: entry.pinned,
+    values: entry.values,
+  };
+  const sealed = await encryptJson(payload, key);
+  return {
+    id: entry.id,
+    categoryId: entry.categoryId,
+    secret: true,
+    createdAt: 0,
+    updatedAt: 0,
+    iv: sealed.iv,
+    ct: sealed.ct,
+  };
+}
+
+export async function decryptEntry(stored: StoredEntry, key: CryptoKey | null): Promise<Entry> {
+  if (!stored.secret) {
+    return {
+      id: stored.id,
+      categoryId: stored.categoryId,
+      createdAt: stored.createdAt,
+      updatedAt: stored.updatedAt,
+      pinned: !!stored.pinned,
+      values: stored.values ?? {},
+    };
+  }
+  if (!key || !stored.iv || !stored.ct) throw new Error('locked');
+  const payload = await decryptJson<SecretEntryPayload>(stored.iv, stored.ct, key);
+  return {
+    id: stored.id,
+    categoryId: stored.categoryId,
+    createdAt: payload.createdAt,
+    updatedAt: payload.updatedAt,
+    pinned: !!payload.pinned,
+    values: payload.values ?? {},
+  };
+}
+
+export async function materialize(
+  categories: Category[],
+  entries: Entry[],
+  key: CryptoKey,
+): Promise<{ categories: StoredCategory[]; entries: StoredEntry[] }> {
+  const secretIds = new Set(categories.filter((cat) => cat.secret).map((cat) => cat.id));
+  const storedCategories: StoredCategory[] = [];
+  for (const cat of categories) {
+    storedCategories.push(cat.secret ? await encryptCategory(cat, key) : categoryToStored(cat));
+  }
+  const storedEntries: StoredEntry[] = [];
+  for (const entry of entries) {
+    if (!categories.some((cat) => cat.id === entry.categoryId)) continue;
+    storedEntries.push(secretIds.has(entry.categoryId) ? await encryptEntry(entry, key) : entryToStored(entry));
+  }
+  return { categories: storedCategories, entries: storedEntries };
+}
