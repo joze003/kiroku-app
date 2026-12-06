@@ -1,6 +1,9 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const rawBase = process.env.VITE_BASE ?? '/kiroku-app/';
+const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+
 const csp = [
   "default-src 'self' blob: data:",
   "script-src 'self'",
@@ -15,6 +18,7 @@ const csp = [
 ].join('; ');
 
 export default defineConfig({
+  base,
   preview: {
     allowedHosts: ['.trycloudflare.com'],
   },
@@ -28,22 +32,22 @@ export default defineConfig({
         short_name: 'ひび',
         description: '日々のことをさっと残すノート',
         lang: 'ja',
-        id: '/',
-        start_url: '/',
-        scope: '/',
+        id: base,
+        start_url: base,
+        scope: base,
         display: 'standalone',
         orientation: 'portrait',
         background_color: '#FFF8F4',
         theme_color: '#FFF8F4',
         icons: [
-          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,ico}'],
-        navigateFallback: '/index.html',
+        navigateFallback: 'index.html',
         clientsClaim: true,
         skipWaiting: true,
       },

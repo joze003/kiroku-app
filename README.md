@@ -2,6 +2,11 @@
 
 A private, phone-first notebook for one person. The screen is in casual Japanese. Drinks, karaoke, events, and anything else live in one place. There is no account and no server.
 
+The official build is at <https://joze003.github.io/kiroku-app/>. Records still never leave the phone; GitHub only hosts the app code. After you open that page once, you can add it to the home screen and use it offline.
+
+Local `npm run dev` and `npm run preview` also serve the app under `/kiroku-app/`, the same path GitHub Pages uses.
+
+
 ## Privacy
 
 - Everything is stored in IndexedDB on the device.
@@ -16,10 +21,10 @@ The home-screen name is **ひび** and the icon is a notebook, so it does not ad
 
 ```bash
 npm install
-npm run dev      # http://127.0.0.1:5173
+npm run dev      # http://127.0.0.1:5173/kiroku-app/
 npm run test     # crypto, backup round-trip, stats
 npm run build
-npm run preview  # http://127.0.0.1:4173
+npm run preview  # http://127.0.0.1:4173/kiroku-app/
 npm run e2e      # build plus browser checks, including offline
 ```
 
