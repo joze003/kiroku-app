@@ -3,6 +3,21 @@ import { KDF_ITERATIONS, b64ToBytes, bufToB64, pinMaterial, timingSafeEqual } fr
 import * as db from './db';
 import { uid } from './html';
 import { BUILTINS, nowLocalDatetime, templateKey, templateLabel, todayISO } from './model';
+import {
+  afterCategoryDeleted,
+  afterCategorySaved,
+  afterEntryDeleted,
+  assignAuthor,
+  bindSyncRefresh,
+  clearTombstones,
+  forgetSync,
+  loadSyncSettings,
+  pauseSync,
+  rewrapForNewPin,
+  syncNow,
+  unlockSync,
+  withSyncLock,
+} from './sync/controller';
 import { toast } from './toast';
 import type { BackupPlain, Category, Entry, Settings, StoredCategory, Value } from './types';
 import { categoryToStored, decryptCategory, decryptEntry, encryptCategory, encryptEntry, entryToStored, materialize } from './vault';
@@ -71,6 +86,7 @@ function requireKey(): CryptoKey {
 export async function boot(): Promise<void> {
   try {
     app.settings = await db.getSettings();
+    await loadSyncSettings();
     const lockout = await db.getLockout();
     lockUi.waitUntil = lockout.until;
     lockUi.mode = app.settings ? 'unlock' : 'create';
@@ -157,6 +173,7 @@ export async function setup(pin: string, expectBackup = false): Promise<void> {
   } catch (error) {
     console.error(error);
   }
+  await unlockSync(key);
   resetIdle();
   void rememberPersist();
   emit();
@@ -191,6 +208,7 @@ export async function unlock(pin: string): Promise<'ok' | 'bad' | 'wait'> {
   lockUi.pin = '';
   lockUi.error = '';
   await reload();
+  await unlockSync(key);
   resetIdle();
   void rememberPersist();
   emit();
@@ -198,6 +216,7 @@ export async function unlock(pin: string): Promise<'ok' | 'bad' | 'wait'> {
 }
 
 export function lock(): void {
+  pauseSync();
   window.clearTimeout(idleTimer);
   window.clearTimeout(hideTimer);
   app.unlocked = false;
@@ -311,15 +330,23 @@ export async function setShowSecrets(on: boolean): Promise<void> {
   emit();
 }
 
-async function writeEntry(entry: Entry): Promise<void> {
-  const storedCategory = await db.getCategory(entry.categoryId);
-  if (!storedCategory) throw new Error('missing category');
-  const stored = storedCategory.secret ? await encryptEntry(entry, requireKey()) : entryToStored(entry);
-  await db.putEntry(stored);
-}
-
 export async function saveEntry(entry: Entry, refresh = true): Promise<void> {
-  await writeEntry(entry);
+  await withSyncLock(async () => {
+    const storedCategory = await db.getCategory(entry.categoryId);
+    if (!storedCategory) throw new Error('missing category');
+    const key = app.key;
+    const category = await decryptCategory(storedCategory, storedCategory.secret ? key : null);
+    const existing = await db.getEntry(entry.id);
+    let next = entry;
+    if (existing) {
+      const previous = await decryptEntry(existing, existing.secret ? key : null);
+      if (!next.authorId && previous.authorId) next = { ...next, authorId: previous.authorId, authorName: previous.authorName };
+    }
+    next = assignAuthor(next, category);
+    const stored = storedCategory.secret ? await encryptEntry(next, requireKey()) : entryToStored(next);
+    await db.putEntry(stored);
+  });
+  void syncNow();
   if (refresh) {
     await reload();
     emit();
@@ -329,7 +356,20 @@ export async function saveEntry(entry: Entry, refresh = true): Promise<void> {
 }
 
 export async function deleteEntry(id: string): Promise<void> {
-  await db.deleteEntry(id);
+  await withSyncLock(async () => {
+    const stored = await db.getEntry(id);
+    const storedCategory = stored ? await db.getCategory(stored.categoryId) : undefined;
+    const key = app.key;
+    let plain: Entry | undefined;
+    let category: Category | undefined;
+    if (stored && storedCategory) {
+      category = await decryptCategory(storedCategory, storedCategory.secret ? key : null);
+      plain = await decryptEntry(stored, stored.secret ? key : null);
+    }
+    await db.deleteEntry(id);
+    if (plain && category) await afterEntryDeleted(plain, category);
+  });
+  void syncNow();
   await reload();
   emit();
 }
@@ -400,49 +440,69 @@ export function recentTemplates(limit = 8): { entry: Entry; category: Category; 
 }
 
 export async function saveCategory(category: Category): Promise<void> {
-  const previous = await db.getCategory(category.id);
-  const key = requireKey();
-  const stored = category.secret ? await encryptCategory(category, key) : categoryToStored(category);
-  if (previous && previous.secret !== category.secret) {
-    const existing = await db.entriesByCategory(category.id);
-    const nextEntries = [];
-    for (const storedEntry of existing) {
-      const plain = await decryptEntry(storedEntry, storedEntry.secret ? key : null);
-      nextEntries.push(category.secret ? await encryptEntry(plain, key) : entryToStored(plain));
+  await withSyncLock(async () => {
+    const previousStored = await db.getCategory(category.id);
+    const key = requireKey();
+    const previous = previousStored ? await decryptCategory(previousStored, previousStored.secret ? key : null) : null;
+    const next: Category = { ...category, updatedAt: Date.now() };
+    const stored = next.secret ? await encryptCategory(next, key) : categoryToStored(next);
+    if (previousStored && previousStored.secret !== next.secret) {
+      const existing = await db.entriesByCategory(next.id);
+      const nextEntries = [];
+      for (const storedEntry of existing) {
+        const plain = await decryptEntry(storedEntry, storedEntry.secret ? key : null);
+        nextEntries.push(next.secret ? await encryptEntry(plain, key) : entryToStored(plain));
+      }
+      await db.putCategoryAndEntries(stored, nextEntries);
+    } else {
+      await db.putCategory(stored);
     }
-    await db.putCategoryAndEntries(stored, nextEntries);
-  } else {
-    await db.putCategory(stored);
-  }
+    await afterCategorySaved(next, previous);
+  });
+  void syncNow();
   await reload();
   emit();
 }
 
 export async function deleteCategory(id: string): Promise<void> {
-  await db.deleteCategoryCascade(id);
+  await withSyncLock(async () => {
+    const stored = await db.getCategory(id);
+    const key = requireKey();
+    const plain = stored ? await decryptCategory(stored, stored.secret ? key : null) : undefined;
+    const storedEntries = await db.entriesByCategory(id);
+    await db.deleteCategoryCascade(id);
+    if (plain) await afterCategoryDeleted(plain, storedEntries.map((entry) => entry.id));
+  });
+  void syncNow();
   await reload();
   emit();
 }
 
 export async function moveCategory(id: string, direction: -1 | 1): Promise<void> {
-  const all = (await db.listCategories()).sort((a, b) => a.sort - b.sort || a.id.localeCompare(b.id));
-  const visible = new Set(app.categories.map((category) => category.id));
-  const visibleIds = all.map((category) => category.id).filter((categoryId) => visible.has(categoryId));
-  const index = visibleIds.indexOf(id);
-  const target = index + direction;
-  if (index < 0 || target < 0 || target >= visibleIds.length) return;
-  const swap = visibleIds[index]!;
-  visibleIds[index] = visibleIds[target]!;
-  visibleIds[target] = swap;
-  let cursor = 0;
-  const order = all.map((category) => (visible.has(category.id) ? visibleIds[cursor++]! : category.id));
-  const byId = new Map(all.map((category) => [category.id, category]));
-  const rewritten = order.map((categoryId, position) => {
-    const category = byId.get(categoryId)!;
-    category.sort = (position + 1) * 10;
-    return category;
+  await withSyncLock(async () => {
+    const all = (await db.listCategories()).sort((a, b) => a.sort - b.sort || a.id.localeCompare(b.id));
+    const visible = new Set(app.categories.map((category) => category.id));
+    const visibleIds = all.map((category) => category.id).filter((categoryId) => visible.has(categoryId));
+    const index = visibleIds.indexOf(id);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= visibleIds.length) return;
+    const swap = visibleIds[index]!;
+    visibleIds[index] = visibleIds[target]!;
+    visibleIds[target] = swap;
+    let cursor = 0;
+    const order = all.map((category) => (visible.has(category.id) ? visibleIds[cursor++]! : category.id));
+    const byId = new Map(all.map((category) => [category.id, category]));
+    const now = Date.now();
+    const rewritten = order.map((categoryId, position) => {
+      const category = byId.get(categoryId)!;
+      const sort = (position + 1) * 10;
+      if (category.sort !== sort && category.sharing === 'shared') category.updatedAt = now;
+      category.sort = sort;
+      return category;
+    });
+    await db.putCategories(rewritten);
   });
-  await db.putCategories(rewritten);
+  void syncNow();
   await reload();
   emit();
 }
@@ -482,13 +542,17 @@ export async function commitImport(data: BackupPlain): Promise<void> {
   const settings = app.settings;
   const key = requireKey();
   if (!settings) throw new Error('setup');
-  settings.idleMs = data.prefs.idleMs;
-  settings.hideLockMs = data.prefs.hideLockMs;
-  settings.seeded = true;
-  const stored = await materialize(data.categories, data.entries, key);
-  await db.replaceAll(settings, stored.categories, stored.entries);
-  app.settings = settings;
-  app.showSecrets = false;
+  await withSyncLock(async () => {
+    settings.idleMs = data.prefs.idleMs;
+    settings.hideLockMs = data.prefs.hideLockMs;
+    settings.seeded = true;
+    const stored = await materialize(data.categories, data.entries, key);
+    await db.replaceAll(settings, stored.categories, stored.entries);
+    await clearTombstones();
+    app.settings = settings;
+    app.showSecrets = false;
+  });
+  void syncNow();
   await reload();
   emit();
 }
@@ -502,26 +566,29 @@ export async function changePin(current: string, next: string): Promise<'ok' | '
   const same = timingSafeEqual(b64ToBytes(check.verifierB64), b64ToBytes(settings.verifierB64));
   if (!same) return 'bad';
   if (!/^\d{4,8}$/.test(next)) return 'bad';
-  const newSalt = crypto.getRandomValues(new Uint8Array(16));
-  const created = await pinMaterial(next, newSalt, KDF_ITERATIONS);
-  const [storedCategories, storedEntries] = await Promise.all([db.listCategories(), db.listEntries()]);
-  const plainCategories: Category[] = [];
-  for (const stored of storedCategories) plainCategories.push(await decryptCategory(stored, stored.secret ? oldKey : null));
-  const plainEntries: Entry[] = [];
-  for (const stored of storedEntries) plainEntries.push(await decryptEntry(stored, stored.secret ? oldKey : null));
-  const materialized = await materialize(plainCategories, plainEntries, created.key);
-  const updated: Settings = {
-    ...settings,
-    saltB64: bufToB64(newSalt),
-    verifierB64: created.verifierB64,
-    iterations: KDF_ITERATIONS,
-  };
-  await db.replaceAll(updated, materialized.categories, materialized.entries);
-  app.settings = updated;
-  app.key = created.key;
-  await reload();
-  emit();
-  return 'ok';
+  return withSyncLock(async () => {
+    const newSalt = crypto.getRandomValues(new Uint8Array(16));
+    const created = await pinMaterial(next, newSalt, KDF_ITERATIONS);
+    const [storedCategories, storedEntries] = await Promise.all([db.listCategories(), db.listEntries()]);
+    const plainCategories: Category[] = [];
+    for (const stored of storedCategories) plainCategories.push(await decryptCategory(stored, stored.secret ? oldKey : null));
+    const plainEntries: Entry[] = [];
+    for (const stored of storedEntries) plainEntries.push(await decryptEntry(stored, stored.secret ? oldKey : null));
+    const materialized = await materialize(plainCategories, plainEntries, created.key);
+    const updated: Settings = {
+      ...settings,
+      saltB64: bufToB64(newSalt),
+      verifierB64: created.verifierB64,
+      iterations: KDF_ITERATIONS,
+    };
+    const extra = (await rewrapForNewPin(oldKey, created.key)) ?? {};
+    await db.replaceAll(updated, materialized.categories, materialized.entries, extra);
+    app.settings = updated;
+    app.key = created.key;
+    await reload();
+    emit();
+    return 'ok' as const;
+  });
 }
 
 export async function updatePrefs(partial: Pick<Settings, 'idleMs' | 'hideLockMs'>): Promise<void> {
@@ -533,7 +600,10 @@ export async function updatePrefs(partial: Pick<Settings, 'idleMs' | 'hideLockMs
 }
 
 export async function wipeAll(): Promise<void> {
-  await db.deleteDatabase();
+  await withSyncLock(async () => {
+    await forgetSync();
+    await db.deleteDatabase();
+  });
   app.settings = null;
   app.key = null;
   app.unlocked = false;
@@ -552,6 +622,12 @@ export async function wipeAll(): Promise<void> {
   lockUi.waitUntil = 0;
   emit();
 }
+
+bindSyncRefresh(async () => {
+  if (!app.unlocked) return;
+  await reload();
+  emit();
+});
 
 async function rememberPersist(): Promise<void> {
   try {

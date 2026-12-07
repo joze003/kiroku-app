@@ -12,6 +12,7 @@ import { renderInstall } from './views/install';
 import { renderLock } from './views/lock';
 import { renderMenu } from './views/menu';
 import { renderSecurity } from './views/security';
+import { renderSync } from './views/sync-view';
 import { renderStats } from './views/stats';
 import { renderTimeline } from './views/timeline';
 
@@ -175,6 +176,12 @@ export function render(): void {
         break;
       case 'security':
         mount(root, null, { kind: 'title', title: 'ロック', back: '/menu' }, renderSecurity);
+        break;
+      case 'sync':
+        mount(root, null, { kind: 'title', title: 'ふたりで共有', back: '/menu' }, (body) => renderSync(body));
+        break;
+      case 'join':
+        mount(root, null, { kind: 'title', title: '招待をうける', back: '/menu' }, (body) => renderSync(body, route.code));
         break;
       default:
         mount(root, 'home', { kind: 'home' }, renderHome);

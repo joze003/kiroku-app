@@ -4,6 +4,7 @@ import { app, setShowSecrets } from '../state';
 
 const LINKS: [string, string, string][] = [
   ['/categories', '🗂', 'カテゴリ'],
+  ['/sync', '🤝', 'ふたりで共有'],
   ['/want', '🎤', '歌いたいリスト'],
   ['/backup', '📦', 'バックアップ'],
   ['/install', '📲', 'ホーム画面に追加'],
@@ -26,7 +27,7 @@ export function renderMenu(root: HTMLElement): void {
     ).join('')}
   </div>
   <div class="callout">
-    <p>ひびノートは、この端末だけの記録。通信で記録を送ることはないよ。</p>
+    <p>記録は、まずこの端末に残る。ふたりで共有をオンにして、カテゴリを「共有」にしたものだけが、暗号化されて相手に届くよ。</p>
     <p>シークレットのカテゴリは、暗証番号から作った鍵で暗号化して保存する。表示するまで一覧や集計には出さない。</p>
     <p data-persist>${app.persisted ? 'この端末に残す許可があるよ' : 'ホーム画面に追加すると消えにくいよ'}</p>
   </div>`;

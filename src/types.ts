@@ -21,6 +21,9 @@ export interface Category {
   builtin?: string;
   sort: number;
   fields: FieldDef[];
+  /** shared leaves the device, encrypted. Absent or private stays on this phone. */
+  sharing?: 'shared' | 'private';
+  updatedAt?: number;
 }
 
 export type Value = string | number | boolean;
@@ -32,6 +35,8 @@ export interface Entry {
   updatedAt: number;
   pinned: boolean;
   values: Record<string, Value>;
+  authorId?: string;
+  authorName?: string;
 }
 
 export interface StoredCategory {
@@ -43,6 +48,8 @@ export interface StoredCategory {
   icon?: string;
   color?: string;
   fields?: FieldDef[];
+  sharing?: 'shared' | 'private';
+  updatedAt?: number;
   iv?: string;
   ct?: string;
 }
@@ -55,6 +62,8 @@ export interface StoredEntry {
   updatedAt: number;
   pinned?: boolean;
   values?: Record<string, Value>;
+  authorId?: string;
+  authorName?: string;
   iv?: string;
   ct?: string;
 }

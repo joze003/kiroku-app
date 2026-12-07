@@ -415,6 +415,30 @@ p { margin: 0; }
 .modal-actions { display: flex; gap: 8px; }
 .modal-actions .btn { flex: 1; }
 .cat-row .icon-btn { box-shadow: none; background: transparent; }
+.card-who {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: #c45b42;
+  font-size: 11px;
+  font-weight: 800;
+  vertical-align: 1px;
+}
+.invite-code {
+  margin: 4px 0 8px;
+  padding: 16px 8px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: var(--shadow);
+  text-align: center;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+.sync-status { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+.stack { display: flex; flex-direction: column; gap: 10px; margin: 8px 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
