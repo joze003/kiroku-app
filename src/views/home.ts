@@ -1,20 +1,23 @@
-import { esc, safeColor } from '../html';
+import { esc } from '../html';
 import { dayKey, occurredAt, sortedEntries, templateLabel, todayISO } from '../model';
+import { stampFor } from '../present';
 import { navigate } from '../router';
 import { app, createFromTemplate, quickAdd, recentTemplates } from '../state';
 import { toast } from '../toast';
 import type { Category } from '../types';
-import { renderEntryList } from '../ui';
+import { hiddenRow, renderEntryList } from '../ui';
 
 function quickButton(category: Category): string {
   const quick = category.fields.some((field) => field.quick && field.type === 'number');
-  const plus = quick ? '+1' : '追加';
-  return `<div class="qbtn">
-    <button type="button" class="qbtn-open" data-open="${esc(category.id)}">
-      <span class="qbtn-icon" style="background:${safeColor(category.color)}22">${esc(category.icon)}</span>
-      <span class="qbtn-label">${esc(category.name)}</span>
+  const plus = quick ? '＋1' : '＋';
+  return `<div class="stamp">
+    <button type="button" class="stamp-open" data-open="${esc(category.id)}" aria-label="${esc(category.name)}を開く">
+      <span class="k">${esc(stampFor(category))}</span>
     </button>
-    <button type="button" class="qbtn-plus" data-testid="quick-${esc(category.id)}" data-quick="${esc(category.id)}" aria-label="${esc(category.name)}を記録">${plus}</button>
+    <div class="row">
+      <button type="button" class="stamp-name" data-open="${esc(category.id)}">${esc(category.name)}</button>
+      <button type="button" class="plus" data-testid="quick-${esc(category.id)}" data-quick="${esc(category.id)}" aria-label="${esc(category.name)}を記録">${plus}</button>
+    </div>
   </div>`;
 }
 
@@ -33,16 +36,17 @@ export function renderHome(root: HTMLElement): void {
       return category ? dayKey(occurredAt(entry, category)) !== today : false;
     })
     .slice(0, 5);
+  const now = new Date();
   root.innerHTML = `<section class="section">
-      <h2>さくっと</h2>
-      <div class="quick-grid">${app.categories.map(quickButton).join('') || '<p class="hint">カテゴリがまだないよ</p>'}</div>
+      <h2>つける<small>押すとすぐ記録</small></h2>
+      <div class="stamps">${app.categories.map(quickButton).join('') || '<p class="hint">カテゴリがまだないよ</p>'}</div>
     </section>
     ${
       templates.length
-        ? `<section class="section"><h2>もう一回</h2><div class="chips">${templates
+        ? `<section class="section"><h2>もう一度</h2><div class="chips">${templates
             .map(
               (item) =>
-                `<button type="button" class="chip" data-template="${esc(item.entry.id)}"><span aria-hidden="true">${esc(item.category.icon)}</span>${esc(item.label)}</button>`,
+                `<button type="button" class="chip" data-template="${esc(item.entry.id)}"><span class="mini-stamp" aria-hidden="true">${esc(stampFor(item.category))}</span>${esc(item.label)}</button>`,
             )
             .join('')}</div></section>`
         : ''
@@ -53,17 +57,20 @@ export function renderHome(root: HTMLElement): void {
             .map((entry) => {
               const category = app.categories.find((item) => item.id === entry.categoryId);
               return category
-                ? `<button type="button" class="chip" data-template="${esc(entry.id)}">★ ${esc(category.icon)} ${esc(templateLabel(entry, category))}</button>`
+                ? `<button type="button" class="chip" data-template="${esc(entry.id)}"><span class="mini-stamp">${esc(stampFor(category))}</span>${esc(templateLabel(entry, category))}</button>`
                 : '';
             })
             .join('')}</div></section>`
         : ''
     }
-    <section class="section"><h2>きょう</h2><div id="today-list"></div></section>
+    <section class="section"><h2>きょうの頁<small>${now.getMonth() + 1}/${now.getDate()}</small></h2><div id="today-list"></div></section>
     ${earlier.length ? '<section class="section"><h2>このまえ</h2><div id="earlier-list"></div></section>' : ''}`;
   const todayList = root.querySelector<HTMLElement>('#today-list');
   const earlierList = root.querySelector<HTMLElement>('#earlier-list');
-  if (todayList) renderEntryList(todayList, todays, app.categories, 'きょうはまだ。上のボタンから残せるよ');
+  if (todayList) {
+    renderEntryList(todayList, todays, app.categories, 'きょうはまだ。上のボタンから残せるよ');
+    if (app.secretEntryCount && !app.showSecrets) todayList.insertAdjacentHTML('beforeend', hiddenRow(app.secretEntryCount));
+  }
   if (earlierList) renderEntryList(earlierList, earlier, app.categories, '');
   root.querySelectorAll<HTMLButtonElement>('[data-quick]').forEach((button) => {
     button.addEventListener('click', () => {

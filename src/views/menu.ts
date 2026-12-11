@@ -1,22 +1,39 @@
 import { esc } from '../html';
 import { navigate } from '../router';
 import { app, setShowSecrets } from '../state';
+import { setTheme, themeChoice, type ThemeChoice } from '../theme';
 
 const LINKS: [string, string, string][] = [
-  ['/categories', '🗂', 'カテゴリ'],
-  ['/sync', '🤝', 'ふたりで共有'],
-  ['/want', '🎤', '歌いたいリスト'],
-  ['/backup', '📦', 'バックアップ'],
-  ['/install', '📲', 'ホーム画面に追加'],
-  ['/security', '🔒', 'ロックと暗証番号'],
+  ['/categories', '類', 'カテゴリ'],
+  ['/sync', '共', 'ふたりで共有'],
+  ['/want', '歌', '歌いたいリスト'],
+  ['/backup', '控', 'バックアップ'],
+  ['/install', '置', 'ホーム画面に追加'],
+  ['/security', '錠', 'ロックと暗証番号'],
+];
+
+const THEMES: { id: ThemeChoice; label: string }[] = [
+  { id: 'system', label: '端末' },
+  { id: 'light', label: '昼' },
+  { id: 'dark', label: '夜' },
 ];
 
 export function renderMenu(root: HTMLElement): void {
-  root.innerHTML = `<div class="menu">
+  const current = themeChoice();
+  root.innerHTML = `<div class="theme-row">
+      <span>紙の色</span>
+      <div class="tog" role="group" aria-label="紙の色">
+        ${THEMES.map(
+          (theme) =>
+            `<button type="button" data-theme-choice="${theme.id}" aria-pressed="${current === theme.id ? 'true' : 'false'}">${theme.label}</button>`,
+        ).join('')}
+      </div>
+    </div>
+    <div class="menu">
     ${
       app.secretCategoryCount
         ? `<button type="button" class="menu-item" data-testid="secret-toggle-menu" aria-pressed="${app.showSecrets ? 'true' : 'false'}">
-            <span class="mi-icon">${app.showSecrets ? '👁' : '🙈'}</span>
+            <span class="mi-icon">${app.showSecrets ? '表' : '伏'}</span>
             <span>${app.showSecrets ? 'シークレットを隠す' : 'シークレットを表示'}</span>
           </button>`
         : ''
@@ -36,5 +53,15 @@ export function renderMenu(root: HTMLElement): void {
   });
   root.querySelector('[data-testid="secret-toggle-menu"]')?.addEventListener('click', () => {
     void setShowSecrets(!app.showSecrets);
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-theme-choice]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const choice = button.dataset.themeChoice;
+      if (choice !== 'system' && choice !== 'light' && choice !== 'dark') return;
+      setTheme(choice);
+      root.querySelectorAll<HTMLButtonElement>('[data-theme-choice]').forEach((item) => {
+        item.setAttribute('aria-pressed', item === button ? 'true' : 'false');
+      });
+    });
   });
 }

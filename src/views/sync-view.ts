@@ -165,11 +165,11 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
     const others = view.members.filter((member) => member.userId !== view.userId);
     return `<div class="callout"><p data-sync-members data-testid="sync-members">${others.length ? esc(others.map((member) => member.displayName).join('、')) + ' と共有中' : '相手の参加を待っているよ'}</p>
         <p>共有にしたカテゴリだけが届く。自分だけは、この端末から出ない。</p></div>
-      <p class="sync-status" data-sync-status data-testid="sync-status">${esc(statusLine(view))}</p>
+      <p class="sy-st" data-sync-status data-testid="sync-status">${esc(statusLine(view))}</p>
       ${showCode ? codeBlock(showCode) : ''}
       <div class="stack">
-        ${showCode ? '<button type="button" class="btn block" data-testid="sync-copy-invite">招待リンクをコピー</button>' : ''}
-        <button type="button" class="btn ghost block" data-testid="sync-now">いま同期する</button>
+        ${showCode ? '<button type="button" class="btn ghost block" data-testid="sync-copy-invite">招待</button>' : ''}
+        <button type="button" class="btn block" data-testid="sync-now">いま同期する</button>
         <button type="button" class="btn ghost block" data-testid="sync-rotate-invite">招待コードを作り直す</button>
         <button type="button" class="text-btn danger-text" data-testid="sync-leave">同期をやめる</button>
       </div>

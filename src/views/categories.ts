@@ -1,6 +1,7 @@
 import { confirmDialog } from '../dialog';
-import { esc, safeColor, uid } from '../html';
+import { esc, uid } from '../html';
 import { COLORS, ICONS, splitOptions } from '../model';
+import { stampFor, stampTone } from '../present';
 import { navigate } from '../router';
 import { app, deleteCategory, moveCategory, saveCategory, setShowSecrets } from '../state';
 import { toast } from '../toast';
@@ -24,10 +25,11 @@ export function renderCategories(root: HTMLElement): void {
   }
   <div class="list">${rows
     .map(
-      (category, index) => `<div class="card cat-row">
+      (category, index) => `<div class="cat-line">
         <button type="button" class="card-main" data-id="${esc(category.id)}">
-          <span class="card-icon" style="background:${safeColor(category.color)}22">${esc(category.icon)}</span>
-          <span class="card-body"><span class="card-title">${esc(category.name)}</span><span class="card-sub">${category.secret ? 'シークレット' : `${category.fields.length}項目`} · ${category.sharing === 'shared' ? '共有' : '自分だけ'}</span></span>
+          <span class="t"></span>
+          <span class="c ${stampTone(category)}">${esc(stampFor(category))}</span>
+          <span class="ti">${esc(category.name)}<span class="me">${category.secret ? 'シークレット' : `${category.fields.length}項目`} · ${category.sharing === 'shared' ? '共有' : '自分だけ'}</span></span>
         </button>
         <button type="button" class="icon-btn" data-move="-1" data-id="${esc(category.id)}" aria-label="上へ" ${index === 0 ? 'disabled' : ''}>↑</button>
         <button type="button" class="icon-btn" data-move="1" data-id="${esc(category.id)}" aria-label="下へ" ${index === rows.length - 1 ? 'disabled' : ''}>↓</button>
@@ -233,6 +235,8 @@ function editorHtml(draft: Category, existing: boolean): string {
   return `<label class="field" for="cat-name"><span>名前<i class="req">必須</i></span>
       <input id="cat-name" value="${esc(draft.name)}" maxlength="40" placeholder="コーヒー" />
     </label>
+    <p class="hint">印</p>
+    <p class="stamp-preview" aria-hidden="true">${esc(stampFor(draft))}</p>
     <p class="hint">アイコン</p>
     <div class="emoji-row">${ICONS.map((icon) => `<button type="button" class="emoji-pick" data-icon="${esc(icon)}" aria-pressed="${draft.icon === icon ? 'true' : 'false'}">${icon}</button>`).join('')}</div>
     <p class="hint">色</p>
@@ -242,7 +246,7 @@ function editorHtml(draft: Category, existing: boolean): string {
     <h2>項目</h2>
     ${draft.fields.map((field, index) => fieldEditor(field, index, draft.fields.length)).join('')}
     <button type="button" class="btn ghost block" data-testid="add-field">項目を追加</button>
-    <div class="form-actions"><button type="button" class="btn block" data-testid="save-category">残す</button></div>
+    <div class="form-actions"><button type="button" class="btn block" data-testid="save-category">記す</button></div>
     ${existing ? '<button type="button" class="text-btn danger-text" data-testid="delete-category">このカテゴリをけす</button>' : ''}
     <p class="pin-error" data-form-error></p>`;
 }

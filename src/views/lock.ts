@@ -33,7 +33,7 @@ function okLabel(): string {
   if (lockUi.mode === 'create' || lockUi.mode === 'restore-pin') return 'つぎへ';
   if (lockUi.mode === 'restore-confirm') return 'もどす';
   if (lockUi.mode === 'confirm') return 'はじめる';
-  return 'ひらく';
+  return '開く';
 }
 
 export function renderLock(root: HTMLElement): void {
@@ -41,16 +41,8 @@ export function renderLock(root: HTMLElement): void {
   const error = waiting ? waitText(lockUi.waitUntil) : lockUi.error;
   const dotCount = Math.max(4, lockUi.pin.length);
   root.innerHTML = `<div class="screen lock-screen">
+    <p class="spine">ひびノート<small>この端末の中だけ</small></p>
     <div class="lock-inner">
-      <div class="logo-badge" aria-hidden="true">
-        <svg viewBox="0 0 72 72">
-          <rect x="16" y="10" width="40" height="52" rx="8" fill="#FFF9F5"/>
-          <path d="M28 10v52" stroke="#F0D2C6" stroke-width="3"/>
-          <path d="M34 28h16M34 36h16M34 44h10" stroke="#E07A5F" stroke-width="2.4" stroke-linecap="round"/>
-        </svg>
-      </div>
-      <h1>ひびノート</h1>
-      <p class="lede">日々のことを、この端末に</p>
       ${lockUi.mode === 'restore' ? restoreHtml(error) : pinHtml(error, dotCount, waiting)}
     </div>
   </div>`;
@@ -61,20 +53,21 @@ export function renderLock(root: HTMLElement): void {
 function pinHtml(error: string, dotCount: number, waiting: boolean): string {
   const disabled = lockUi.busy || waiting || lockUi.pin.length < 4;
   const showRestore = lockUi.mode === 'create' || lockUi.mode === 'unlock';
-  return `<h2 class="lock-title" data-testid="lock-title">${esc(titleForMode())}</h2>
-    <p class="hint">${esc(hintForMode())}</p>
+  return `<div class="lock-copy">
+      <h2 class="lock-title" data-testid="lock-title">${esc(titleForMode())}</h2>
+      <p class="hint">${esc(hintForMode())}</p>
+    </div>
     <p class="pin-error" data-testid="pin-error" role="status">${esc(error)}</p>
     <div class="dots ${error ? 'shake' : ''}" data-testid="pin-dots">${Array.from({ length: dotCount }, (_, index) => `<i class="${index < lockUi.pin.length ? 'on' : ''}"></i>`).join('')}</div>
-    ${pinPadHtml()}
-    <button type="button" class="btn block" data-testid="pin-ok" ${disabled ? 'disabled' : ''}>${esc(okLabel())}</button>
-    ${showRestore ? '<button type="button" class="text-btn" data-testid="restore-open">バックアップからもどす</button>' : ''}`;
+    ${pinPadHtml(`<button type="button" class="key key-ok" data-testid="pin-ok" ${disabled ? 'disabled' : ''}>${esc(okLabel())}</button>`)}
+    ${showRestore ? '<button type="button" class="lockfoot" data-testid="restore-open">バックアップからもどす</button>' : ''}`;
 }
 
 function restoreHtml(error: string): string {
   return `<h2 class="lock-title" data-testid="lock-title">${esc(titleForMode())}</h2>
     <p class="hint">${esc(hintForMode())}</p>
     <p class="pin-error" data-testid="pin-error" role="status">${esc(error)}</p>
-    <label class="field">あいことば
+    <label class="field" for="restore-pass"><span>あいことば</span>
       <input id="restore-pass" data-testid="restore-pass" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" />
     </label>
     <label class="btn ghost block file-btn">ファイルを選ぶ

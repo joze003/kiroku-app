@@ -1,5 +1,6 @@
 import { esc } from './html';
-import { formatDayHeading, greeting } from './model';
+import { computeStats, dayKey, formatDayHeading, occurredAt, todayISO } from './model';
+import { monthKanji, stampFor, warekiHeading, weekdayKanji } from './present';
 import { navigate, parseHash, type Route, type TabName } from './router';
 import { app, lock, setShowSecrets } from './state';
 import { renderBackup } from './views/backup-view';
@@ -16,18 +17,14 @@ import { renderSync } from './views/sync-view';
 import { renderStats } from './views/stats';
 import { renderTimeline } from './views/timeline';
 
-type Header = { kind: 'home' } | { kind: 'title'; title: string; back?: string };
+type Header = { kind: 'home' } | { kind: 'stats' } | { kind: 'title'; title: string; back?: string };
 
-function svg(inner: string): string {
-  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
-}
-
-const TABS: { id: TabName; href: string; label: string; icon: string }[] = [
-  { id: 'home', href: '/', label: 'ホーム', icon: svg('<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/>') },
-  { id: 'timeline', href: '/timeline', label: '記録', icon: svg('<path d="M8 7h11M8 12h11M8 17h11"/><path d="M4.5 7h.01M4.5 12h.01M4.5 17h.01"/>') },
-  { id: 'calendar', href: '/calendar', label: '暦', icon: svg('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>') },
-  { id: 'stats', href: '/stats', label: '集計', icon: svg('<path d="M5 19V10M12 19V5M19 19v-7"/>') },
-  { id: 'menu', href: '/menu', label: 'メニュー', icon: svg('<circle cx="6" cy="12" r="0.8" fill="currentColor"/><circle cx="12" cy="12" r="0.8" fill="currentColor"/><circle cx="18" cy="12" r="0.8" fill="currentColor"/>') },
+const TABS: { id: TabName; href: string; label: string }[] = [
+  { id: 'home', href: '/', label: 'きょう' },
+  { id: 'timeline', href: '/timeline', label: '記録' },
+  { id: 'calendar', href: '/calendar', label: '暦' },
+  { id: 'stats', href: '/stats', label: '集計' },
+  { id: 'menu', href: '/menu', label: 'その他' },
 ];
 
 function resolve(route: Route): Route {
@@ -38,26 +35,51 @@ function resolve(route: Route): Route {
   return route;
 }
 
-function headerHtml(header: Header): string {
+function toolsHtml(): string {
   const secret =
     app.secretCategoryCount > 0
-      ? `<button type="button" class="icon-btn secret-btn" data-testid="secret-toggle" aria-pressed="${app.showSecrets ? 'true' : 'false'}">${app.showSecrets ? '表示中' : 'シークレット'}</button>`
+      ? `<button type="button" class="secret-btn" data-testid="secret-toggle" aria-pressed="${app.showSecrets ? 'true' : 'false'}">${app.showSecrets ? '表示中' : '伏せる'}</button>`
       : '';
-  const lockButton = `<button type="button" class="icon-btn" data-testid="lock-now">ロック</button>`;
-  const actions = `<div class="top-actions">${secret}${lockButton}</div>`;
-  if (header.kind === 'home') {
-    return `<header class="top"><div><p class="eyebrow">ひびノート · ${esc(formatDayHeading(Date.now()))}</p><h1>${esc(greeting())}</h1></div>${actions}</header>`;
-  }
+  const lockButton = `<button type="button" class="icon-btn" data-testid="lock-now">閉じる</button>`;
+  return `<div class="tools">${secret}${lockButton}</div>`;
+}
+
+function homeMast(): string {
+  const now = new Date();
+  const stats = computeStats(app.categories, app.entries);
+  const today = todayISO(now);
+  const todayCount = app.entries.filter((entry) => {
+    const category = app.categories.find((item) => item.id === entry.categoryId);
+    return category ? dayKey(occurredAt(entry, category)) === today : false;
+  }).length;
+  return `<header class="mast">
+      <div class="date"><div class="m">${esc(warekiHeading(now))}</div><div class="d-row"><span class="d">${now.getDate()}</span><span class="w">${esc(weekdayKanji(now))}</span></div></div>
+      ${toolsHtml()}
+    </header>
+    <p class="tally"><span>きょう ${todayCount}件</span><span>今週 ${stats.weekCount}件 ・ 今月 ${stats.monthCount}件</span></p>`;
+}
+
+function statsMast(): string {
+  const now = new Date();
+  return `<header class="mast">
+      <div class="date"><div class="m">集計</div><div class="d-row"><span class="d month-name">${esc(monthKanji(now))}</span></div></div>
+      ${toolsHtml()}
+    </header>`;
+}
+
+function headerHtml(header: Header): string {
+  if (header.kind === 'home') return homeMast();
+  if (header.kind === 'stats') return statsMast();
   const back = header.back
-    ? `<button type="button" class="icon-btn back" data-back="${esc(header.back)}" aria-label="戻る">‹</button>`
+    ? `<button type="button" class="back" data-back="${esc(header.back)}" aria-label="戻る">‹ 戻る</button>`
     : '<span class="back-spacer"></span>';
-  return `<header class="top sub">${back}<h1>${esc(header.title)}</h1>${actions}</header>`;
+  return `<header class="bar">${back}<h1>${esc(header.title)}</h1>${toolsHtml()}</header>`;
 }
 
 function tabHtml(current: TabName): string {
   return TABS.map(
     (tab) =>
-      `<button type="button" class="tab" data-testid="nav-${tab.id}" data-href="${tab.href}" ${current === tab.id ? 'aria-current="page"' : ''}>${tab.icon}<span>${tab.label}</span></button>`,
+      `<button type="button" class="tab" data-testid="nav-${tab.id}" data-href="${tab.href}" ${current === tab.id ? 'aria-current="page"' : ''}>${esc(tab.label)}</button>`,
   ).join('');
 }
 
@@ -100,7 +122,13 @@ function mount(root: HTMLElement, tab: TabName | null, header: Header, view: (bo
 function categoryTitle(id: string): string {
   const category = app.categories.find((item) => item.id === id);
   if (!category) return 'カテゴリ';
-  return `${category.icon} ${category.name}`;
+  return `${stampFor(category)} ${category.name}`;
+}
+
+function newEntryTitle(id: string): string {
+  const category = app.categories.find((item) => item.id === id);
+  if (!category) return '記録する';
+  return `${stampFor(category)}をつける`;
 }
 
 export function render(): void {
@@ -134,28 +162,30 @@ export function render(): void {
         mount(root, 'home', { kind: 'home' }, renderHome);
         break;
       case 'timeline':
-        mount(root, 'timeline', { kind: 'title', title: 'タイムライン' }, renderTimeline);
+        mount(root, 'timeline', { kind: 'title', title: '記録' }, renderTimeline);
         break;
       case 'calendar':
-        mount(root, 'calendar', { kind: 'title', title: 'カレンダー' }, renderCalendar);
+        mount(root, 'calendar', { kind: 'title', title: '暦' }, renderCalendar);
         break;
       case 'day':
         mount(root, null, { kind: 'title', title: formatDayHeading(dateFromIso(route.iso)), back: '/calendar' }, (body) => renderDay(body, route.iso));
         break;
       case 'stats':
-        mount(root, 'stats', { kind: 'title', title: '集計' }, renderStats);
+        mount(root, 'stats', { kind: 'stats' }, renderStats);
         break;
       case 'menu':
-        mount(root, 'menu', { kind: 'title', title: 'メニュー' }, renderMenu);
+        mount(root, 'menu', { kind: 'title', title: 'その他' }, renderMenu);
         break;
       case 'category':
         mount(root, null, { kind: 'title', title: categoryTitle(route.id), back: '/' }, (body) => renderCategory(body, route.id));
         break;
       case 'entry-new':
-        mount(root, null, { kind: 'title', title: '記録する', back: `/c/${route.categoryId}` }, (body) => renderForm(body, { categoryId: route.categoryId }));
+        mount(root, null, { kind: 'title', title: newEntryTitle(route.categoryId), back: `/c/${route.categoryId}` }, (body) =>
+          renderForm(body, { categoryId: route.categoryId }),
+        );
         break;
       case 'entry-edit':
-        mount(root, null, { kind: 'title', title: '編集', back: backForEntry(route.id) }, (body) => renderForm(body, { entryId: route.id }));
+        mount(root, null, { kind: 'title', title: '直す', back: backForEntry(route.id) }, (body) => renderForm(body, { entryId: route.id }));
         break;
       case 'want':
         mount(root, null, { kind: 'title', title: '歌いたい', back: '/menu' }, renderWant);
@@ -164,7 +194,7 @@ export function render(): void {
         mount(root, null, { kind: 'title', title: 'カテゴリ', back: '/menu' }, renderCategories);
         break;
       case 'category-edit':
-        mount(root, null, { kind: 'title', title: route.id === 'new' ? 'カテゴリを追加' : 'カテゴリを編集', back: '/categories' }, (body) =>
+        mount(root, null, { kind: 'title', title: route.id === 'new' ? 'カテゴリを追加' : 'カテゴリを直す', back: '/categories' }, (body) =>
           renderCategoryEdit(body, route.id),
         );
         break;

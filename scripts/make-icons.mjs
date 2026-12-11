@@ -35,30 +35,30 @@ function encodePNG(width, height, rgba) {
   return Buffer.concat([sig, chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
 }
 
-function insideRoundRect(nx, ny, x, y, w, h, r) {
-  const left = x + r;
-  const right = x + w - r;
-  const top = y + r;
-  const bottom = y + h - r;
-  if (nx >= left && nx <= right && ny >= y && ny <= y + h) return true;
-  if (ny >= top && ny <= bottom && nx >= x && nx <= x + w) return true;
-  return [[left, top], [right, top], [left, bottom], [right, bottom]].some(([cx, cy]) => (nx - cx) ** 2 + (ny - cy) ** 2 <= r * r);
-}
-
 function sample(nx, ny) {
-  let color = [246, 199, 182, 255];
-  if (insideRoundRect(nx, ny, 0.26, 0.16, 0.48, 0.68, 0.07)) color = [255, 249, 245, 255];
-  if (insideRoundRect(nx, ny, 0.56, 0.16, 0.1, 0.18, 0.03)) color = [224, 122, 95, 255];
-  const onPaper = insideRoundRect(nx, ny, 0.26, 0.16, 0.48, 0.68, 0.07);
-  if (onPaper && Math.abs(nx - 0.39) < 0.012 && ny > 0.2 && ny < 0.8) color = [236, 214, 206, 255];
-  const lines = [
-    [0.4, 0.46, 0.66],
-    [0.5, 0.46, 0.66],
-    [0.6, 0.46, 0.58],
-  ];
-  for (const [y, x0, x1] of lines) {
-    if (Math.abs(ny - y) < 0.012 && nx > x0 && nx < x1) color = [224, 122, 95, 255];
-  }
+  const paper = [243, 239, 230, 255];
+  const ink = [36, 33, 28, 255];
+  const shu = [181, 67, 46, 255];
+  let color = paper;
+  if (ny < 0.16) color = ink;
+  const x0 = 0.3;
+  const x1 = 0.66;
+  const y0 = 0.32;
+  const y1 = 0.78;
+  const stroke = 0.045;
+  const mid = (y0 + y1) / 2;
+  const across = nx >= x0 && nx <= x1;
+  const down = ny >= y0 && ny <= y1;
+  const onFrame =
+    (across && (Math.abs(ny - y0) <= stroke / 2 || Math.abs(ny - y1) <= stroke / 2 || Math.abs(ny - mid) <= stroke / 2)) ||
+    (down && (Math.abs(nx - x0) <= stroke / 2 || Math.abs(nx - x1) <= stroke / 2));
+  if (onFrame) color = ink;
+  const cx = 0.74;
+  const cy = 0.7;
+  const radius = 0.07;
+  const ring = 0.016;
+  const distance = Math.hypot(nx - cx, ny - cy);
+  if (distance <= radius && distance >= radius - ring) color = shu;
   return color;
 }
 

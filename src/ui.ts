@@ -1,17 +1,18 @@
-import { esc, safeColor } from './html';
+import { esc } from './html';
 import { entrySubtitle, entryTitle, formatTime, occurredAt } from './model';
+import { stampFor, stampTone } from './present';
 import { navigate } from './router';
 import { togglePin } from './state';
 import type { Category, Entry } from './types';
 
-export function pinPadHtml(): string {
+export function pinPadHtml(okButton: string): string {
   const key = (digit: number) =>
     `<button type="button" class="key" data-testid="pin-${digit}" data-digit="${digit}">${digit}</button>`;
-  return `<div class="pad">
+  return `<div class="genko">
     ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join('')}
-    <span></span>
+    <button type="button" class="key key-muted" data-testid="pin-del" aria-label="一文字けす">消す</button>
     ${key(0)}
-    <button type="button" class="key key-muted" data-testid="pin-del" aria-label="一文字けす">⌫</button>
+    ${okButton}
   </div>`;
 }
 
@@ -22,33 +23,68 @@ export function bindPinPad(root: ParentNode, handlers: { digit: (digit: string) 
   root.querySelector('[data-testid="pin-del"]')?.addEventListener('click', () => handlers.del());
 }
 
-function cardHtml(entry: Entry, category: Category): string {
+function figureOf(entry: Entry, category: Category): { num: string; unit: string } | null {
+  for (const field of category.fields) {
+    if (field.type !== 'number') continue;
+    const value = entry.values[field.id];
+    if (typeof value !== 'number' || value === 0) continue;
+    return { num: String(value), unit: field.unit ?? '' };
+  }
+  return null;
+}
+
+function ratingOf(entry: Entry, category: Category): number {
+  for (const field of category.fields) {
+    if (field.type !== 'rating') continue;
+    const value = entry.values[field.id];
+    if (typeof value === 'number' && value > 0) return Math.max(0, Math.min(5, Math.round(value)));
+  }
+  return 0;
+}
+
+function metaLine(entry: Entry, category: Category, figure: { num: string; unit: string } | null): string {
+  const token = figure ? `${figure.num}${figure.unit}` : '';
+  return entrySubtitle(entry, category)
+    .split(' · ')
+    .filter((part) => part && part !== token && !/^★+$/.test(part))
+    .join(' ・ ');
+}
+
+function diamonds(count: number): string {
+  if (!count) return '';
+  return `<span class="diamonds" aria-label="星${count}">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= count ? 'on' : ''}"></i>`).join('')}</span>`;
+}
+
+function rowHtml(entry: Entry, category: Category): string {
   const when = occurredAt(entry, category);
-  return `<div class="card ${category.secret ? 'is-secret' : ''}">
-    <button type="button" class="card-main" data-entry="${esc(entry.id)}">
-      <span class="card-icon" style="background:${safeColor(category.color)}22">${esc(category.icon)}</span>
-      <span class="card-body">
-        <span class="card-title">${esc(entryTitle(entry, category))}${entry.pinned ? ' <i class="pin-mark">★</i>' : ''}</span>
-        <span class="card-sub">${esc(entrySubtitle(entry, category))}${entry.authorName ? `<span class="card-who">${esc(entry.authorName)}</span>` : ''}</span>
-      </span>
-      <time>${esc(formatTime(when))}</time>
+  const figure = figureOf(entry, category);
+  const meta = metaLine(entry, category, figure);
+  const rating = ratingOf(entry, category);
+  const who = entry.authorName ? `<span class="card-who">${esc(entry.authorName)}</span>` : '';
+  const value = figure ? `${esc(figure.num)}${figure.unit ? `<small>${esc(figure.unit)}</small>` : ''}` : '';
+  return `<li class="ruled-row ${category.secret ? 'is-secret' : ''}">
+    <button type="button" class="ruled-main" data-entry="${esc(entry.id)}">
+      <span class="t">${esc(formatTime(when))}</span>
+      <span class="c ${stampTone(category)}">${esc(stampFor(category))}</span>
+      <span class="ti">${esc(entryTitle(entry, category))}${entry.pinned ? ' <i class="pin-mark">★</i>' : ''}<span class="me">${esc(meta)}${diamonds(rating)}${who}</span></span>
+      <span class="v">${value}</span>
     </button>
-    <button type="button" class="star-btn" data-pin="${esc(entry.id)}" aria-pressed="${entry.pinned ? 'true' : 'false'}" aria-label="お気に入り">${entry.pinned ? '★' : '☆'}</button>
-  </div>`;
+    <button type="button" class="pin-btn" data-pin="${esc(entry.id)}" aria-pressed="${entry.pinned ? 'true' : 'false'}" aria-label="お気に入り">${entry.pinned ? '★' : '☆'}</button>
+  </li>`;
 }
 
 export function renderEntryList(container: HTMLElement, entries: Entry[], categories: Category[], empty: string): void {
   if (!entries.length) {
-    container.innerHTML = `<div class="empty"><div class="empty-emoji" aria-hidden="true">🍃</div><p>${esc(empty)}</p></div>`;
+    container.innerHTML = `<div class="empty"><p>${esc(empty)}</p></div>`;
     return;
   }
   const byId = new Map(categories.map((category) => [category.id, category]));
-  container.innerHTML = `<div class="list">${entries
+  container.innerHTML = `<ul class="ruled">${entries
     .map((entry) => {
       const category = byId.get(entry.categoryId);
-      return category ? cardHtml(entry, category) : '';
+      return category ? rowHtml(entry, category) : '';
     })
-    .join('')}</div>`;
+    .join('')}</ul>`;
   container.querySelectorAll<HTMLButtonElement>('[data-entry]').forEach((button) => {
     button.addEventListener('click', () => navigate(`/e/${button.dataset.entry || ''}`));
   });
@@ -60,6 +96,11 @@ export function renderEntryList(container: HTMLElement, entries: Entry[], catego
   });
 }
 
-export function emptyBlock(emoji: string, text: string): string {
-  return `<div class="empty"><div class="empty-emoji" aria-hidden="true">${esc(emoji)}</div><p>${esc(text)}</p></div>`;
+export function emptyBlock(text: string): string {
+  return `<div class="empty"><p>${esc(text)}</p></div>`;
+}
+
+export function hiddenRow(count: number): string {
+  if (!count) return '';
+  return `<ul class="ruled"><li class="ruled-row hid"><div class="ruled-main"><span class="t">—</span><span class="c muted">伏</span><span class="ti">伏せた記録が ${count}件</span><span class="v"></span></div></li></ul>`;
 }
