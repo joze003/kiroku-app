@@ -50,7 +50,7 @@ export function renderLock(root: HTMLElement): void {
         </svg>
       </div>
       <h1>ひびノート</h1>
-      <p class="lede">日々のことを、この端末だけに</p>
+      <p class="lede">日々のことを、この端末に</p>
       ${lockUi.mode === 'restore' ? restoreHtml(error) : pinHtml(error, dotCount, waiting)}
     </div>
   </div>`;

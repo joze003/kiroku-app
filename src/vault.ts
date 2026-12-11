@@ -14,6 +14,16 @@ interface SecretEntryPayload {
   updatedAt: number;
   pinned: boolean;
   values: Record<string, Entry['values'][string]>;
+  authorId?: string;
+  authorName?: string;
+}
+
+function sharingOf(stored: { sharing?: 'shared' | 'private' }): 'shared' | 'private' {
+  return stored.sharing === 'shared' ? 'shared' : 'private';
+}
+
+function updatedOf(stored: { updatedAt?: number }): number {
+  return typeof stored.updatedAt === 'number' && Number.isFinite(stored.updatedAt) ? stored.updatedAt : 0;
 }
 
 export function categoryToStored(cat: Category): StoredCategory {
@@ -26,6 +36,8 @@ export function categoryToStored(cat: Category): StoredCategory {
     icon: cat.icon,
     color: cat.color,
     fields: cat.fields,
+    sharing: cat.sharing === 'shared' ? 'shared' : 'private',
+    updatedAt: cat.updatedAt ?? 0,
   };
 }
 
@@ -38,7 +50,15 @@ export async function encryptCategory(cat: Category, key: CryptoKey): Promise<St
     builtin: cat.builtin,
   };
   const sealed = await encryptJson(payload, key);
-  return { id: cat.id, secret: true, sort: cat.sort, iv: sealed.iv, ct: sealed.ct };
+  return {
+    id: cat.id,
+    secret: true,
+    sort: cat.sort,
+    sharing: cat.sharing === 'shared' ? 'shared' : 'private',
+    updatedAt: cat.updatedAt ?? 0,
+    iv: sealed.iv,
+    ct: sealed.ct,
+  };
 }
 
 export async function decryptCategory(stored: StoredCategory, key: CryptoKey | null): Promise<Category> {
@@ -52,6 +72,8 @@ export async function decryptCategory(stored: StoredCategory, key: CryptoKey | n
       builtin: stored.builtin,
       sort: stored.sort,
       fields: stored.fields ?? [],
+      sharing: sharingOf(stored),
+      updatedAt: updatedOf(stored),
     };
   }
   if (!key || !stored.iv || !stored.ct) throw new Error('locked');
@@ -65,6 +87,8 @@ export async function decryptCategory(stored: StoredCategory, key: CryptoKey | n
     builtin: payload.builtin,
     sort: stored.sort,
     fields: payload.fields ?? [],
+    sharing: sharingOf(stored),
+    updatedAt: updatedOf(stored),
   };
 }
 
@@ -77,6 +101,8 @@ export function entryToStored(entry: Entry): StoredEntry {
     updatedAt: entry.updatedAt,
     pinned: entry.pinned,
     values: entry.values,
+    authorId: entry.authorId,
+    authorName: entry.authorName,
   };
 }
 
@@ -86,6 +112,8 @@ export async function encryptEntry(entry: Entry, key: CryptoKey): Promise<Stored
     updatedAt: entry.updatedAt,
     pinned: entry.pinned,
     values: entry.values,
+    authorId: entry.authorId,
+    authorName: entry.authorName,
   };
   const sealed = await encryptJson(payload, key);
   return {
@@ -108,6 +136,8 @@ export async function decryptEntry(stored: StoredEntry, key: CryptoKey | null): 
       updatedAt: stored.updatedAt,
       pinned: !!stored.pinned,
       values: stored.values ?? {},
+      authorId: stored.authorId,
+      authorName: stored.authorName,
     };
   }
   if (!key || !stored.iv || !stored.ct) throw new Error('locked');
@@ -119,6 +149,8 @@ export async function decryptEntry(stored: StoredEntry, key: CryptoKey | null): 
     updatedAt: payload.updatedAt,
     pinned: !!payload.pinned,
     values: payload.values ?? {},
+    authorId: payload.authorId,
+    authorName: payload.authorName,
   };
 }
 

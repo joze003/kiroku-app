@@ -29,7 +29,7 @@ function cardHtml(entry: Entry, category: Category): string {
       <span class="card-icon" style="background:${safeColor(category.color)}22">${esc(category.icon)}</span>
       <span class="card-body">
         <span class="card-title">${esc(entryTitle(entry, category))}${entry.pinned ? ' <i class="pin-mark">★</i>' : ''}</span>
-        <span class="card-sub">${esc(entrySubtitle(entry, category))}</span>
+        <span class="card-sub">${esc(entrySubtitle(entry, category))}${entry.authorName ? `<span class="card-who">${esc(entry.authorName)}</span>` : ''}</span>
       </span>
       <time>${esc(formatTime(when))}</time>
     </button>

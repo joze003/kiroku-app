@@ -59,6 +59,8 @@ function normalizeCategory(raw: Partial<Category>, index: number): Category {
     builtin: raw.builtin ? String(raw.builtin).slice(0, 40) : undefined,
     sort: typeof raw.sort === 'number' && Number.isFinite(raw.sort) ? raw.sort : (index + 1) * 10,
     fields,
+    sharing: raw.sharing === 'shared' ? 'shared' : 'private',
+    updatedAt: typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0,
   };
 }
 
@@ -91,6 +93,8 @@ function normalizeEntry(raw: Partial<Entry>, index: number): Entry | null {
     updatedAt: typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) ? raw.updatedAt : now,
     pinned: !!raw.pinned,
     values,
+    authorId: typeof raw.authorId === 'string' && raw.authorId.trim() ? raw.authorId.trim().slice(0, 80) : undefined,
+    authorName: typeof raw.authorName === 'string' && raw.authorName.trim() ? raw.authorName.trim().slice(0, 40) : undefined,
   };
 }
 

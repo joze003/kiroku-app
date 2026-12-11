@@ -4,13 +4,28 @@ import { VitePWA } from 'vite-plugin-pwa';
 const rawBase = process.env.VITE_BASE ?? '/kiroku-app/';
 const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 
+function connectSrc(): string {
+  const hosts = ["'self'", 'https://*.supabase.co', 'wss://*.supabase.co'];
+  const raw = process.env.VITE_SUPABASE_URL;
+  if (raw) {
+    try {
+      const url = new URL(raw);
+      hosts.push(url.origin);
+      hosts.push(`${url.protocol === 'https:' ? 'wss' : 'ws'}://${url.host}`);
+    } catch {
+      /* an invalid build-time URL is ignored; the app can still use the settings screen */
+    }
+  }
+  return [...new Set(hosts)].join(' ');
+}
+
 const csp = [
   "default-src 'self' blob: data:",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "manifest-src 'self'",
-  "connect-src 'self'",
+  `connect-src ${connectSrc()}`,
   "worker-src 'self'",
   "base-uri 'self'",
   "form-action 'self'",

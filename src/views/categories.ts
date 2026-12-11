@@ -27,7 +27,7 @@ export function renderCategories(root: HTMLElement): void {
       (category, index) => `<div class="card cat-row">
         <button type="button" class="card-main" data-id="${esc(category.id)}">
           <span class="card-icon" style="background:${safeColor(category.color)}22">${esc(category.icon)}</span>
-          <span class="card-body"><span class="card-title">${esc(category.name)}</span><span class="card-sub">${category.secret ? 'シークレット' : `${category.fields.length}項目`}</span></span>
+          <span class="card-body"><span class="card-title">${esc(category.name)}</span><span class="card-sub">${category.secret ? 'シークレット' : `${category.fields.length}項目`} · ${category.sharing === 'shared' ? '共有' : '自分だけ'}</span></span>
         </button>
         <button type="button" class="icon-btn" data-move="-1" data-id="${esc(category.id)}" aria-label="上へ" ${index === 0 ? 'disabled' : ''}>↑</button>
         <button type="button" class="icon-btn" data-move="1" data-id="${esc(category.id)}" aria-label="下へ" ${index === rows.length - 1 ? 'disabled' : ''}>↓</button>
@@ -75,6 +75,7 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
   const read = () => {
     draft.name = root.querySelector<HTMLInputElement>('#cat-name')?.value.trim() ?? draft.name;
     draft.secret = !!root.querySelector<HTMLInputElement>('#cat-secret')?.checked;
+    draft.sharing = root.querySelector<HTMLInputElement>('#cat-share')?.checked ? 'shared' : 'private';
     const previous = new Map(draft.fields.map((field) => [field.id, field]));
     const next: FieldDef[] = [];
     root.querySelectorAll<HTMLElement>('[data-fid]').forEach((row) => {
@@ -183,6 +184,24 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
       if (error) error.textContent = '選択の項目には選択肢が必要だよ';
       return;
     }
+    const wasShared = existing?.sharing === 'shared';
+    const nowShared = draft.sharing === 'shared';
+    if (nowShared && !wasShared) {
+      const ok = await confirmDialog({
+        title: 'このカテゴリを共有する？',
+        body: '記録は合言葉で暗号化されて、相手の端末に届くよ。同期をまだオンにしていなくても、オンにしたときに送るよ。',
+        ok: '共有する',
+      });
+      if (!ok) return;
+    }
+    if (!nowShared && wasShared) {
+      const ok = await confirmDialog({
+        title: '自分だけにもどす？',
+        body: 'この端末には残るよ。相手の画面からは、このカテゴリが消える。',
+        ok: '自分だけにする',
+      });
+      if (!ok) return;
+    }
     try {
       await saveCategory(draft);
       toast('残したよ');
@@ -219,6 +238,7 @@ function editorHtml(draft: Category, existing: boolean): string {
     <p class="hint">色</p>
     <div class="color-row">${COLORS.map((color) => `<button type="button" class="color-pick" data-color="${color}" style="background:${color}" aria-pressed="${draft.color === color ? 'true' : 'false'}" aria-label="色"></button>`).join('')}</div>
     <label class="switch-row"><span>シークレット<small>一覧や集計では、表示するまで隠して暗号化する</small></span><input type="checkbox" id="cat-secret" ${draft.secret ? 'checked' : ''} /></label>
+    <label class="switch-row"><span>ふたりで共有<small>オフの「自分だけ」は、この端末から出ない</small></span><input type="checkbox" id="cat-share" data-testid="cat-share" ${draft.sharing === 'shared' ? 'checked' : ''} /></label>
     <h2>項目</h2>
     ${draft.fields.map((field, index) => fieldEditor(field, index, draft.fields.length)).join('')}
     <button type="button" class="btn ghost block" data-testid="add-field">項目を追加</button>

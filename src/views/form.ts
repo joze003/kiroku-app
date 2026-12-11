@@ -22,6 +22,7 @@ export function renderForm(root: HTMLElement, mode: { categoryId?: string; entry
     }
   }
   root.innerHTML = `<form class="entry-form" data-testid="entry-form">
+    ${existing?.authorName ? `<p class="hint" data-testid="entry-author">${esc(existing.authorName)} の記録</p>` : ''}
     ${category.fields.map((field) => fieldBlock(field, initial[field.id], selectChoices(field, app.entries.filter((entry) => entry.categoryId === category.id)))).join('')}
     <label class="checkline"><input type="checkbox" id="pin-entry" ${existing?.pinned ? 'checked' : ''}/> お気に入りにする</label>
     <div class="form-actions"><button type="submit" class="btn block" data-testid="save-entry">残す</button></div>

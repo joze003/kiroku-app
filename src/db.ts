@@ -1,3 +1,4 @@
+import { SYNC_SETTINGS_KEY, SYNC_TOMBSTONES_KEY } from './sync/types';
 import type { Lockout, Settings, StoredCategory, StoredEntry } from './types';
 
 const DB_NAME = 'hibi-note';
@@ -168,7 +169,12 @@ export async function deleteCategoryCascade(id: string): Promise<void> {
   await transactionDone(tx);
 }
 
-export async function replaceAll(settings: Settings, categories: StoredCategory[], entries: StoredEntry[]): Promise<void> {
+export async function replaceAll(
+  settings: Settings,
+  categories: StoredCategory[],
+  entries: StoredEntry[],
+  extra: Record<string, unknown> = {},
+): Promise<void> {
   const db = await openDb();
   const tx = db.transaction(['kv', 'categories', 'entries'], 'readwrite');
   tx.objectStore('kv').put(settings, 'settings');
@@ -179,6 +185,37 @@ export async function replaceAll(settings: Settings, categories: StoredCategory[
   entryStore.clear();
   for (const category of categories) categoryStore.put(category);
   for (const entry of entries) entryStore.put(entry);
+  for (const [key, value] of Object.entries(extra)) tx.objectStore('kv').put(value, key);
+  await transactionDone(tx);
+}
+
+export async function applySyncBatch(batch: {
+  deleteEntryIds: string[];
+  deleteCategoryIds: string[];
+  putCategories: StoredCategory[];
+  putEntries: StoredEntry[];
+  tombstones: unknown;
+  syncSettings?: unknown;
+}): Promise<void> {
+  const db = await openDb();
+  const tx = db.transaction(['kv', 'categories', 'entries'], 'readwrite');
+  const entries = tx.objectStore('entries');
+  const categories = tx.objectStore('categories');
+  for (const id of batch.deleteEntryIds) entries.delete(id);
+  for (const id of batch.deleteCategoryIds) {
+    categories.delete(id);
+    const request = entries.index('byCategory').openCursor(IDBKeyRange.only(id));
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      cursor.delete();
+      cursor.continue();
+    };
+  }
+  for (const category of batch.putCategories) categories.put(category);
+  for (const entry of batch.putEntries) entries.put(entry);
+  tx.objectStore('kv').put(batch.tombstones, SYNC_TOMBSTONES_KEY);
+  if (batch.syncSettings !== undefined) tx.objectStore('kv').put(batch.syncSettings, SYNC_SETTINGS_KEY);
   await transactionDone(tx);
 }
 
