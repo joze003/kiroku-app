@@ -1,0 +1,65 @@
+/* 夜の手帳 — paper by day, bar counter by night. */
+:root {
+  --paper: #f3efe6;
+  --paper-2: #eae3d4;
+  --stamp: #f8f5ee;
+  --ink: #24211c;
+  --ink-2: #6a6255;
+  --ink-3: #9a9081;
+  --rule: #dcd3c2;
+  --shu: #b5432e;
+  --ai: #2f4b63;
+  --desk: #cfc8ba;
+  --danger: #9c3b32;
+  --heat-0: #e7e1d6;
+  --heat-1: #d3c4b0;
+  --heat-2: #8c7360;
+  --heat-3: #b5432e;
+  --overlay: rgba(36, 33, 28, 0.4);
+  --mincho: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif;
+  --gothic: "Zen Kaku Gothic New", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans CJK JP", sans-serif;
+  color-scheme: light;
+  accent-color: var(--shu);
+}
+
+:root[data-theme='dark'] {
+  --paper: #1a1815;
+  --paper-2: #221f1b;
+  --stamp: #211e1a;
+  --ink: #e9e2d4;
+  --ink-2: #a99f90;
+  --ink-3: #6f675b;
+  --rule: #36312a;
+  --shu: #d2674e;
+  --ai: #93adc4;
+  --desk: #0c0b09;
+  --danger: #e08a7a;
+  --heat-0: #2a2622;
+  --heat-1: #4a4036;
+  --heat-2: #8a7060;
+  --heat-3: #d2674e;
+  --overlay: rgba(0, 0, 0, 0.62);
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='system'] {
+    --paper: #1a1815;
+    --paper-2: #221f1b;
+    --stamp: #211e1a;
+    --ink: #e9e2d4;
+    --ink-2: #a99f90;
+    --ink-3: #6f675b;
+    --rule: #36312a;
+    --shu: #d2674e;
+    --ai: #93adc4;
+    --desk: #0c0b09;
+    --danger: #e08a7a;
+    --heat-0: #2a2622;
+    --heat-1: #4a4036;
+    --heat-2: #8a7060;
+    --heat-3: #d2674e;
+    --overlay: rgba(0, 0, 0, 0.62);
+    color-scheme: dark;
+  }
+}

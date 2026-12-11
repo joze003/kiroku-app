@@ -1,4 +1,5 @@
-import { esc, safeColor } from '../html';
+import { esc } from '../html';
+import { stampFor, stampTone } from '../present';
 import { entryMatches, selectChoices, sortedEntries, type RangeFilter } from '../model';
 import { navigate } from '../router';
 import { app, quickAdd, saveEntry, setPrefill } from '../state';
@@ -93,7 +94,7 @@ export function renderCategory(root: HTMLElement, id: string): void {
 export function renderWant(root: HTMLElement): void {
   const category = app.categories.find((item) => item.builtin === 'karaoke');
   if (!category) {
-    root.innerHTML = '<div class="empty"><div class="empty-emoji">🎤</div><p>カラオケのカテゴリがないよ</p></div>';
+    root.innerHTML = '<div class="empty"><p>カラオケのカテゴリがないよ</p></div>';
     return;
   }
   const wants = sortedEntries(
@@ -104,21 +105,23 @@ export function renderWant(root: HTMLElement): void {
   const list = root.querySelector<HTMLElement>('#want-list');
   if (!list) return;
   if (!wants.length) {
-    list.innerHTML = '<div class="empty"><div class="empty-emoji">🎵</div><p>歌いたい曲はまだないよ</p></div>';
+    list.innerHTML = '<div class="empty"><p>歌いたい曲はまだないよ</p></div>';
   } else {
-    list.innerHTML = `<div class="list">${wants
+    list.innerHTML = `<ul class="ruled">${wants
       .map((entry) => {
         const song = typeof entry.values.song === 'string' ? entry.values.song : '（無題）';
         const artist = typeof entry.values.artist === 'string' ? entry.values.artist : '';
-        return `<div class="card">
-          <button type="button" class="card-main" data-entry="${esc(entry.id)}">
-            <span class="card-icon" style="background:${safeColor(category.color)}22">${esc(category.icon)}</span>
-            <span class="card-body"><span class="card-title">${esc(song)}</span><span class="card-sub">${esc(artist)}</span></span>
+        return `<li class="ruled-row has-action">
+          <button type="button" class="ruled-main" data-entry="${esc(entry.id)}">
+            <span class="t"></span>
+            <span class="c ${stampTone(category)}">${esc(stampFor(category))}</span>
+            <span class="ti">${esc(song)}<span class="me">${esc(artist)}</span></span>
+            <span class="v"></span>
           </button>
           <button type="button" class="btn tiny" data-sung="${esc(entry.id)}">歌った</button>
-        </div>`;
+        </li>`;
       })
-      .join('')}</div>`;
+      .join('')}</ul>`;
   }
   root.querySelector('[data-testid="add-want"]')?.addEventListener('click', () => {
     setPrefill(category.id, { status: '歌いたい' });

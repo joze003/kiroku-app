@@ -64,8 +64,7 @@ export function renderSecurity(root: HTMLElement): void {
     root.innerHTML = `<h2 class="lock-title">${title}</h2>
       <p class="pin-error" data-testid="pin-error">${esc(error)}</p>
       <div class="dots">${Array.from({ length: dots }, (_, index) => `<i class="${index < draft.length ? 'on' : ''}"></i>`).join('')}</div>
-      ${pinPadHtml()}
-      <button type="button" class="btn block" data-testid="pin-ok" ${busy || draft.length < 4 ? 'disabled' : ''}>${busy ? 'ひらいてる…' : 'つぎへ'}</button>
+      ${pinPadHtml(`<button type="button" class="key key-ok" data-testid="pin-ok" ${busy || draft.length < 4 ? 'disabled' : ''}>${busy ? '…' : 'つぎへ'}</button>`)}
       <button type="button" class="text-btn" data-cancel>やめる</button>`;
     bindPinPad(root, {
       digit: (digit) => {

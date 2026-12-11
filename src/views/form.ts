@@ -21,11 +21,11 @@ export function renderForm(root: HTMLElement, mode: { categoryId?: string; entry
       if (field.type === 'date' && !initial[field.id]) initial[field.id] = field.withTime ? nowLocalDatetime() : todayISO();
     }
   }
-  root.innerHTML = `<form class="entry-form" data-testid="entry-form">
+  root.innerHTML = `<form class="entry-form slip" data-testid="entry-form">
     ${existing?.authorName ? `<p class="hint" data-testid="entry-author">${esc(existing.authorName)} の記録</p>` : ''}
     ${category.fields.map((field) => fieldBlock(field, initial[field.id], selectChoices(field, app.entries.filter((entry) => entry.categoryId === category.id)))).join('')}
     <label class="checkline"><input type="checkbox" id="pin-entry" ${existing?.pinned ? 'checked' : ''}/> お気に入りにする</label>
-    <div class="form-actions"><button type="submit" class="btn block" data-testid="save-entry">残す</button></div>
+    <div class="form-actions"><button type="submit" class="btn block" data-testid="save-entry">記す</button></div>
     ${existing ? '<button type="button" class="text-btn danger-text" data-testid="delete-entry">この記録をけす</button>' : ''}
     <p class="pin-error" data-form-error></p>
   </form>`;
@@ -48,6 +48,7 @@ function fieldBlock(field: FieldDef, value: Value | undefined, choices: string[]
       <button type="button" data-step="-1" data-for="${esc(field.id)}" aria-label="減らす">−</button>
       <input data-field="${esc(field.id)}" id="${esc(id)}" inputmode="decimal" value="${esc(current)}" />
       <button type="button" data-step="1" data-for="${esc(field.id)}" aria-label="増やす">＋</button>
+      ${field.unit ? `<span class="unit">${esc(field.unit)}</span>` : ''}
     </div></label>`;
   }
   if (field.type === 'rating') {
@@ -55,7 +56,7 @@ function fieldBlock(field: FieldDef, value: Value | undefined, choices: string[]
     const stars = [1, 2, 3, 4, 5]
       .map(
         (n) =>
-          `<button type="button" class="star ${n <= current ? 'on' : ''}" data-testid="rate-${esc(field.id)}-${n}" data-rate="${n}" data-for="${esc(field.id)}" aria-label="星${n}">★</button>`,
+          `<button type="button" class="star ${n <= current ? 'on' : ''}" data-testid="rate-${esc(field.id)}-${n}" data-rate="${n}" data-for="${esc(field.id)}" aria-label="星${n}"></button>`,
       )
       .join('');
     return `<div class="field">${name}<div class="stars">${stars}</div><input type="hidden" data-field="${esc(field.id)}" value="${current || ''}" /></div>`;

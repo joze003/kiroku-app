@@ -1,0 +1,39 @@
+/* Self-hosted subsets (SIL OFL). Joyo kanji, kana, and Latin.
+   Shippori Mincho B1 700/800 for headings and figures.
+   Zen Kaku Gothic New 400/500/700 for body, titles, and emphasis.
+   Rare kanji fall back to the next face in the stack. */
+@font-face {
+  font-family: "Shippori Mincho B1";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/shippori-mincho-b1-700.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Shippori Mincho B1";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("./fonts/shippori-mincho-b1-800.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Zen Kaku Gothic New";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/zen-kaku-gothic-new-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Zen Kaku Gothic New";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/zen-kaku-gothic-new-500.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Zen Kaku Gothic New";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/zen-kaku-gothic-new-700.woff2") format("woff2");
+}
