@@ -23,7 +23,7 @@ The home-screen name is **ひび** and the icon is a notebook, so it does not ad
 ```bash
 npm install
 npm run dev      # http://127.0.0.1:5173/kiroku-app/
-npm run test     # unit tests plus storage, encryption, and PIN laws
+npm run test     # unit tests, couple sync, and storage, encryption, and PIN laws
 npm run test:oracles
 npm run build
 npm run preview  # http://127.0.0.1:4173/kiroku-app/

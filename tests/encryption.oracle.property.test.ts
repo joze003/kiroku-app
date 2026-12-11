@@ -1,13 +1,17 @@
 import { b64ToBytes, decryptJson, encryptJson, importAesKey, openWithPassphrase, sealWithPassphrase } from '../src/crypto'
+import { coupleKeyFromPassphrase, openSyncPayload, sealSyncPayload } from '../src/sync/crypto'
 import { differs, oracleProperty, pass, violation, type Observation } from '@tanstack/oracles'
 import fc from 'fast-check'
+import type { Entry } from '../src/types'
 
 // Sealing a note.
 //
 // Secret records use `encryptJson` / `decryptJson`. A backup file uses
-// `sealWithPassphrase` / `openWithPassphrase`. Both have to give the text
-// back to the key that sealed it, and neither may give it to anyone else or
-// leave it readable in the stored blob.
+// `sealWithPassphrase` / `openWithPassphrase`. Couple sync seals the same
+// kind of note with `sealSyncPayload` / `openSyncPayload` under a key derived
+// from the shared passphrase. Each path has to give the text back to the key
+// that sealed it, and none may give it to anyone else or leave it readable
+// in the stored blob.
 //
 // ```ts
 // const sealed = await encryptJson(text, key)
@@ -18,24 +22,34 @@ import fc from 'fast-check'
 // const file = await sealWithPassphrase(text, passphrase, 1000)
 // openWithPassphrase(file, passphrase) // text
 // openWithPassphrase(file, passphrase + '!') // does not return text
+//
+// const shared = await sealSyncPayload({ v: 1, kind: 'entry', entry }, coupleKey)
+// openSyncPayload(shared.iv, shared.ct, coupleKey) // the same memo
+// openSyncPayload(shared.iv, shared.ct, otherCoupleKey) // does not return it
 // ```
 //
-// For every text, decrypt(encrypt(text)) is that text, with the same key and
-// with the same passphrase. A different key or passphrase does not return it.
-// When the text is at least 4 characters, or contains a character outside
-// ASCII, neither stored blob contains the text.
+// For every text, decrypt(encrypt(text)) is that text, with the same key,
+// with the same backup passphrase, and with the same couple-sync key. A
+// different key or passphrase does not return it. When the text is at least
+// 4 characters, or contains a character outside ASCII, none of the stored
+// blobs contain the text.
 //
 // Authority: README.md Privacy, "Categories marked シークレット are encrypted
-// with AES-GCM" and "Backup files are a single JSON blob encrypted with a
-// separate passphrase." tests/crypto.test.ts already requires a stored secret
-// record not to contain its memo, and a wrong backup passphrase to fail.
+// with AES-GCM", "Backup files are a single JSON blob encrypted with a
+// separate passphrase", and couple sync "rows are encrypted in the browser
+// with a passphrase the server never sees." tests/crypto.test.ts already
+// requires a stored secret record not to contain its memo, and a wrong
+// backup passphrase to fail.
 //
 // Limits: these histories use 1,000 PBKDF2 iterations so the check finishes.
-// The app's real backups and PIN use 210,000. The law is about the round trip
-// and secrecy, not the iteration count. Substring leakage is not judged for
-// ASCII shorter than 4 characters, because a short string can show up inside
-// base64 by chance. Lone surrogates are outside the generated texts. The
-// backup screen's 8-character minimum is enforced before these functions run.
+// The app's real backups, PIN, and couple-sync setup use 210,000. The law is
+// about the round trip and secrecy, not the iteration count. A couple
+// passphrase shorter than 8 characters is rejected, so those histories seal
+// the sync payload with a fixed longer passphrase. The backup seal still uses
+// the passphrase as given. Substring leakage is not judged for ASCII shorter
+// than 4 characters, because a short string can show up inside base64 by
+// chance. Lone surrogates are outside the generated texts. The backup
+// screen's 8-character minimum is enforced before these functions run.
 
 const LAW = 'sealed text stays secret'
 const ITERATIONS = 1_000
@@ -58,6 +72,9 @@ type SealView = {
   passphraseRoundTrip: Outcome
   wrongPassphrase: Outcome
   sealed: BlobView
+  coupleRoundTrip: Outcome
+  coupleWrong: Outcome
+  coupleStored: BlobView
 }
 type History = { text: NoteText; passphrase: string }
 
@@ -80,6 +97,9 @@ function model(plan: History): SealView {
     passphraseRoundTrip: revealed,
     wrongPassphrase: { status: 'rejected', name: 'PassphraseError' },
     sealed: hidden,
+    coupleRoundTrip: revealed,
+    coupleWrong: { status: 'rejected', name: 'OperationError' },
+    coupleStored: hidden,
   }
 }
 
@@ -166,6 +186,17 @@ function corruptRoundTrip(trace: ReadonlyArray<Observation>): Observation[] | un
   )
 }
 
+function corruptCoupleLeak(trace: ReadonlyArray<Observation>): Observation[] | undefined {
+  const seal = trace.find((observation) => observation.checkpoint === 'seal')
+  if (!seal) return undefined
+  const view = seal.value as SealView
+  return trace.map((observation) =>
+    observation.checkpoint === 'seal'
+      ? { checkpoint: 'seal', value: { ...view, coupleStored: { ...view.coupleStored, inJson: true, inBytes: true } } }
+      : observation,
+  )
+}
+
 function corruptLeak(trace: ReadonlyArray<Observation>): Observation[] | undefined {
   const seal = trace.find((observation) => observation.checkpoint === 'seal')
   if (!seal) return undefined
@@ -184,14 +215,17 @@ oracleProperty<History, SealView>({
     'src/crypto.ts#decryptJson',
     'src/crypto.ts#sealWithPassphrase',
     'src/crypto.ts#openWithPassphrase',
+    'src/sync/crypto.ts#coupleKeyFromPassphrase',
+    'src/sync/crypto.ts#sealSyncPayload',
+    'src/sync/crypto.ts#openSyncPayload',
   ],
   law: {
     statement:
-      'For every text, decrypt(encrypt(text)) is that text with the same key and with the same passphrase. A different key or passphrase does not return the text. When the text is at least 4 characters or contains a non-ASCII character, neither stored blob contains the text.',
+      'For every text, decrypt(encrypt(text)) is that text with the same key, with the same backup passphrase, and with the same couple-sync key. A different key or passphrase does not return the text. When the text is at least 4 characters or contains a non-ASCII character, none of the stored blobs contain the text.',
     authority:
-      'README.md Privacy: secret categories are "encrypted with AES-GCM" and a backup is "a single JSON blob encrypted with a separate passphrase." tests/crypto.test.ts rejects a stored memo that appears in the record JSON, and a wrong passphrase.',
+      'README.md Privacy: secret categories are "encrypted with AES-GCM", a backup is "a single JSON blob encrypted with a separate passphrase", and couple sync "rows are encrypted in the browser with a passphrase the server never sees."',
     limits:
-      'Histories pass 1,000 PBKDF2 iterations; production backups use 210,000. ASCII shorter than 4 characters is not checked for an accidental base64 substring. Lone surrogates and the backup screen\'s 8-character minimum are outside this law. A wrong key may reject or return other data; only returning the plaintext breaks the law.',
+      'Histories pass 1,000 PBKDF2 iterations; production backups and couple-sync setup use 210,000. A couple passphrase shorter than 8 characters is rejected by coupleKeyFromPassphrase, so those histories seal the sync payload with a fixed longer passphrase; the backup seal still uses the passphrase as given. ASCII shorter than 4 characters is not checked for an accidental base64 substring. Lone surrogates and the backup screen\'s 8-character minimum are outside this law. A wrong key may reject or return other data; only returning the plaintext breaks the law.',
   },
   histories: {
     arbitrary: historyArb,
@@ -240,7 +274,54 @@ oracleProperty<History, SealView>({
       passphraseRoundTrip = { status: 'rejected', name }
       wrongPassphrase = { status: 'rejected', name }
     }
-    const view: SealView = { roundTrip, wrongKey, stored, passphraseRoundTrip, wrongPassphrase, sealed: sealedBlob }
+    let coupleStored: BlobView = { inJson: false, inBytes: false, nonEmpty: false }
+    let coupleRoundTrip: Outcome = { status: 'rejected', name: 'not-sealed' }
+    let coupleWrong: Outcome = { status: 'rejected', name: 'not-sealed' }
+    const coupleRaw: Uint8Array[] = []
+    try {
+      const salt = crypto.getRandomValues(new Uint8Array(16))
+      const phrase = plan.passphrase.length >= 8 ? plan.passphrase : 'couple-phrase'
+      const couple = await coupleKeyFromPassphrase(phrase, salt, ITERATIONS)
+      const otherCouple = await coupleKeyFromPassphrase(`${phrase}!`, salt, ITERATIONS)
+      coupleRaw.push(couple.raw, otherCouple.raw)
+      const entry: Entry = {
+        id: 'note',
+        categoryId: 'notes',
+        createdAt: 1,
+        updatedAt: 1,
+        pinned: false,
+        values: { memo: text },
+      }
+      const shared = await sealSyncPayload({ v: 1, kind: 'entry', entry }, couple.key)
+      coupleStored = blobView(JSON.stringify(shared), shared.ct, text)
+      coupleRoundTrip = await reveal(async () => {
+        const opened = await openSyncPayload(shared.iv, shared.ct, couple.key)
+        if (opened.kind !== 'entry') return opened
+        return opened.entry.values.memo
+      })
+      coupleWrong = await reveal(async () => {
+        const opened = await openSyncPayload(shared.iv, shared.ct, otherCouple.key)
+        if (opened.kind !== 'entry') return opened
+        return opened.entry.values.memo
+      })
+    } catch (error) {
+      const name = error instanceof Error ? error.name : 'Error'
+      coupleRoundTrip = { status: 'rejected', name }
+      coupleWrong = { status: 'rejected', name }
+    } finally {
+      for (const raw of coupleRaw) raw.fill(0)
+    }
+    const view: SealView = {
+      roundTrip,
+      wrongKey,
+      stored,
+      passphraseRoundTrip,
+      wrongPassphrase,
+      sealed: sealedBlob,
+      coupleRoundTrip,
+      coupleWrong,
+      coupleStored,
+    }
     observe('seal', view)
   },
   check: (plan, observations, expected) => {
@@ -258,6 +339,8 @@ oracleProperty<History, SealView>({
       'open(seal(text)) was not the text',
     )
     if (opened) return opened
+    const shared = differs('seal', LAW, view.coupleRoundTrip, expected.coupleRoundTrip, 'open(seal(sync payload)) was not the text')
+    if (shared) return shared
     if (yieldedPlaintext(view.wrongKey, text)) {
       return violation('seal', 'a wrong key returned the plaintext', LAW, { actual: view.wrongKey, expected: 'not the plaintext' })
     }
@@ -267,10 +350,16 @@ oracleProperty<History, SealView>({
         expected: 'not the plaintext',
       })
     }
-    if (!view.stored.nonEmpty || !view.sealed.nonEmpty) {
+    if (yieldedPlaintext(view.coupleWrong, text)) {
+      return violation('seal', 'a wrong couple key returned the plaintext', LAW, {
+        actual: view.coupleWrong,
+        expected: 'not the plaintext',
+      })
+    }
+    if (!view.stored.nonEmpty || !view.sealed.nonEmpty || !view.coupleStored.nonEmpty) {
       return violation('seal', 'the ciphertext was empty', LAW, {
-        actual: { stored: view.stored.nonEmpty, sealed: view.sealed.nonEmpty },
-        expected: { stored: true, sealed: true },
+        actual: { stored: view.stored.nonEmpty, sealed: view.sealed.nonEmpty, couple: view.coupleStored.nonEmpty },
+        expected: { stored: true, sealed: true, couple: true },
       })
     }
     if (leakageChecked(text) && (view.stored.inJson || view.stored.inBytes)) {
@@ -282,6 +371,12 @@ oracleProperty<History, SealView>({
     if (leakageChecked(text) && (view.sealed.inJson || view.sealed.inBytes)) {
       return violation('seal', 'the sealed backup contains the plaintext', LAW, {
         actual: view.sealed,
+        expected: { inJson: false, inBytes: false },
+      })
+    }
+    if (leakageChecked(text) && (view.coupleStored.inJson || view.coupleStored.inBytes)) {
+      return violation('seal', 'the couple-sync ciphertext contains the plaintext', LAW, {
+        actual: view.coupleStored,
         expected: { inJson: false, inBytes: false },
       })
     }
@@ -301,6 +396,13 @@ oracleProperty<History, SealView>({
       history: { constructed: 'long text' },
       difference: 'the AES ciphertext contains the plaintext',
       corrupt: corruptLeak,
+    },
+    {
+      name: 'claims the couple-sync ciphertext contains the plaintext',
+      law: LAW,
+      history: { constructed: 'long text' },
+      difference: 'the couple-sync ciphertext contains the plaintext',
+      corrupt: corruptCoupleLeak,
     },
   ],
 })
