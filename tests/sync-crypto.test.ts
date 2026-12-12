@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { KDF_ITERATIONS, importAesKey } from '../src/crypto';
 import { coupleKeyFromPassphrase, keyCheckMatches, openSyncPayload, sealKeyCheck, sealSyncPayload, unwrapRawKey, wrapRawKey } from '../src/sync/crypto';
-import type { Category, Entry } from '../src/types';
+import type { Account, Category, Entry } from '../src/types';
+import { decryptAccount, encryptAccount } from '../src/vault';
 
 const iterations = 1_000;
 
@@ -75,6 +76,35 @@ describe('couple passphrase', () => {
     expect(opened.kind).toBe('tombstone');
     const otherPin = await importAesKey(crypto.getRandomValues(new Uint8Array(32)));
     await expect(unwrapRawKey(wrapped.iv, wrapped.ct, otherPin)).rejects.toThrow();
+    raw.fill(0);
+  });
+
+  it('seals an account with the couple key and again with the PIN key', async () => {
+    const pinKey = await importAesKey(crypto.getRandomValues(new Uint8Array(32)));
+    const { key, raw } = await coupleKeyFromPassphrase('ふたりの合言葉です', crypto.getRandomValues(new Uint8Array(16)), iterations);
+    const account: Account = {
+      id: 'acct_stream',
+      service: '配信サービス',
+      userId: 'stream@example.com',
+      password: 'Secret@Pass9',
+      url: 'https://watch.example/login',
+      note: '視聴メモABC',
+      createdAt: 10,
+      updatedAt: 10,
+      shared: true,
+    };
+    const sealed = await sealSyncPayload({ v: 1, kind: 'account', account }, key);
+    const stored = await encryptAccount(account, pinKey);
+    const blob = JSON.stringify({ sealed, stored });
+    expect(blob).not.toContain('Secret@Pass9');
+    expect(blob).not.toContain('stream@example.com');
+    expect(blob).not.toContain('配信サービス');
+    expect(blob).not.toContain('視聴メモABC');
+    const opened = await openSyncPayload(sealed.iv, sealed.ct, key);
+    expect(opened.kind).toBe('account');
+    if (opened.kind === 'account') expect(opened.account.password).toBe('Secret@Pass9');
+    expect((await decryptAccount(stored, pinKey)).password).toBe('Secret@Pass9');
+    expect((await decryptAccount(stored, pinKey)).shared).toBe(true);
     raw.fill(0);
   });
 });

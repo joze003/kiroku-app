@@ -1,4 +1,4 @@
-import type { Category, Entry } from '../types';
+import type { Account, Category, Entry } from '../types';
 import type { MergeInput, MergeResult, PushOp, Tombstone } from './types';
 
 interface Rank {
@@ -8,6 +8,10 @@ interface Rank {
 
 export function isSharedCategory(category: Category | undefined): boolean {
   return category?.sharing === 'shared';
+}
+
+export function isSharedAccount(account: { shared?: boolean } | undefined): boolean {
+  return account?.shared === true;
 }
 
 function timeOf(category: Category): number {
@@ -31,6 +35,10 @@ function cloneEntry(entry: Entry): Entry {
   return { ...entry, values: { ...entry.values } };
 }
 
+function cloneAccount(account: Account): Account {
+  return { ...account, shared: account.shared === true };
+}
+
 function tombKey(kind: Tombstone['kind'], id: string): string {
   return `${kind}:${id}`;
 }
@@ -45,16 +53,21 @@ export function mergeHousehold(input: MergeInput): MergeResult {
   for (const category of input.categories) categories.set(category.id, cloneCategory(category));
   const entries = new Map<string, Entry>();
   for (const entry of input.entries) entries.set(entry.id, cloneEntry(entry));
+  const accounts = new Map<string, Account>();
+  for (const account of input.accounts ?? []) accounts.set(account.id, cloneAccount(account));
   const tombstones = new Map<string, Tombstone>();
   for (const tomb of input.tombstones) tombstones.set(tombKey(tomb.kind, tomb.id), { ...tomb });
 
   const upsertCategories = new Set<string>();
   const upsertEntries = new Set<string>();
+  const upsertAccounts = new Set<string>();
   const deleteCategories = new Set<string>();
   const deleteEntries = new Set<string>();
+  const deleteAccounts = new Set<string>();
 
   const remoteCategories = input.remote.filter((row) => row.kind === 'category').sort((a, b) => a.updatedAt - b.updatedAt);
   const remoteEntries = input.remote.filter((row) => row.kind === 'entry').sort((a, b) => a.updatedAt - b.updatedAt);
+  const remoteAccounts = input.remote.filter((row) => row.kind === 'account').sort((a, b) => a.updatedAt - b.updatedAt);
 
   const dropTombstone = (kind: Tombstone['kind'], id: string) => {
     tombstones.delete(tombKey(kind, id));
@@ -162,10 +175,52 @@ export function mergeHousehold(input: MergeInput): MergeResult {
     }
   }
 
+  for (const remote of remoteAccounts) {
+    const remoteRank = { updatedAt: remote.updatedAt, deleted: remote.deleted };
+    if (tombstoneHolds('account', remote.id, remoteRank)) continue;
+    const local = accounts.get(remote.id);
+    if (local && !isSharedAccount(local)) continue;
+
+    if (remote.deleted) {
+      if (!local) {
+        dropTombstone('account', remote.id);
+        continue;
+      }
+      if (beats({ updatedAt: local.updatedAt, deleted: false }, remoteRank)) continue;
+      accounts.delete(remote.id);
+      deleteAccounts.add(remote.id);
+      continue;
+    }
+
+    if (!remote.account) continue;
+    const incoming = cloneAccount(remote.account);
+    incoming.id = remote.id;
+    incoming.shared = true;
+    incoming.updatedAt = remote.updatedAt;
+    if (!local) {
+      accounts.set(incoming.id, incoming);
+      upsertAccounts.add(incoming.id);
+      dropTombstone('account', remote.id);
+      continue;
+    }
+    if (beats(remoteRank, { updatedAt: local.updatedAt, deleted: false })) {
+      accounts.set(incoming.id, incoming);
+      upsertAccounts.add(incoming.id);
+      dropTombstone('account', remote.id);
+    }
+  }
+
   for (const [key, tomb] of [...tombstones]) {
     if (tomb.kind === 'category') {
       const local = categories.get(tomb.id);
       if (local && isSharedCategory(local) && beats({ updatedAt: timeOf(local), deleted: false }, { updatedAt: tomb.updatedAt, deleted: true })) {
+        tombstones.delete(key);
+      }
+      continue;
+    }
+    if (tomb.kind === 'account') {
+      const local = accounts.get(tomb.id);
+      if (local && isSharedAccount(local) && beats({ updatedAt: local.updatedAt, deleted: false }, { updatedAt: tomb.updatedAt, deleted: true })) {
         tombstones.delete(key);
       }
       continue;
@@ -199,6 +254,15 @@ export function mergeHousehold(input: MergeInput): MergeResult {
     }
   }
 
+  for (const account of accounts.values()) {
+    if (!isSharedAccount(account)) continue;
+    const remote = remoteByKey.get(tombKey('account', account.id));
+    const localRank = { updatedAt: account.updatedAt, deleted: false };
+    if (!remote || beats(localRank, { updatedAt: remote.updatedAt, deleted: remote.deleted })) {
+      push.push({ op: 'upsert', kind: 'account', id: account.id, updatedAt: account.updatedAt });
+    }
+  }
+
   for (const tomb of [...tombstones.values()]) {
     const remote = remoteByKey.get(tombKey(tomb.kind, tomb.id));
     const tombRank = { updatedAt: tomb.updatedAt, deleted: true };
@@ -218,11 +282,14 @@ export function mergeHousehold(input: MergeInput): MergeResult {
   return {
     categories: [...categories.values()],
     entries: [...entries.values()],
+    accounts: [...accounts.values()],
     tombstones: [...tombstones.values()],
     upsertCategoryIds: [...upsertCategories],
     upsertEntryIds: [...upsertEntries],
+    upsertAccountIds: [...upsertAccounts],
     deleteCategoryIds: [...deleteCategories],
     deleteEntryIds: [...deleteEntries],
+    deleteAccountIds: [...deleteAccounts],
     push,
   };
 }

@@ -1,8 +1,8 @@
-import type { Category, Entry } from '../types';
+import type { Account, Category, Entry } from '../types';
 
 export type ShareMode = 'shared' | 'private';
 
-export type RecordKind = 'category' | 'entry';
+export type RecordKind = 'category' | 'entry' | 'account';
 
 export class SyncError extends Error {
   readonly code: string;
@@ -33,6 +33,7 @@ export interface SyncTransport {
 export type SyncPayload =
   | { v: 1; kind: 'category'; category: Category }
   | { v: 1; kind: 'entry'; entry: Entry }
+  | { v: 1; kind: 'account'; account: Account }
   | { v: 1; kind: 'tombstone' };
 
 export interface Tombstone {
@@ -52,6 +53,7 @@ export interface RemotePlain {
   authorId: string;
   category?: Category;
   entry?: Entry;
+  account?: Account;
 }
 
 export interface PushOp {
@@ -65,6 +67,7 @@ export interface PushOp {
 export interface MergeInput {
   categories: Category[];
   entries: Entry[];
+  accounts?: Account[];
   tombstones: Tombstone[];
   remote: RemotePlain[];
 }
@@ -72,11 +75,14 @@ export interface MergeInput {
 export interface MergeResult {
   categories: Category[];
   entries: Entry[];
+  accounts: Account[];
   tombstones: Tombstone[];
   upsertCategoryIds: string[];
   upsertEntryIds: string[];
+  upsertAccountIds: string[];
   deleteCategoryIds: string[];
   deleteEntryIds: string[];
+  deleteAccountIds: string[];
   push: PushOp[];
 }
 

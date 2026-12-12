@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { coupleKeyFromPassphrase } from '../src/sync/crypto';
 import { runSyncCycle } from '../src/sync/engine';
 import type { CipherRecord, SyncTransport, Tombstone } from '../src/sync/types';
-import type { Category, Entry } from '../src/types';
+import type { Account, Category, Entry } from '../src/types';
 
 const iterations = 1_000;
 
@@ -281,7 +281,111 @@ describe('two clients', () => {
     expect(seenByA.entries[0]?.authorName).toBe('たろう');
     couple.raw.fill(0);
   });
+
+  it('syncs a shared login, skips a private one, and drops it after delete', async () => {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const couple = await coupleKeyFromPassphrase('ふたりの合言葉です', salt, iterations);
+    const hub = new Hub();
+    hub.members.add('user-a');
+    hub.members.add('user-b');
+    const shared = vaultAccount({ shared: true });
+    const localOnly = vaultAccount({ id: 'acct_bank', service: '銀行', userId: '00998877', password: 'Bank#Key88', shared: false });
+
+    const pushed = await runSyncCycle({
+      transport: hub.transport('user-a'),
+      key: couple.key,
+      selfId: 'user-a',
+      categories: [],
+      entries: [],
+      accounts: [shared, localOnly],
+      tombstones: [],
+    });
+    expect(pushed.pushed).toBe(1);
+    expect([...hub.rows.keys()]).toEqual(['account:acct_stream']);
+    const blob = JSON.stringify([...hub.rows.values()]);
+    expect(blob).not.toContain('Secret@Pass9');
+    expect(blob).not.toContain('Bank#Key88');
+    expect(blob).not.toContain('配信サービス');
+    expect(blob).not.toContain('stream@example.com');
+
+    const pulled = await runSyncCycle({
+      transport: hub.transport('user-b'),
+      key: couple.key,
+      selfId: 'user-b',
+      categories: [],
+      entries: [],
+      accounts: [],
+      tombstones: [],
+    });
+    expect(pulled.accounts).toHaveLength(1);
+    expect(pulled.accounts[0]?.password).toBe('Secret@Pass9');
+    expect(pulled.accounts[0]?.shared).toBe(true);
+    expect(pulled.accounts.some((item) => item.id === 'acct_bank')).toBe(false);
+
+    const edited = { ...pulled.accounts[0]!, password: 'Next@Pass1', updatedAt: 2_000, shared: true };
+    await runSyncCycle({
+      transport: hub.transport('user-b'),
+      key: couple.key,
+      selfId: 'user-b',
+      categories: [],
+      entries: [],
+      accounts: [edited],
+      tombstones: [],
+    });
+    const seen = await runSyncCycle({
+      transport: hub.transport('user-a'),
+      key: couple.key,
+      selfId: 'user-a',
+      categories: [],
+      entries: [],
+      accounts: [shared, localOnly],
+      tombstones: [],
+    });
+    expect(seen.accounts.find((item) => item.id === 'acct_stream')?.password).toBe('Next@Pass1');
+    expect(seen.accounts.find((item) => item.id === 'acct_bank')?.password).toBe('Bank#Key88');
+
+    const unshared = await runSyncCycle({
+      transport: hub.transport('user-a'),
+      key: couple.key,
+      selfId: 'user-a',
+      categories: [],
+      entries: [],
+      accounts: [{ ...seen.accounts.find((item) => item.id === 'acct_stream')!, shared: false, updatedAt: 3_000 }, localOnly],
+      tombstones: [{ kind: 'account', id: 'acct_stream', categoryId: null, updatedAt: 3_000 }],
+    });
+    expect(unshared.accounts.find((item) => item.id === 'acct_stream')?.shared).toBe(false);
+    expect(hub.rows.get('account:acct_stream')?.deletedAt).toBe(3_000);
+    expect(JSON.stringify([...hub.rows.values()])).not.toContain('Next@Pass1');
+
+    const partner = await runSyncCycle({
+      transport: hub.transport('user-b'),
+      key: couple.key,
+      selfId: 'user-b',
+      categories: [],
+      entries: [],
+      accounts: [edited],
+      tombstones: [],
+    });
+    expect(partner.accounts.find((item) => item.id === 'acct_stream')).toBeUndefined();
+    expect(partner.deleteAccountIds).toEqual(['acct_stream']);
+    couple.raw.fill(0);
+  });
 });
+
+function vaultAccount(partial: Partial<Account> = {}): Account {
+  return {
+    id: 'acct_stream',
+    service: '配信サービス',
+    userId: 'stream@example.com',
+    password: 'Secret@Pass9',
+    url: 'https://watch.example/login',
+    note: '視聴メモABC',
+    createdAt: 1_000,
+    updatedAt: 1_000,
+    shared: true,
+    ...partial,
+  };
+}
 
 function entryBase(): Entry {
   return {

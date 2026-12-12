@@ -1,5 +1,5 @@
 import { decryptJson, encryptJson } from './crypto';
-import type { Category, Entry, FieldDef, StoredCategory, StoredEntry } from './types';
+import type { Account, Category, Entry, FieldDef, StoredAccount, StoredCategory, StoredEntry } from './types';
 
 interface SecretCategoryPayload {
   name: string;
@@ -152,6 +152,54 @@ export async function decryptEntry(stored: StoredEntry, key: CryptoKey | null): 
     authorId: payload.authorId,
     authorName: payload.authorName,
   };
+}
+
+interface AccountPayload {
+  service: string;
+  userId: string;
+  password: string;
+  url: string;
+  note: string;
+  createdAt: number;
+  updatedAt: number;
+  shared?: boolean;
+}
+
+export async function encryptAccount(account: Account, key: CryptoKey): Promise<StoredAccount> {
+  const payload: AccountPayload = {
+    service: account.service,
+    userId: account.userId,
+    password: account.password,
+    url: account.url,
+    note: account.note,
+    createdAt: account.createdAt,
+    updatedAt: account.updatedAt,
+    shared: account.shared === true,
+  };
+  const sealed = await encryptJson(payload, key);
+  return { id: account.id, iv: sealed.iv, ct: sealed.ct };
+}
+
+export async function decryptAccount(stored: StoredAccount, key: CryptoKey): Promise<Account> {
+  if (!key || !stored.iv || !stored.ct) throw new Error('locked');
+  const payload = await decryptJson<AccountPayload>(stored.iv, stored.ct, key);
+  return {
+    id: stored.id,
+    service: payload.service,
+    userId: payload.userId ?? '',
+    password: payload.password ?? '',
+    url: payload.url ?? '',
+    note: payload.note ?? '',
+    createdAt: payload.createdAt,
+    updatedAt: payload.updatedAt,
+    shared: payload.shared === true,
+  };
+}
+
+export async function sealAccounts(accounts: Account[], key: CryptoKey): Promise<StoredAccount[]> {
+  const stored: StoredAccount[] = [];
+  for (const account of accounts) stored.push(await encryptAccount(account, key));
+  return stored;
 }
 
 export async function materialize(

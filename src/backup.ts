@@ -1,5 +1,6 @@
+import { sanitizeAccount } from './accounts';
 import { BackupFormatError, PassphraseError, openWithPassphrase, sealWithPassphrase } from './crypto';
-import type { BackupPlain, Category, Entry, FieldDef, FieldType, Value } from './types';
+import type { Account, BackupPlain, Category, Entry, FieldDef, FieldType, Value } from './types';
 
 const FIELD_TYPES = new Set<FieldType>(['text', 'number', 'rating', 'date', 'select', 'checkbox']);
 
@@ -117,7 +118,7 @@ export function normalizeBackup(raw: unknown): BackupPlain {
     entryIds.add(normalized.id);
     entries.push(normalized);
   });
-  return {
+  const plain: BackupPlain = {
     magic: 'hibi-note',
     v: 1,
     exportedAt: typeof data.exportedAt === 'number' ? data.exportedAt : Date.now(),
@@ -128,6 +129,27 @@ export function normalizeBackup(raw: unknown): BackupPlain {
     categories,
     entries,
   };
+  if (Object.prototype.hasOwnProperty.call(data, 'accounts')) {
+    if (!Array.isArray(data.accounts)) throw new BackupFormatError();
+    const accounts: Account[] = [];
+    const accountIds = new Set<string>();
+    data.accounts.slice(0, 400).forEach((account, index) => {
+      const normalized = sanitizeAccount(account, index);
+      if (!normalized || accountIds.has(normalized.id)) return;
+      accountIds.add(normalized.id);
+      accounts.push(normalized);
+    });
+    plain.accounts = accounts;
+  }
+  return plain;
+}
+
+/** Copy for restore dialogs. Missing section keeps the vault only during an in-app import. */
+export function accountRestoreNote(accounts: Account[] | undefined, keepsWhenMissing: boolean): string {
+  if (accounts === undefined) {
+    return keepsWhenMissing ? '' : 'アカウント帳はこのファイルにないので、空になるよ。';
+  }
+  return keepsWhenMissing ? `アカウント帳は${accounts.length}件に置き換わるよ。` : `アカウント帳は${accounts.length}件になるよ。`;
 }
 
 export async function sealBackup(data: BackupPlain, passphrase: string): Promise<string> {

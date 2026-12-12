@@ -68,6 +68,26 @@ export interface StoredEntry {
   ct?: string;
 }
 
+export interface Account {
+  id: string;
+  service: string;
+  userId: string;
+  password: string;
+  url: string;
+  note: string;
+  createdAt: number;
+  updatedAt: number;
+  /** Uploads ciphertext through couple sync. Absent on older rows means this device only. */
+  shared?: boolean;
+}
+
+/** Whole payload is inside `iv`/`ct`. IndexedDB keeps only the id. */
+export interface StoredAccount {
+  id: string;
+  iv: string;
+  ct: string;
+}
+
 export interface Settings {
   v: 1;
   saltB64: string;
@@ -90,4 +110,10 @@ export interface BackupPlain {
   prefs: { idleMs: number; hideLockMs: number };
   categories: Category[];
   entries: Entry[];
+  /**
+   * Absent on backups from before the account vault.
+   * An in-app import then leaves the vault as it is.
+   * A present array, even empty, replaces it.
+   */
+  accounts?: Account[];
 }

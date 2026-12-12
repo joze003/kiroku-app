@@ -1,11 +1,11 @@
 import { KDF_ITERATIONS, b64ToBytes, bufToB64, decryptJson, encryptJson } from '../crypto';
 import * as db from '../db';
-import type { Category, Entry } from '../types';
-import { categoryToStored, decryptCategory, decryptEntry, encryptCategory, encryptEntry, entryToStored } from '../vault';
+import type { Account, Category, Entry } from '../types';
+import { categoryToStored, decryptAccount, decryptCategory, decryptEntry, encryptAccount, encryptCategory, encryptEntry, entryToStored } from '../vault';
 import { coupleKeyFromPassphrase, keyCheckMatches, makeInviteCode, normalizeInviteCode, normalizeServerUrl, sealKeyCheck, unwrapRawKey, wrapRawKey } from './crypto';
 import { runSyncCycle, type CycleResult } from './engine';
 import { explainSyncError } from './errors';
-import { isSharedCategory } from './merge';
+import { isSharedAccount, isSharedCategory } from './merge';
 import {
   createHousehold,
   createTransport,
@@ -135,7 +135,7 @@ export async function loadSyncSettings(): Promise<void> {
   const stored = await db.kvGet<Tombstone[]>(SYNC_TOMBSTONES_KEY);
   if (!Array.isArray(stored)) return;
   for (const tomb of stored) {
-    if (!tomb || (tomb.kind !== 'category' && tomb.kind !== 'entry') || typeof tomb.id !== 'string') continue;
+    if (!tomb || (tomb.kind !== 'category' && tomb.kind !== 'entry' && tomb.kind !== 'account') || typeof tomb.id !== 'string') continue;
     if (typeof tomb.updatedAt !== 'number') continue;
     tombstones.set(`${tomb.kind}:${tomb.id}`, {
       kind: tomb.kind,
@@ -215,16 +215,19 @@ export function assignAuthor(entry: Entry, category: Category): Entry {
   return { ...entry, authorId: settings.userId, authorName: settings.displayName || 'なまえ' };
 }
 
-async function loadPlain(): Promise<{ categories: Category[]; entries: Entry[] }> {
+async function loadPlain(): Promise<{ categories: Category[]; entries: Entry[]; accounts: Account[] }> {
   const key = pinKey;
   if (!key) throw new SyncError('locked', 'ロックを開いてからにしてね');
   const storedCategories = await db.listCategories();
   const storedEntries = await db.listEntries();
+  const storedAccounts = await db.listAccounts();
   const categories: Category[] = [];
   for (const stored of storedCategories) categories.push(await decryptCategory(stored, stored.secret ? key : null));
   const entries: Entry[] = [];
   for (const stored of storedEntries) entries.push(await decryptEntry(stored, stored.secret ? key : null));
-  return { categories, entries };
+  const accounts: Account[] = [];
+  for (const stored of storedAccounts) accounts.push(await decryptAccount(stored, key));
+  return { categories, entries, accounts };
 }
 
 export async function stampUnownedShared(): Promise<void> {
@@ -257,11 +260,19 @@ async function persistCycle(result: CycleResult, nextSettings: SyncSettings): Pr
     const category = result.categories.find((item) => item.id === entry.categoryId);
     putEntries.push(category?.secret ? await encryptEntry(entry, key) : entryToStored(entry));
   }
+  const putAccounts = [];
+  for (const id of result.upsertAccountIds) {
+    const account = result.accounts.find((item) => item.id === id);
+    if (!account) continue;
+    putAccounts.push(await encryptAccount(account, key));
+  }
   await db.applySyncBatch({
     deleteEntryIds: result.deleteEntryIds,
     deleteCategoryIds: result.deleteCategoryIds,
+    deleteAccountIds: result.deleteAccountIds,
     putCategories,
     putEntries,
+    putAccounts,
     tombstones: result.tombstones,
     syncSettings: nextSettings,
   });
@@ -285,13 +296,20 @@ async function cycle(): Promise<void> {
       selfId: settings.userId,
       categories: plain.categories,
       entries: plain.entries,
+      accounts: plain.accounts,
       tombstones: [...tombstones.values()],
     });
     const next = { ...settings, lastSyncAt: result.pushFailed ? settings.lastSyncAt : Date.now() };
     if (result.pushFailed) lastError = '送信できなかった。あとで再送するよ';
     else lastError = null;
     await persistCycle(result, next);
-    const changed = result.upsertCategoryIds.length + result.upsertEntryIds.length + result.deleteCategoryIds.length + result.deleteEntryIds.length;
+    const changed =
+      result.upsertCategoryIds.length +
+      result.upsertEntryIds.length +
+      result.upsertAccountIds.length +
+      result.deleteCategoryIds.length +
+      result.deleteEntryIds.length +
+      result.deleteAccountIds.length;
     if (changed && refresh) {
       try {
         await refresh();
@@ -636,6 +654,20 @@ export async function leaveHome(): Promise<void> {
     lastError = null;
     notifyStatus();
   });
+}
+
+export async function afterAccountSaved(next: Account, previous: Account | null): Promise<void> {
+  const was = previous ? isSharedAccount(previous) : false;
+  if (was && !isSharedAccount(next)) {
+    rememberTombstones([{ kind: 'account', id: next.id, categoryId: null, updatedAt: next.updatedAt }]);
+    await saveTombstones();
+  }
+}
+
+export async function afterAccountDeleted(account: Account): Promise<void> {
+  if (!isSharedAccount(account)) return;
+  rememberTombstones([{ kind: 'account', id: account.id, categoryId: null, updatedAt: Date.now() }]);
+  await saveTombstones();
 }
 
 export async function afterCategorySaved(next: Category, previous: Category | null): Promise<void> {

@@ -1,4 +1,4 @@
-import { explainBackupError } from '../backup';
+import { accountRestoreNote, explainBackupError } from '../backup';
 import { confirmDialog } from '../dialog';
 import { esc } from '../html';
 import { app, holdBackup, lockUi, readBackup, setup, unlock, waitText } from '../state';
@@ -185,7 +185,7 @@ async function loadRestore(root: HTMLElement): Promise<void> {
     if (app.settings) {
       const ok = await confirmDialog({
         title: 'いまの記録を置き換える？',
-        body: `カテゴリ ${data.categories.length}、記録 ${data.entries.length}件になるよ。`,
+        body: `カテゴリ ${data.categories.length}、記録 ${data.entries.length}件になるよ。${accountRestoreNote(data.accounts, false)}`,
         ok: '置き換える',
         danger: true,
         okTestId: 'import-confirm',
