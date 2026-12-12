@@ -1,6 +1,7 @@
 import { confirmDialog } from '../dialog';
 import { esc } from '../html';
 import { navigate } from '../router';
+import { privateLocalCategories, saveCategory } from '../state';
 import {
   createHome,
   getSyncView,
@@ -83,6 +84,12 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
     if (mail) mail.textContent = accountEmailLine(view.email);
     const invite = root.querySelector('[data-sync-invite]');
     if (invite && view.inviteCode) invite.textContent = view.inviteCode;
+    const recovery = root.querySelector<HTMLElement>('[data-sync-recovery]');
+    if (recovery) {
+      recovery.hidden = !view.recoveryError;
+      const text = recovery.querySelector('[data-sync-recovery-error]');
+      if (text) text.textContent = view.recoveryError ?? '';
+    }
   };
 
   const paint = () => {
@@ -129,6 +136,7 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
     }
     if (phase === 'choose') {
       return `${notJoined(view)}
+        ${recoveryBanner(view, busy)}
         <div class="callout"><p>家はふたつまで。招待コードと合言葉を、相手に直接渡してね。</p></div>
         <div class="stack">
           <button type="button" class="btn block" data-testid="sync-create-household">あたらしい家をつくる</button>
@@ -150,6 +158,7 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
     }
     if (phase === 'join') {
       return `${notJoined(view)}
+        ${recoveryBanner(view, busy)}
         ${codeBlock(code)}
         <label class="field" for="sync-code"><span>招待コード</span>
           <input id="sync-code" data-testid="sync-invite-code" autocapitalize="characters" autocomplete="off" value="${esc(code)}" />
@@ -163,7 +172,9 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
     }
     if (phase === 'passphrase') {
       return `${householdCard(view)}
+        ${recoveryBanner(view, busy)}
         <div class="callout"><p>合言葉を入れると、この端末でも記録をひらける。サーバーには合言葉を送らない。わすれたら、この家から出て、あたらしくつくれる。</p></div>
+        <p class="hint" data-testid="sync-same-account-hint">同じアカウントなら、招待コードなしで合言葉を入れるだけでつながるよ。</p>
         <label class="field" for="sync-pass"><span>合言葉</span>
           <input id="sync-pass" data-testid="sync-passphrase" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(passphrase)}" />
         </label>
@@ -176,6 +187,8 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
       <p class="hint">合言葉は画面に残さない。相手には口頭で伝えてね。</p>
       <p class="sy-st" data-sync-status data-testid="sync-status">${esc(statusLine(view))}</p>
       <div class="callout"><p>カテゴリは最初から届く。自分だけにするにチェックしたものは、この端末から出ない。</p></div>
+      ${recoveryBanner(view, busy)}
+      ${privateCategoryBlock(busy)}
       <div class="stack">
         ${showCode ? '<button type="button" class="btn ghost block" data-testid="sync-copy-invite">招待</button>' : ''}
         <button type="button" class="btn block" data-testid="sync-now">いま同期する</button>
@@ -208,7 +221,11 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
           error = '確認メールを開いてから、ログインしてね';
           return;
         }
-        await recoverHousehold();
+        try {
+          await recoverHousehold();
+        } catch {
+          /* the retry button shows the failure */
+        }
         phase = signedInPhase(openedWithInvite);
       });
     });
@@ -217,7 +234,11 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
       void run(async () => {
         await loginAccount(email, password);
         password = '';
-        await recoverHousehold();
+        try {
+          await recoverHousehold();
+        } catch {
+          /* the retry button shows the failure */
+        }
         phase = signedInPhase(openedWithInvite);
         if (phase === 'passphrase' || phase === 'ready') void refreshMembers();
       });
@@ -254,14 +275,49 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
           phase = 'ready';
           void refreshMembers();
         } catch (caught) {
-          const message = caught instanceof Error ? caught.message : '';
-          if (/already in household/i.test(message)) await recoverHousehold();
-          if (getSyncView().householdId && !getSyncView().hasCoupleKey) phase = 'passphrase';
-          if (/already in household/i.test(message) && getSyncView().householdId) {
+          if (!(caught instanceof SyncError && caught.code === 'reconnect')) {
+            try {
+              await recoverHousehold();
+            } catch {
+              /* the retry button shows the failure */
+            }
+          }
+          const latest = getSyncView();
+          if (latest.householdId && latest.hasCoupleKey) {
+            passphrase = '';
+            phase = 'ready';
+            void refreshMembers();
+            return;
+          }
+          if (latest.householdId) {
+            phase = 'passphrase';
             throw new SyncError('reconnect', 'このアカウントは、もう家に入ってる。合言葉でひらいてね');
           }
           throw caught;
         }
+      });
+    });
+    root.querySelector('[data-testid="sync-recover-retry"]')?.addEventListener('click', () => {
+      void run(async () => {
+        try {
+          await recoverHousehold();
+        } catch {
+          return;
+        }
+        phase = signedInPhase(openedWithInvite);
+        if (phase === 'passphrase' || phase === 'ready') void refreshMembers();
+      });
+    });
+    root.querySelectorAll<HTMLButtonElement>('[data-share-category]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const id = button.dataset.shareCategory;
+        if (!id) return;
+        const category = privateLocalCategories().find((item) => item.id === id);
+        if (!category) return;
+        void run(async () => {
+          await saveCategory({ ...category, sharing: 'shared' });
+          toast('共有したよ');
+        });
       });
     });
     root.querySelector('[data-testid="sync-passphrase-retry"]')?.addEventListener('click', () => {
@@ -307,7 +363,7 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
     root.querySelector('[data-testid="sync-leave-household"]')?.addEventListener('click', () => {
       void confirmDialog({
         title: 'この家から出る？',
-        body: '合言葉をわすれたとき。出ると、このアカウントは家から離れる。そのあと、あたらしい家をつくれる。相手の記録は、相手の端末に残るよ。',
+        body: '合言葉をわすれたとき。出ると、このアカウントは家から離れる。同じアカウントでログインしている端末は、すべて家から離れるよ。そのあと、あたらしい家をつくれる。相手の記録は、相手の端末に残るよ。',
         ok: '出る',
         danger: true,
         okTestId: 'sync-leave-household-confirm',
@@ -322,7 +378,7 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
     root.querySelector('[data-testid="sync-leave"]')?.addEventListener('click', () => {
       void confirmDialog({
         title: '同期をやめる？',
-        body: 'この端末の記録は残る。相手の記録も、相手の端末には残るよ。',
+        body: 'この端末の記録は残る。相手の記録も、相手の端末には残るよ。同じアカウントでログインしている端末は、すべて家から離れるよ。',
         ok: 'やめる',
         danger: true,
         okTestId: 'sync-leave-confirm',
@@ -379,7 +435,11 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
     const session = await refreshSession();
     let latest = getSyncView();
     if (latest.url && latest.anonKey && session && (!latest.householdId || !latest.hasCoupleKey)) {
-      await recoverHousehold();
+      try {
+        await recoverHousehold();
+      } catch {
+        /* the retry button shows the failure */
+      }
       latest = getSyncView();
     }
     if (!latest.url || !latest.anonKey) phase = 'server';
@@ -403,6 +463,32 @@ function signedInPhase(openedWithInvite: boolean): Phase {
     hasCoupleKey: view.hasCoupleKey,
     openedWithInvite,
   });
+}
+
+function recoveryBanner(view: SyncViewState, busy: boolean): string {
+  return `<div class="stack" data-sync-recovery data-testid="sync-recovery" ${view.recoveryError ? '' : 'hidden'}>
+      <p class="pin-error" data-sync-recovery-error data-testid="sync-recovery-error">${esc(view.recoveryError ?? '')}</p>
+      <button type="button" class="btn ghost block" data-testid="sync-recover-retry" ${busy ? 'disabled' : ''}>もう一度ためす</button>
+    </div>`;
+}
+
+function privateCategoryBlock(busy: boolean): string {
+  const view = getSyncView();
+  if (!view.householdId || !view.hasCoupleKey) return '';
+  const categories = privateLocalCategories();
+  if (!categories.length) return '';
+  const rows = categories
+    .map(
+      (category) => `<div class="share-row">
+        <span class="share-name">${esc(category.icon)} ${esc(category.name)}</span>
+        <button type="button" class="btn tiny" data-testid="sync-share-category" data-share-category="${esc(category.id)}" ${busy ? 'disabled' : ''}>共有する</button>
+      </div>`,
+    )
+    .join('');
+  return `<section class="private-share" data-testid="sync-private-categories">
+      <p class="hint">自分だけになっているカテゴリ</p>
+      ${rows}
+    </section>`;
 }
 
 function intro(invite: boolean, code: string): string {

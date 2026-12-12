@@ -36,7 +36,10 @@ export function memberLine(face: HouseholdFace): string {
     .filter((member) => member.userId !== face.userId)
     .map((member) => member.displayName.trim())
     .filter(Boolean);
-  if (!names.length) return `メンバー ${count}人 · 相手の参加を待っているよ`;
+  if (!names.length) {
+    if (count === 1) return 'メンバー 1人 · 同じアカウントで他の端末からログインしても同期できるよ';
+    return `メンバー ${count}人`;
+  }
   return `メンバー ${count}人 · ${names.join('、')} と共有中`;
 }
 

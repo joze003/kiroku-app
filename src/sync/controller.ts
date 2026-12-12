@@ -38,6 +38,7 @@ let settings: SyncSettings | null = null;
 let vaultKey: CryptoKey | null = null;
 let coupleKey: CryptoKey | null = null;
 let lastError: string | null = null;
+let recoveryError: string | null = null;
 let members: HouseholdMember[] = [];
 const tombstones = new Map<string, Tombstone>();
 let refresh: (() => Promise<void>) | null = null;
@@ -58,6 +59,7 @@ export interface SyncViewState {
   hasCoupleKey: boolean;
   lastSyncAt: number | null;
   lastError: string | null;
+  recoveryError: string | null;
   pendingDeletes: number;
   online: boolean;
   members: HouseholdMember[];
@@ -163,6 +165,7 @@ export function getSyncView(): SyncViewState {
     hasCoupleKey: !!coupleKey,
     lastSyncAt: settings?.lastSyncAt ?? null,
     lastError,
+    recoveryError,
     pendingDeletes: tombstones.size,
     online,
     members: members.map((member) => ({ ...member })),
@@ -204,6 +207,43 @@ function arm(): void {
   }
 }
 
+const FOREGROUND_SYNC_MS = 3_000;
+let lastForegroundAt = 0;
+
+function restartRealtime(): void {
+  if (typeof window === 'undefined') return;
+  if (unlisten) {
+    unlisten();
+    unlisten = null;
+  }
+  if (timer) {
+    window.clearInterval(timer);
+    timer = 0;
+  }
+  arm();
+}
+
+/** iOS suspends timers and drops the Realtime socket while a PWA is backgrounded. */
+async function resumeFromForeground(): Promise<void> {
+  if (settings?.supabaseUrl && settings.supabaseAnonKey && (!settings.householdId || !coupleKey)) {
+    try {
+      const userId = await refreshSession();
+      if (userId) await recoverHousehold();
+    } catch {
+      /* recoverHousehold already recorded the error */
+    }
+  }
+  restartRealtime();
+  void syncNow();
+}
+
+function onForeground(): void {
+  const now = Date.now();
+  if (now - lastForegroundAt < FOREGROUND_SYNC_MS) return;
+  lastForegroundAt = now;
+  void resumeFromForeground();
+}
+
 export function bindSyncLifecycle(): void {
   if (typeof window === 'undefined') return;
   window.addEventListener('online', () => {
@@ -211,6 +251,11 @@ export function bindSyncLifecycle(): void {
     void syncNow();
   });
   window.addEventListener('offline', () => notifyStatus());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') onForeground();
+  });
+  window.addEventListener('pageshow', () => onForeground());
+  window.addEventListener('focus', () => onForeground());
 }
 
 export function assignAuthor(entry: Entry, category: Category): Entry {
@@ -304,7 +349,10 @@ async function cycle(): Promise<void> {
     });
     const next = { ...settings, lastSyncAt: result.pushFailed ? settings.lastSyncAt : Date.now() };
     if (result.pushFailed) lastError = '送信できなかった。あとで再送するよ';
-    else lastError = null;
+    else {
+      lastError = null;
+      recoveryError = null;
+    }
     await persistCycle(result, next);
     const changed =
       result.upsertCategoryIds.length +
@@ -347,6 +395,14 @@ export async function unlockSync(key: CryptoKey): Promise<void> {
   } else {
     coupleKey = null;
   }
+  if (!settings?.householdId && settings?.supabaseUrl && settings.supabaseAnonKey) {
+    try {
+      const userId = await refreshSession();
+      if (userId) await recoverHousehold();
+    } catch {
+      /* recoverHousehold already recorded the error */
+    }
+  }
   if (coupleKey) {
     try {
       await stampUnownedShared();
@@ -356,7 +412,7 @@ export async function unlockSync(key: CryptoKey): Promise<void> {
   }
   arm();
   notifyStatus();
-  void syncNow();
+  if (coupleKey) void syncNow();
 }
 
 export async function clearTombstones(): Promise<void> {
@@ -474,10 +530,18 @@ async function requireReadyClient(): Promise<{ client: ReturnType<typeof clientF
   return { client, userId };
 }
 
+function clearRecoveryError(): void {
+  if (!recoveryError) return;
+  if (lastError === recoveryError) lastError = null;
+  recoveryError = null;
+  notifyStatus();
+}
+
 async function adoptOwnHousehold(found: Awaited<ReturnType<typeof fetchOwnHousehold>>): Promise<void> {
   if (!found || !settings) return;
+  const hadHousehold = !!settings.householdId;
   const same = settings.householdId === found.id;
-  if (!same) coupleKey = null;
+  if (hadHousehold && !same) coupleKey = null;
   settings = {
     ...settings,
     householdId: found.id,
@@ -486,24 +550,36 @@ async function adoptOwnHousehold(found: Awaited<ReturnType<typeof fetchOwnHouseh
     kdfIterations: found.kdfIterations,
     keyCheckIv: found.keyCheckIv,
     keyCheckCt: found.keyCheckCt,
-    wrappedKeyIv: same ? settings.wrappedKeyIv : null,
-    wrappedKeyCt: same ? settings.wrappedKeyCt : null,
+    wrappedKeyIv: !hadHousehold || same ? settings.wrappedKeyIv : null,
+    wrappedKeyCt: !hadHousehold || same ? settings.wrappedKeyCt : null,
   };
   members = found.members.map((member) => ({ ...member }));
   await saveSettings();
+  clearRecoveryError();
   notifyStatus();
 }
 
 /** Copy a server household onto this device when local sync state has no house, or no couple key yet. */
 export async function recoverHousehold(): Promise<void> {
   if (!settings?.supabaseUrl || !settings.supabaseAnonKey) return;
-  if (settings.householdId && coupleKey && settings.kdfSaltB64 && settings.keyCheckIv && settings.keyCheckCt) return;
+  if (settings.householdId && coupleKey && settings.kdfSaltB64 && settings.keyCheckIv && settings.keyCheckCt) {
+    clearRecoveryError();
+    return;
+  }
   try {
     const found = await fetchOwnHousehold(clientFor(settings.supabaseUrl, settings.supabaseAnonKey));
-    if (!found) return;
+    if (!found) {
+      clearRecoveryError();
+      return;
+    }
     await adoptOwnHousehold(found);
   } catch (error) {
     console.error(error);
+    const message = explainSyncError(error);
+    recoveryError = message;
+    lastError = message;
+    notifyStatus();
+    throw error;
   }
 }
 
@@ -579,6 +655,19 @@ export async function joinHome(code: string, displayName: string, passphrase: st
   await withSyncLock(async () => {
     const { client, userId } = await requireReadyClient();
     const name = displayName.trim().slice(0, 40) || 'なまえ';
+    const existing = await fetchOwnHousehold(client);
+    if (existing) {
+      await adoptOwnHousehold(existing);
+      if (!coupleKey || !settings) {
+        throw new SyncError('reconnect', 'このアカウントは、もう家に入ってる。合言葉でひらいてね');
+      }
+      settings = { ...settings, displayName: name, userId };
+      await saveSettings();
+      await stampUnownedShared();
+      arm();
+      notifyStatus();
+      return;
+    }
     const normalized = normalizeInviteCode(code);
     if (normalized.length < 8) throw new SyncError('invite', '招待コードを確認してね');
     const row = await joinHousehold(client, normalized, name);

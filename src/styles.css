@@ -1248,6 +1248,17 @@ h2.lock-title {
   font-size: 15px;
   word-break: break-all;
 }
+.private-share { margin: 4px 0 12px; }
+.share-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.share-name { min-width: 0; font-size: 14px; }
+.share-row .btn { width: auto; flex: none; }
+[data-sync-recovery][hidden] { display: none; }
 .sync-status { color: var(--ink-2); font-size: 13px; }
 .account-form .field { grid-template-columns: 88px minmax(0, 1fr); }
 .account-form .field > span,
