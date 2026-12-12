@@ -140,7 +140,7 @@ export function render(): void {
       return;
     }
     if (app.dbError) {
-      root.innerHTML = '<div class="screen"><div class="content center-msg"><h1>ひびノート</h1><p>このブラウザでは保存できないみたい。</p></div></div>';
+      root.innerHTML = '<div class="screen"><div class="content center-msg"><h1>ひぴノート</h1><p>このブラウザでは保存できないみたい。</p></div></div>';
       return;
     }
     if (!app.unlocked) {
