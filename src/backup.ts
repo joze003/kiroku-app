@@ -3,7 +3,7 @@ import { BackupFormatError, PassphraseError, openWithPassphrase, sealWithPassphr
 import { normalizeStamp, resolveCategorySharing } from './model';
 import type { Account, BackupPlain, Category, Entry, FieldDef, FieldType, Value } from './types';
 
-const FIELD_TYPES = new Set<FieldType>(['text', 'number', 'rating', 'date', 'select', 'checkbox']);
+const FIELD_TYPES = new Set<FieldType>(['text', 'number', 'rating', 'date', 'select', 'select-add', 'checkbox']);
 
 function safeId(id: unknown, fallback: string): string {
   const cleaned = String(id ?? '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80);
@@ -25,11 +25,11 @@ function normalizeField(raw: Partial<FieldDef>, index: number): FieldDef | null 
     type: raw.type as FieldType,
   };
   if (raw.required) field.required = true;
-  if (raw.quick && ['text', 'number', 'select', 'date'].includes(field.type)) field.quick = true;
+  if (raw.quick && ['text', 'number', 'select', 'select-add', 'date'].includes(field.type)) field.quick = true;
   if (typeof raw.unit === 'string' && raw.unit.trim()) field.unit = raw.unit.trim().slice(0, 8);
   if (raw.withTime && field.type === 'date') field.withTime = true;
   if (typeof raw.placeholder === 'string' && raw.placeholder.trim()) field.placeholder = raw.placeholder.trim().slice(0, 40);
-  if (field.type === 'select' && Array.isArray(raw.options)) {
+  if ((field.type === 'select' || field.type === 'select-add') && Array.isArray(raw.options)) {
     field.options = raw.options.map((option) => String(option).trim().slice(0, 40)).filter(Boolean).slice(0, 24);
     if (!field.options.length) return null;
   }
@@ -53,7 +53,7 @@ function normalizeCategory(raw: Partial<Category>, index: number): Category {
     quickSeen = true;
   }
   if (!quickSeen) {
-    const fallback = fields.find((field) => ['text', 'number', 'select', 'date'].includes(field.type));
+    const fallback = fields.find((field) => ['text', 'number', 'select', 'select-add', 'date'].includes(field.type));
     if (fallback) fallback.quick = true;
   }
   const id = safeId(raw.id, `cat_${index}`);

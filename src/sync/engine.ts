@@ -4,7 +4,7 @@ import { mergeHousehold } from './merge';
 import type { CipherRecord, MergeResult, PushOp, RemotePlain, SyncTransport, Tombstone } from './types';
 import { SyncError } from './types';
 
-const FIELD_TYPES = new Set<FieldType>(['text', 'number', 'rating', 'date', 'select', 'checkbox']);
+const FIELD_TYPES = new Set<FieldType>(['text', 'number', 'rating', 'date', 'select', 'select-add', 'checkbox']);
 
 export interface CycleInput {
   transport: SyncTransport;
@@ -29,11 +29,11 @@ function categoryFromPayload(value: Category, id: string, updatedAt: number): Ca
     if (!FIELD_TYPES.has(field.type)) continue;
     const next: FieldDef = { id: field.id.slice(0, 80), label: field.label.slice(0, 40), type: field.type };
     if (field.required) next.required = true;
-    if (field.quick && ['text', 'number', 'select', 'date'].includes(next.type)) next.quick = true;
+    if (field.quick && ['text', 'number', 'select', 'select-add', 'date'].includes(next.type)) next.quick = true;
     if (typeof field.unit === 'string' && field.unit.trim()) next.unit = field.unit.trim().slice(0, 8);
     if (field.withTime && next.type === 'date') next.withTime = true;
     if (typeof field.placeholder === 'string' && field.placeholder.trim()) next.placeholder = field.placeholder.trim().slice(0, 40);
-    if (next.type === 'select' && Array.isArray(field.options)) {
+    if ((next.type === 'select' || next.type === 'select-add') && Array.isArray(field.options)) {
       next.options = field.options.map((option) => String(option).trim().slice(0, 40)).filter(Boolean).slice(0, 24);
       if (!next.options.length) continue;
     }
@@ -46,8 +46,8 @@ function categoryFromPayload(value: Category, id: string, updatedAt: number): Ca
     if (quickSeen) field.quick = false;
     quickSeen = true;
   }
-  if (!fields.some((field) => field.quick && ['text', 'number', 'select', 'date'].includes(field.type))) {
-    const fallback = fields.find((field) => ['text', 'number', 'select', 'date'].includes(field.type));
+  if (!fields.some((field) => field.quick && ['text', 'number', 'select', 'select-add', 'date'].includes(field.type))) {
+    const fallback = fields.find((field) => ['text', 'number', 'select', 'select-add', 'date'].includes(field.type));
     if (fallback) fallback.quick = true;
   }
   return {

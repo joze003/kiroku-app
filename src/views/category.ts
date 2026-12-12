@@ -12,7 +12,7 @@ export function renderCategory(root: HTMLElement, id: string): void {
     return;
   }
   const entries = app.entries.filter((entry) => entry.categoryId === category.id);
-  const selects = category.fields.filter((field) => field.type === 'select');
+  const selects = category.fields.filter((field) => field.type === 'select' || field.type === 'select-add');
   let query = '';
   let range: RangeFilter = 'all';
   let fav = false;

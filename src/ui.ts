@@ -65,7 +65,6 @@ function rowHtml(entry: Entry, category: Category): string {
   const who = authorName && authorName !== 'なまえ' ? `<span class="card-who">${esc(authorName)}</span>` : '';
   const value = figure ? `${esc(figure.num)}${figure.unit ? `<small>${esc(figure.unit)}</small>` : ''}` : '';
   return `<li class="ruled-row swipe-row ${category.secret ? 'is-secret' : ''}">
-    <button type="button" class="swipe-delete" data-delete="${esc(entry.id)}" aria-label="記録を削除" aria-hidden="true" tabindex="-1">削除</button>
     <div class="entry-front">
       <div class="ruled-main" role="button" tabindex="0" data-entry="${esc(entry.id)}" aria-label="${esc(entryTitle(entry, category))}">
         <span class="t">${esc(formatTime(when))}</span>
@@ -95,19 +94,12 @@ export function renderEntryList(container: HTMLElement, entries: Entry[], catego
     const front = row?.querySelector<HTMLElement>('.entry-front');
     let start: { x: number; y: number } | null = null;
     let moved = false;
-    const closeRow = () => {
-      if (!row || !front) return;
-      row.classList.remove('is-swiped', 'is-swiping');
-      front.style.transform = '';
-      const deleteButton = row.querySelector<HTMLButtonElement>('[data-delete]');
-      deleteButton?.setAttribute('aria-hidden', 'true');
-      deleteButton?.setAttribute('tabindex', '-1');
-    };
+    let ignoreClickUntil = 0;
     button.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || (event.target instanceof Element && event.target.closest('a, button'))) return;
       start = { x: event.clientX, y: event.clientY };
       moved = false;
-      if (row?.classList.contains('is-swiped')) return;
+      ignoreClickUntil = 0;
       button.setPointerCapture(event.pointerId);
     });
     button.addEventListener('pointermove', (event) => {
@@ -127,30 +119,35 @@ export function renderEntryList(container: HTMLElement, entries: Entry[], catego
       start = null;
       row?.classList.remove('is-swiping');
       if (dx <= -48 && Math.abs(dx) > Math.abs(dy)) {
-        row?.classList.add('is-swiped');
-        if (front) front.style.transform = 'translateX(-84px)';
-        const deleteButton = row?.querySelector<HTMLButtonElement>('[data-delete]');
-        deleteButton?.setAttribute('aria-hidden', 'false');
-        deleteButton?.setAttribute('tabindex', '0');
+        moved = true;
+        ignoreClickUntil = Date.now() + 700;
+        if (front) front.style.transform = 'translateX(-48px)';
+        const entry = app.entries.find((item) => item.id === button.dataset.entry);
+        if (entry) {
+          void confirmDeleteEntry(entry).then((deleted) => {
+            if (!deleted && front) front.style.transform = '';
+          });
+        } else if (front) front.style.transform = '';
       } else if (moved) {
-        closeRow();
+        if (front) front.style.transform = '';
       }
     });
     button.addEventListener('pointercancel', () => {
       start = null;
-      closeRow();
+      moved = false;
+      if (front) front.style.transform = '';
     });
     button.addEventListener('click', (event) => {
-      if (moved) {
+      if (Date.now() < ignoreClickUntil) {
         event.preventDefault();
         event.stopPropagation();
         moved = false;
         return;
       }
-      if (row?.classList.contains('is-swiped')) {
+      if (moved) {
         event.preventDefault();
         event.stopPropagation();
-        closeRow();
+        moved = false;
         return;
       }
       if (event.target instanceof Element && event.target.closest('a')) return;
@@ -161,22 +158,6 @@ export function renderEntryList(container: HTMLElement, entries: Entry[], catego
         event.preventDefault();
         navigate(`/e/${button.dataset.entry || ''}`);
       }
-    });
-  });
-  container.querySelectorAll<HTMLButtonElement>('[data-delete]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const entry = app.entries.find((item) => item.id === button.dataset.delete);
-      if (!entry) return;
-      void confirmDeleteEntry(entry).then((deleted) => {
-        if (!deleted) {
-          const row = button.closest<HTMLElement>('.swipe-row');
-          const front = row?.querySelector<HTMLElement>('.entry-front');
-          row?.classList.remove('is-swiped');
-          if (front) front.style.transform = '';
-          button.setAttribute('aria-hidden', 'true');
-          button.setAttribute('tabindex', '-1');
-        }
-      });
     });
   });
   container.querySelectorAll<HTMLButtonElement>('[data-pin]').forEach((button) => {

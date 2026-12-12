@@ -1,4 +1,4 @@
-export type FieldType = 'text' | 'number' | 'rating' | 'date' | 'select' | 'checkbox';
+export type FieldType = 'text' | 'number' | 'rating' | 'date' | 'select' | 'select-add' | 'checkbox';
 
 export interface FieldDef {
   id: string;

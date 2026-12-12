@@ -84,7 +84,7 @@ function headerHtml(header: Header): string {
   return `<header class="bar">${back}<h1>${stamp}${esc(header.title)}</h1>${toolsHtml(header.gearBack, header.action)}</header>`;
 }
 
-function tabHtml(current: TabName): string {
+function tabHtml(current: TabName | null): string {
   return TABS.map(
     (tab) =>
       `<button type="button" class="tab" data-testid="nav-${tab.id}" data-href="${tab.href}" ${current === tab.id ? 'aria-current="page"' : ''}>${esc(tab.label)}</button>`,
@@ -116,18 +116,16 @@ function mount(root: HTMLElement, tab: TabName | null, header: Header, view: (bo
   content.append(body);
   screen.append(content);
   let searchDock: HTMLElement | null = null;
-  if (tab) {
+  if (tab === 'view') {
     searchDock = document.createElement('div');
     searchDock.className = 'search-dock';
     searchDock.hidden = true;
     screen.append(searchDock);
   }
-  if (tab) {
-    const nav = document.createElement('nav');
-    nav.className = 'tabbar';
-    nav.innerHTML = tabHtml(tab);
-    screen.append(nav);
-  }
+  const nav = document.createElement('nav');
+  nav.className = 'tabbar';
+  nav.innerHTML = tabHtml(tab);
+  screen.append(nav);
   root.append(screen);
   bindChrome(root);
   view(body);

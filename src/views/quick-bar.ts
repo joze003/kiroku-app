@@ -3,7 +3,7 @@ import { chevronSvg, esc, uid } from '../html';
 import { nowLocalDatetime, todayISO } from '../model';
 import { stampFor, stampStyle, stampTone } from '../present';
 import { navigate } from '../router';
-import { app, reorderCategory, saveEntry } from '../state';
+import { app, reorderCategory, saveCategory, saveEntry } from '../state';
 import type { Category, Entry, Value } from '../types';
 
 /** 記す sits on the left for the thumb. The line and category follow it. */
@@ -32,6 +32,7 @@ export function mountQuickEntry(host: HTMLElement): void {
   const iconMode = document.documentElement.dataset.theme === 'icons';
   host.innerHTML = `<div class="quick-list">${categories.map((category) => quickListRowHtml(category, iconMode)).join('')}</div>`;
 
+  let suppressBrowseClick = false;
   host.querySelectorAll<HTMLFormElement>('[data-quick-row]').forEach((form) => {
     const categoryId = form.dataset.quickRow || '';
     const category = categories.find((item) => item.id === categoryId);
@@ -55,6 +56,21 @@ export function mountQuickEntry(host: HTMLElement): void {
       event.preventDefault();
       void submit(category, input, selected, error, button);
     });
+    form.querySelector<HTMLElement>('[data-browse-category]')?.addEventListener('click', (event) => {
+      if (suppressBrowseClick) {
+        event.preventDefault();
+        suppressBrowseClick = false;
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      navigate(`/c/${category.id}`);
+    });
+    form.querySelector<HTMLElement>('[data-browse-category]')?.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      navigate(`/c/${category.id}`);
+    });
   });
   let pressTimer: number | undefined;
   let pressedRow: HTMLFormElement | null = null;
@@ -62,15 +78,17 @@ export function mountQuickEntry(host: HTMLElement): void {
   let dropRow: HTMLFormElement | null = null;
   let startX = 0;
   let startY = 0;
+  let pressedBrowseCategory: HTMLElement | null = null;
 
   host.addEventListener('pointerdown', (event) => {
     if (!(event.target instanceof Element) || event.target.closest('input, button')) return;
     const row = event.target.closest<HTMLFormElement>('[data-quick-row]');
     if (!row) return;
+    pressedBrowseCategory = event.target.closest<HTMLElement>('[data-browse-category]');
     pressedRow = row;
     startX = event.clientX;
     startY = event.clientY;
-    row.setPointerCapture(event.pointerId);
+    if (!pressedBrowseCategory) row.setPointerCapture(event.pointerId);
     pressTimer = window.setTimeout(() => {
       dragRow = row;
       row.classList.add('is-dragging');
@@ -81,6 +99,7 @@ export function mountQuickEntry(host: HTMLElement): void {
       window.clearTimeout(pressTimer);
       pressTimer = undefined;
       pressedRow = null;
+      pressedBrowseCategory = null;
       return;
     }
     if (!dragRow) return;
@@ -91,6 +110,12 @@ export function mountQuickEntry(host: HTMLElement): void {
   });
   const finishReorder = () => {
     window.clearTimeout(pressTimer);
+    if (dragRow) {
+      suppressBrowseClick = true;
+      window.setTimeout(() => {
+        suppressBrowseClick = false;
+      }, 500);
+    }
     if (dragRow && dropRow && dragRow !== dropRow) {
       const id = dragRow.dataset.quickRow;
       const targetId = dropRow.dataset.quickRow;
@@ -99,6 +124,7 @@ export function mountQuickEntry(host: HTMLElement): void {
     dragRow?.classList.remove('is-dragging');
     dropRow?.classList.remove('is-drop-target');
     pressedRow = null;
+    pressedBrowseCategory = null;
     dragRow = null;
     dropRow = null;
     pressTimer = undefined;
@@ -116,6 +142,38 @@ export function mountQuickEntry(host: HTMLElement): void {
         return;
       }
       values[field.id] = value;
+    } else if (field?.type === 'select-add') {
+      const raw = input?.value.trim().slice(0, 40) || '';
+      const value = raw || selected?.value || '';
+      if (!value) {
+        if (error) error.textContent = '選択肢を選ぶか入力してね';
+        input?.focus();
+        return;
+      }
+      if (field.options?.includes(value)) {
+        values[field.id] = value;
+      } else {
+        if ((field.options?.length ?? 0) >= 24) {
+          if (error) error.textContent = '選択肢は24個までだよ';
+          return;
+        }
+        const categoryDraft = structuredClone(category);
+        const fieldDraft = categoryDraft.fields.find((item) => item.id === field.id);
+        if (!fieldDraft) {
+          if (error) error.textContent = '項目が見つからないよ';
+          return;
+        }
+        fieldDraft.options = [...(fieldDraft.options ?? []), value];
+        values[field.id] = value;
+        if (saveButton) saveButton.disabled = true;
+        try {
+          await saveCategory(categoryDraft);
+        } catch {
+          if (saveButton) saveButton.disabled = false;
+          if (error) error.textContent = '選択肢を残せなかった';
+          return;
+        }
+      }
     } else if (field?.type === 'date') {
       const value = input?.value || '';
       if (!value) {
@@ -177,18 +235,19 @@ export function mountQuickEntry(host: HTMLElement): void {
 export function quickListRowHtml(category: Category, iconMode = false): string {
   const field = quickField(category);
   const label = field?.label || 'メモ';
-  const isSelect = field?.type === 'select';
+  const isSelect = field?.type === 'select' || field?.type === 'select-add';
+  const isSelectAdd = field?.type === 'select-add';
   const isDate = field?.type === 'date';
   const inputMode = field?.type === 'number' ? 'decimal' : 'text';
   const icon = iconMode
     ? `<span class="quick-list-icon" aria-hidden="true">${esc(category.icon)}</span>`
     : `<span class="c ${stampTone(category)}"${stampStyle(category)}>${esc(stampFor(category))}</span>`;
   const entryControl = isSelect
-    ? `<div class="quick-list-options">${(field.options ?? []).map((option) => `<button type="button" class="quick-list-option" data-select-option="${esc(option)}" aria-label="${esc(option)}" title="${esc(option)}" aria-pressed="false">${esc([...option].slice(0, 2).join(''))}</button>`).join('')}<input type="hidden" data-quick-selected /></div>`
+    ? `<div class="quick-list-options">${(field.options ?? []).map((option) => `<button type="button" class="quick-list-option" data-select-option="${esc(option)}" aria-label="${esc(option)}" title="${esc(option)}" aria-pressed="false">${esc([...option].slice(0, 2).join(''))}</button>`).join('')}${isSelectAdd ? `<input class="quick-list-add" data-quick-input="${esc(category.id)}" type="text" maxlength="40" placeholder="追加…" aria-label="${esc(label)}を追加" autocomplete="off" />` : ''}<input type="hidden" data-quick-selected /></div>`
     : `<input data-quick-input="${esc(category.id)}" type="${isDate ? (field.withTime ? 'datetime-local' : 'date') : 'text'}" value="${isDate ? esc(field.withTime ? nowLocalDatetime() : todayISO()) : ''}" aria-label="${esc(label)}" ${isDate ? '' : `placeholder="${esc(label)}" inputmode="${inputMode}"`} autocomplete="off" />`;
   return `<form class="quick-list-row${isSelect ? ' has-quick-select' : ''}" data-quick-row="${esc(category.id)}">
     ${icon}
-    <span class="quick-list-name">${esc([...category.name].slice(0, 6).join(''))}</span>
+    <span class="quick-list-name" data-browse-category="${esc(category.id)}" role="link" tabindex="0" aria-label="${esc(category.name)}を見る">${esc([...category.name].slice(0, 6).join(''))}</span>
     ${entryControl}
     <button type="submit" class="btn tiny" data-quick-save>記す</button>
     <p class="pin-error" data-quick-error></p>

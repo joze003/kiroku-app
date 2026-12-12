@@ -28,9 +28,11 @@ test('saves from the quick list and opens the detail edit screen', async ({ page
     bar: element.getBoundingClientRect().x,
     back: element.querySelector('[data-back]')!.getBoundingClientRect().x,
     topBand: getComputedStyle(document.querySelector('#app')!, '::before').content,
+    topBandColor: getComputedStyle(document.querySelector('#app')!, '::before').backgroundColor,
   }));
   expect(chrome.back).toBeGreaterThan(chrome.bar + 16);
-  expect(chrome.topBand).toBe('none');
+  expect(chrome.topBand).not.toBe('none');
+  expect(chrome.topBandColor).not.toBe('rgba(0, 0, 0, 0)');
   await expect(page.getByLabel('お酒の名前')).toHaveValue('ハイボール');
   const memo = page.getByLabel('メモ');
   const memoPosition = await memo.evaluate((element) => {
@@ -136,7 +138,7 @@ test('allows a date field to be entered from the quick list', async ({ page }) =
   await expect(page.getByLabel('日付')).toHaveValue(expectedDate);
 });
 
-test('deletes an entry after a left swipe and the existing confirmation dialog', async ({ page }) => {
+test('opens the delete confirmation immediately after a left swipe', async ({ page }) => {
   await page.goto('/');
   const row = page.locator('[data-quick-row="cat_alcohol"]');
   await row.locator('input').fill('Swipe test');
@@ -163,12 +165,58 @@ test('deletes an entry after a left swipe and the existing confirmation dialog',
     await page.mouse.up();
   };
   await swipeToDelete();
-  await expect(entry.locator('xpath=ancestor::li')).toHaveClass(/is-swiped/);
-  await entry.locator('xpath=ancestor::li').getByRole('button', { name: '記録を削除' }).click();
   await expect(page.getByRole('dialog')).toContainText('この記録をけす？');
   await page.getByTestId('delete-confirm').click();
   await expect(entry).toHaveCount(0);
   await expect(page.locator('[data-entry]')).toHaveCount(1);
+});
+
+test('opens the matching category from its quick-list name', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('[data-quick-row="cat_alcohol"] [data-browse-category]').click();
+  await expect(page.locator('#cat-list')).toBeVisible();
+  await expect(page.locator('.bar h1')).toContainText('お酒');
+});
+
+test('shows tabs on category editing and adds new select choices once', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('nav-settings').click();
+  await page.getByRole('button', { name: 'カテゴリ編集' }).click();
+  await expect(page.locator('.tabbar')).toBeVisible();
+  await page.getByRole('button', { name: 'カラオケを編集' }).click();
+  const status = page.locator('.field-card[data-fid="status"]');
+  await status.locator('[data-field-toggle]').click();
+  await status.locator('[data-type]').selectOption('select-add');
+  await page.getByTestId('save-category').click();
+  await expect(page.getByRole('button', { name: 'カラオケを編集' })).toBeVisible();
+
+  await page.evaluate(() => {
+    location.hash = '#/';
+  });
+  await expect(page.getByTestId('tile-write-cat_karaoke')).toBeVisible();
+  await page.getByTestId('tile-write-cat_karaoke').click();
+  await expect(page.locator('.tabbar')).toBeVisible();
+  await page.getByLabel('曲名').fill('動作確認');
+  await page.getByTestId('opt-status-歌った').click();
+  const addInput = page.getByLabel('状態に選択肢を追加');
+  await addInput.fill('歌った');
+  await page.getByRole('button', { name: '追加', exact: true }).click();
+  await expect(page.locator('[data-select="status"] .choice')).toHaveCount(2);
+  await addInput.fill('歌い直した');
+  await page.getByRole('button', { name: '追加', exact: true }).click();
+  await expect(page.getByTestId('opt-status-歌い直した')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('save-entry').click();
+  await expect(page.locator('.bar h1')).toContainText('カラオケ');
+
+  await page.evaluate(() => {
+    location.hash = '#/categories';
+  });
+  await expect(page.locator('.bar h1')).toHaveText('カテゴリ編集');
+  await expect(page.locator('.list')).toBeVisible();
+  await page.getByRole('button', { name: 'カラオケを編集' }).click();
+  const savedStatus = page.locator('.field-card[data-fid="status"]');
+  await savedStatus.locator('[data-field-toggle]').click();
+  await expect(savedStatus.locator('.opt-chip')).toContainText(['歌った', '歌いたい', '歌い直した']);
 });
 
 test('links a recorded URL in the entry list', async ({ page }) => {
@@ -239,6 +287,7 @@ test('keeps the header outside the scroll area on every screen', async ({ page }
     }, route);
     const header = page.locator('.screen > .mast, .screen > .bar').first();
     await expect(header).toBeVisible();
+    await expect(page.locator('.screen > .tabbar')).toBeVisible();
     const before = await header.boundingBox();
     const content = page.locator('.content');
     await page.evaluate(() => {
