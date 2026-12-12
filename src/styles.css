@@ -43,9 +43,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   background-color: var(--paper);
   pointer-events: none;
 }
-.screen { height: 100%; display: flex; flex-direction: column; background: var(--paper); position: relative; }
-/* 52px clears the iOS status-bar fade, which reaches about 43px past the safe area. */
-.content { flex: 1; overflow: auto; padding: calc(52px + env(safe-area-inset-top, 0px)) 22px 16px; }
+.screen {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  position: relative;
+  padding-top: max(16px, env(safe-area-inset-top, 0px));
+}
+.content { flex: 1; min-height: 0; overflow: auto; padding: 0 22px 16px; }
 .body { display: flex; flex-direction: column; }
 h1 {
   font-family: var(--mincho);
@@ -84,9 +90,7 @@ p { margin: 0; }
 .hint { margin: 0 0 8px; }
 
 .mast {
-  position: sticky;
-  top: calc(16px + env(safe-area-inset-top, 0px));
-  z-index: 9;
+  flex: none;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -94,10 +98,6 @@ p { margin: 0; }
   padding-bottom: 10px;
   background-color: var(--paper);
 }
-.mast.has-back { align-items: center; gap: 8px; }
-.mast.has-back .date { min-width: 0; }
-.mast.has-back .date .d { font-size: 34px; }
-.mast.has-back .back { align-self: flex-start; }
 .mast .date { font-family: var(--mincho); line-height: 1; }
 .mast .m { font-size: 15px; font-weight: 700; letter-spacing: 0.08em; color: var(--ink-2); }
 .mast .d-row { margin-top: 2px; }
@@ -129,9 +129,7 @@ p { margin: 0; }
 }
 .secret-btn[aria-pressed="true"] { color: var(--shu); border-bottom-color: var(--shu); background: none; }
 .bar {
-  position: sticky;
-  top: calc(16px + env(safe-area-inset-top, 0px));
-  z-index: 9;
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -244,6 +242,7 @@ p { margin: 0; }
 }
 .t { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .c { font-family: var(--mincho); font-weight: 800; font-size: 15px; }
+html[data-theme="icons"] .c { font-family: var(--gothic); font-size: 19px; line-height: 1; }
 .c.ai { color: var(--ai); }
 .c.shu { color: var(--shu); }
 .c.muted { color: var(--ink-3); }
@@ -310,12 +309,22 @@ p { margin: 0; }
 .cat-line .icon-btn { border-bottom: 0; min-width: 36px; min-height: 44px; font-size: 16px; }
 
 .tabbar {
+  flex: none;
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   border-top: 1.5px solid var(--ink);
   background: var(--paper);
   padding: 0 6px calc(8px + env(safe-area-inset-bottom));
 }
+.search-dock {
+  flex: none;
+  max-height: 38dvh;
+  overflow-y: auto;
+  padding: 2px 22px 6px;
+  background: var(--paper);
+  border-top: 1px solid var(--rule);
+}
+.search-dock[hidden] { display: none; }
 .tab {
   position: relative;
   padding: 12px 0 4px;
@@ -681,7 +690,7 @@ body:has(.entry-actions) #toast { bottom: calc(80px + env(safe-area-inset-bottom
 .switch-row input, .checkline input { width: 18px; height: 18px; accent-color: var(--ink); }
 .cat-tools { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
 .cat-tools input[type="search"], .view-find input[type="search"] { border-bottom: 1px solid var(--ink); border-radius: 0; }
-.view-find { display: flex; flex-direction: column; margin: 12px 0 4px; }
+.view-find { display: flex; flex-direction: column; margin: 4px 0 0; }
 .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
 .tile {
   position: relative;
@@ -858,6 +867,8 @@ body:has(.entry-actions) #toast { bottom: calc(80px + env(safe-area-inset-bottom
   font-size: 16px;
   line-height: 1;
 }
+.opt-chip .opt-move { width: 20px; height: 24px; border-radius: 0; font-size: 11px; }
+.opt-chip .opt-move:disabled { opacity: 0.3; }
 .opt-add { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .opt-add input { flex: 1; min-width: 0; }
 .opt-add .btn { flex: none; min-height: 36px; padding: 0 12px; }

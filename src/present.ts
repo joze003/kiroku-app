@@ -85,6 +85,7 @@ function singleSeal(icon: string): string | null {
 }
 
 export function stampFor(category: StampSource): string {
+  if (typeof document !== 'undefined' && document.documentElement.dataset.theme === 'icons') return category.icon.trim() || '📝';
   const icon = category.icon.trim();
   if (EMOJI_STAMP[icon]) return EMOJI_STAMP[icon];
   const seal = singleSeal(icon);
@@ -96,7 +97,7 @@ export function stampFor(category: StampSource): string {
 
 /** 酒 is vermilion; other seals are indigo. */
 export function stampTone(category: StampSource): 'shu' | 'ai' {
-  if (category.builtin === 'alcohol' || stampFor(category) === '酒') return 'shu';
+  if (category.builtin === 'alcohol' || EMOJI_STAMP[category.icon.trim()] === '酒' || stampFor(category) === '酒') return 'shu';
   return 'ai';
 }
 

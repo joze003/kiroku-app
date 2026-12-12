@@ -21,7 +21,8 @@ test('saves from the quick list and opens the detail edit screen', async ({ page
   await row.getByRole('textbox').fill('ハイボール');
   await row.getByRole('button', { name: '記す' }).click();
   await expect(page.getByRole('heading', { name: '直す' })).toBeVisible();
-  await expect(page.locator('.bar')).toHaveCSS('position', 'sticky');
+  await expect(page.locator('.bar')).toHaveCSS('position', 'static');
+  await expect(page.locator('.screen > .bar')).toBeVisible();
   await expect(page.locator('.bar [data-back]')).toBeVisible();
   await expect(page.getByLabel('お酒の名前')).toHaveValue('ハイボール');
   const memo = page.getByLabel('メモ');
@@ -36,6 +37,10 @@ test('shows and saves a select field from the quick list', async ({ page }) => {
   await page.getByRole('button', { name: 'カラオケを編集' }).click();
   const status = page.locator('.field-card[data-fid="status"]');
   await status.locator('[data-field-toggle]').click();
+  await expect(status.locator('.opt-chip').first()).toContainText('歌った');
+  await status.getByRole('button', { name: '歌いたいを上へ' }).click();
+  await expect(status.locator('.opt-chip').first()).toContainText('歌いたい');
+  await expect(page.locator('.color-row')).toHaveCount(0);
   await status.locator('[data-quick]').check();
   await page.getByTestId('save-category').click();
   await expect(page.getByRole('button', { name: 'カラオケを編集' })).toBeVisible();
@@ -142,4 +147,77 @@ test('links a recorded URL in the entry list', async ({ page }) => {
   const link = page.locator('[data-entry] a[href="https://example.com"]');
   await expect(link).toHaveText('https://example.com');
   await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+});
+
+test('keeps global search docked above the tabs and uses icons instead of category seals', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('nav-view').click();
+  await expect(page.getByTestId('global-search')).toBeVisible();
+  await expect(page.locator('.search-dock')).toContainText('すべての記録');
+  const dock = await page.locator('.search-dock').boundingBox();
+  const tabs = await page.locator('.tabbar').boundingBox();
+  expect(dock).not.toBeNull();
+  expect(tabs).not.toBeNull();
+  expect(dock!.y + dock!.height).toBeLessThanOrEqual(tabs!.y + 1);
+  await expect(page.locator('.mast [data-back]')).toHaveCount(0);
+
+  await page.getByTestId('nav-settings').click();
+  await page.getByTestId('theme-icons').click();
+  await page.evaluate(() => {
+    location.hash = '#/view';
+  });
+  await expect(page.locator('.quick-list-row')).toHaveCount(0);
+  await expect(page.locator('.seal').first()).toHaveText('🍺');
+  await page.evaluate(() => {
+    location.hash = '#/c/cat_alcohol';
+  });
+  await expect(page.locator('.search-dock [data-testid="search"]')).toBeVisible();
+});
+
+test('keeps the header outside the scroll area on every screen', async ({ page }) => {
+  await page.goto('/');
+  const routes = [
+    '#/',
+    '#/view',
+    '#/timeline',
+    '#/timeline/fav',
+    '#/calendar',
+    '#/calendar/2026-12-13',
+    '#/stats',
+    '#/menu',
+    '#/categories',
+    '#/categories/new',
+    '#/categories/cat_alcohol',
+    '#/backup',
+    '#/install',
+    '#/security',
+    '#/sync',
+    '#/join/ABCD2345',
+    '#/c/cat_alcohol',
+    '#/c/cat_alcohol/new',
+    '#/want',
+    '#/accounts',
+    '#/accounts/new',
+  ];
+  for (const route of routes) {
+    await page.evaluate((hash) => {
+      location.hash = hash;
+    }, route);
+    const header = page.locator('.screen > .mast, .screen > .bar').first();
+    await expect(header).toBeVisible();
+    const before = await header.boundingBox();
+    const content = page.locator('.content');
+    await page.evaluate(() => {
+      const scroller = document.querySelector<HTMLElement>('.content');
+      if (scroller) scroller.scrollTop = scroller.scrollHeight;
+    });
+    const after = await header.boundingBox();
+    const contentBox = await content.boundingBox();
+    expect(before).not.toBeNull();
+    expect(after).not.toBeNull();
+    expect(contentBox).not.toBeNull();
+    expect(after!.y).toBe(before!.y);
+    expect(before!.y).toBeLessThan(80);
+    expect(contentBox!.y).toBeGreaterThanOrEqual(after!.y + after!.height - 1);
+  }
 });

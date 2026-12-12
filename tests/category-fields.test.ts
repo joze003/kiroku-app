@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appendOption, categorySaveBarHtml, fieldCardHtml, fieldTypeBadge, persistableField, removeOption } from '../src/views/categories';
+import { appendOption, categorySaveBarHtml, fieldCardHtml, fieldTypeBadge, moveOption, persistableField, removeOption } from '../src/views/categories';
 import type { FieldDef } from '../src/types';
 
 const amount: FieldDef = { id: 'amount', label: '杯数', type: 'number', quick: true, unit: '杯', required: true };
@@ -44,6 +44,8 @@ describe('field cards', () => {
     expect(html).toContain('新しい選択肢…');
     expect(html).toContain('>追加<');
     expect(html).toContain('data-remove-option="0"');
+    expect(html).toContain('data-move-option="0"');
+    expect(html).not.toContain('color-row');
     expect(html).toContain('value="種類"');
     expect(html).not.toContain('data-options');
     expect(html).not.toContain('、');
@@ -96,6 +98,8 @@ describe('option chips', () => {
     expect(appendOption(['ビール'], '   ')).toBeNull();
     expect(appendOption(['ビール'], 'ビール')).toBeNull();
     expect(removeOption(['ビール', 'ワイン'], 0)).toEqual(['ワイン']);
+    expect(moveOption(['ビール', 'ワイン', '日本酒'], 0, 1)).toEqual(['ワイン', 'ビール', '日本酒']);
+    expect(moveOption(['ビール', 'ワイン'], 0, -1)).toEqual(['ビール', 'ワイン']);
   });
 });
 

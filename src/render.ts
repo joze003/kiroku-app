@@ -22,7 +22,7 @@ import { renderTimeline } from './views/timeline';
 type HeaderAction = { href: string; label: string; testId?: string };
 
 type Header =
-  | { kind: 'mast'; gearBack: string; back?: string }
+  | { kind: 'mast'; gearBack: string }
   | { kind: 'title'; title: string; back?: string; action?: HeaderAction; gearBack?: string };
 
 const TABS: { id: TabName; href: string; label: string }[] = [
@@ -67,18 +67,16 @@ function toolsHtml(gearBack: string | undefined, action?: HeaderAction): string 
   return inner ? `<div class="tools">${inner}</div>` : '';
 }
 
-function dateMast(gearBack: string, back?: string): string {
+function dateMast(gearBack: string): string {
   const now = new Date();
-  const backButton = back ? `<button type="button" class="back" data-back="${esc(back)}" aria-label="戻る">‹ 戻る</button>` : '';
-  return `<header class="mast${back ? ' has-back' : ''}">
-      ${backButton}
+  return `<header class="mast">
       <div class="date"><div class="m">${esc(warekiHeading(now))}</div><div class="d-row"><span class="d">${now.getDate()}</span><span class="w">${esc(weekdayKanji(now))}</span></div></div>
       ${toolsHtml(gearBack)}
     </header>`;
 }
 
 function headerHtml(header: Header): string {
-  if (header.kind === 'mast') return dateMast(header.gearBack, header.back);
+  if (header.kind === 'mast') return dateMast(header.gearBack);
   const back = header.back
     ? `<button type="button" class="back" data-back="${esc(header.back)}" aria-label="戻る">‹ 戻る</button>`
     : '<span class="back-spacer"></span>';
@@ -109,13 +107,20 @@ function mount(root: HTMLElement, tab: TabName | null, header: Header, view: (bo
   root.replaceChildren();
   const screen = document.createElement('div');
   screen.className = 'screen';
+  screen.insertAdjacentHTML('beforeend', headerHtml(header));
   const content = document.createElement('div');
   content.className = 'content';
-  content.insertAdjacentHTML('afterbegin', headerHtml(header));
   const body = document.createElement('div');
   body.className = 'body';
   content.append(body);
   screen.append(content);
+  let searchDock: HTMLElement | null = null;
+  if (tab) {
+    searchDock = document.createElement('div');
+    searchDock.className = 'search-dock';
+    searchDock.hidden = true;
+    screen.append(searchDock);
+  }
   if (tab) {
     const nav = document.createElement('nav');
     nav.className = 'tabbar';
@@ -125,6 +130,11 @@ function mount(root: HTMLElement, tab: TabName | null, header: Header, view: (bo
   root.append(screen);
   bindChrome(root);
   view(body);
+  if (searchDock) {
+    const searchControls = body.querySelectorAll<HTMLElement>('.view-find, .cat-tools');
+    searchControls.forEach((controls) => searchDock?.append(controls));
+    searchDock.hidden = searchDock.childElementCount === 0;
+  }
 }
 
 function categoryTitle(id: string): string {
@@ -196,7 +206,7 @@ export function render(): void {
         mount(root, 'home', { kind: 'mast', gearBack: '/' }, renderHome);
         break;
       case 'view':
-        mount(root, 'view', { kind: 'mast', gearBack: '/view', back: '/' }, renderBrowse);
+        mount(root, 'view', { kind: 'mast', gearBack: '/view' }, renderBrowse);
         break;
       case 'timeline':
         mount(root, 'view', {

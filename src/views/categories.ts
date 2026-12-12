@@ -53,6 +53,14 @@ export function removeOption(options: readonly string[], index: number): string[
   return options.filter((_, optionIndex) => optionIndex !== index);
 }
 
+export function moveOption(options: readonly string[], index: number, direction: -1 | 1): string[] {
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= options.length) return [...options];
+  const next = [...options];
+  [next[index], next[target]] = [next[target]!, next[index]!];
+  return next;
+}
+
 export function renderCategories(root: HTMLElement): void {
   const rows = [...app.categories].sort((a, b) => a.sort - b.sort);
   const selected = resolveQuickCategoryId(rows.map((category) => category.id));
@@ -147,13 +155,6 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
         paint();
       });
     });
-    root.querySelectorAll<HTMLButtonElement>('[data-color]').forEach((button) => {
-      button.addEventListener('click', () => {
-        read();
-        draft.color = button.dataset.color || draft.color;
-        paint();
-      });
-    });
     root.querySelectorAll<HTMLButtonElement>('[data-field-toggle]').forEach((button) => {
       button.addEventListener('click', () => {
         const id = button.closest<HTMLElement>('.field-card')?.dataset.fid;
@@ -211,6 +212,21 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
         field.options = removeOption(field.options, index);
         expanded.add(id);
         paint({ id, target: 'option' });
+      });
+    });
+    root.querySelectorAll<HTMLButtonElement>('[data-move-option]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const card = button.closest<HTMLElement>('.field-card');
+        const id = card?.dataset.fid;
+        const index = Number(button.dataset.moveOption);
+        const direction = Number(button.dataset.direction);
+        if (!id || !Number.isInteger(index) || (direction !== -1 && direction !== 1)) return;
+        read();
+        const field = draft.fields.find((item) => item.id === id);
+        if (!field?.options) return;
+        field.options = moveOption(field.options, index, direction);
+        expanded.add(id);
+        paint();
       });
     });
     root.querySelectorAll<HTMLButtonElement>('[data-remove-field]').forEach((button) => {
@@ -389,8 +405,6 @@ function editorHtml(draft: Category, existing: boolean, openIds: ReadonlySet<str
     <p class="stamp-preview" aria-hidden="true">${esc(stampFor(draft))}</p>
     <p class="hint">アイコン</p>
     <div class="emoji-row">${ICON_OPTIONS.map((option) => `<button type="button" class="emoji-pick" data-icon="${esc(option.icon)}" aria-pressed="${draft.icon === option.icon ? 'true' : 'false'}" aria-label="${esc(option.name)}" title="${esc(option.name)}"><span class="emoji-mark">${option.icon}</span><span class="emoji-name">${esc(option.name)}</span></button>`).join('')}</div>
-    <p class="hint">色</p>
-    <div class="color-row">${COLORS.map((color) => `<button type="button" class="color-pick" data-color="${color}" style="background:${color}" aria-pressed="${draft.color === color ? 'true' : 'false'}" aria-label="色"></button>`).join('')}</div>
     <label class="switch-row"><span>シークレット<small>一覧や集計では、表示するまで隠して暗号化する</small></span><input type="checkbox" id="cat-secret" ${draft.secret ? 'checked' : ''} /></label>
     <label class="switch-row"><span>自分だけにする（ふたりで共有しない）<small>オフのままなら、ふたりで共有する。オンにすると、この端末から出ない</small></span><input type="checkbox" id="cat-share" data-testid="cat-share" ${draft.sharing === 'private' ? 'checked' : ''} /></label>
     <h2>項目</h2>
@@ -414,10 +428,10 @@ export function fieldCardHtml(field: FieldDef, index: number, total: number, ope
   const named = field.label.trim();
   const options = field.options ?? [];
   const chips = options
-    .map(
-      (option, optionIndex) =>
-        `<span class="opt-chip"><span>${esc(option)}</span><button type="button" data-remove-option="${optionIndex}" aria-label="${esc(option)}を消す">×</button></span>`,
-    )
+    .map((option, optionIndex) => {
+      const moveButtons = `<button type="button" class="opt-move" data-move-option="${optionIndex}" data-direction="-1" aria-label="${esc(option)}を上へ" ${optionIndex === 0 ? 'disabled' : ''}>↑</button><button type="button" class="opt-move" data-move-option="${optionIndex}" data-direction="1" aria-label="${esc(option)}を下へ" ${optionIndex === options.length - 1 ? 'disabled' : ''}>↓</button>`;
+      return `<span class="opt-chip"><span>${esc(option)}</span>${moveButtons}<button type="button" data-remove-option="${optionIndex}" aria-label="${esc(option)}を消す">×</button></span>`;
+    })
     .join('');
   const body = open
     ? `<div class="field-card-body">
