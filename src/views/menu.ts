@@ -5,8 +5,8 @@ import { getSyncView } from '../sync/controller';
 import { menuHouseholdStatus } from '../sync/household-label';
 import { setTheme, themeChoice, type ThemeChoice } from '../theme';
 
-const LINKS: [string, string, string][] = [
-  ['/categories', '類', 'カテゴリ'],
+export const MENU_LINKS: [string, string, string][] = [
+  ['/categories', '類', 'カテゴリ編集'],
   ['/sync', '共', 'ふたりで共有'],
   ['/backup', '控', 'バックアップ'],
 ];
@@ -37,7 +37,7 @@ export function renderMenu(root: HTMLElement): void {
           </button>`
         : ''
     }
-    ${LINKS.map(([href, icon, label]) => {
+    ${MENU_LINKS.map(([href, icon, label]) => {
       const status = href === '/sync' ? menuHouseholdStatus(getSyncView()) : null;
       const testId = href === '/sync' ? ' data-testid="menu-sync"' : '';
       const text = status ? `${esc(label)}<small class="menu-home" data-testid="menu-household">${esc(status)}</small>` : esc(label);

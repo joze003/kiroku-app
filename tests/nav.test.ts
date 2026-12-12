@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { accountHref, boardHtml, categoryHref } from '../src/board';
+import { categoriesBarHtml, categoryBrowseBarHtml } from '../src/render';
 import { TAB_LABELS, parseHash } from '../src/router';
+import { CATEGORIES_TITLE, categoryLineHtml } from '../src/views/categories';
+import { MENU_LINKS } from '../src/views/menu';
 import type { Category } from '../src/types';
 
 const alcohol: Category = {
@@ -53,5 +56,47 @@ describe('two-tab board', () => {
     expect(view).toContain('aria-label="アカウント帳を見る"');
     expect(write).not.toContain('つける');
     expect(view).not.toContain('みる');
+  });
+});
+
+describe('category edit entry points', () => {
+  it('names settings and the category list カテゴリ編集', () => {
+    expect(MENU_LINKS.find(([href]) => href === '/categories')?.[2]).toBe('カテゴリ編集');
+    expect(CATEGORIES_TITLE).toBe('カテゴリ編集');
+    const bar = categoriesBarHtml();
+    expect(bar).toContain('<h1>カテゴリ編集</h1>');
+    expect(bar).not.toContain('<h1>カテゴリ</h1>');
+  });
+
+  it('keeps 編集 out of the 見る category header', () => {
+    const bar = categoryBrowseBarHtml(alcohol.id);
+    expect(bar).toContain('data-testid="add-entry"');
+    expect(bar).toContain('aria-label="記録を追加"');
+    expect(bar).toContain('data-testid="nav-settings"');
+    expect(bar).toContain('aria-label="戻る"');
+    expect(bar).not.toContain('編集');
+    expect(bar).not.toContain('header-edit');
+    expect(bar).not.toContain('edit-category');
+  });
+
+  it('opens edit from the category row and leaves reorder buttons separate', () => {
+    const row = categoryLineHtml(alcohol, 1, 3);
+    expect(row).toContain('data-edit="cat_alcohol"');
+    expect(row).toContain('aria-label="お酒を編集"');
+    expect(row).toContain('class="chev" aria-hidden="true">›</span>');
+    expect(row).not.toContain('>編集<');
+    expect(row).not.toContain('/c/cat_alcohol');
+    expect(row).not.toContain('class="cat-edit"');
+    expect(row).toContain('data-move="-1"');
+    expect(row).toContain('data-move="1"');
+    expect(row).not.toContain('disabled');
+
+    const first = categoryLineHtml(alcohol, 0, 2);
+    expect(first).toMatch(/data-move="-1"[^>]*disabled/);
+    expect(first).not.toMatch(/data-move="1"[^>]*disabled/);
+
+    const last = categoryLineHtml(alcohol, 1, 2);
+    expect(last).toMatch(/data-move="1"[^>]*disabled/);
+    expect(last).not.toMatch(/data-move="-1"[^>]*disabled/);
   });
 });

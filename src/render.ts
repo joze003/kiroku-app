@@ -6,7 +6,7 @@ import { app, concealAccounts, setShowSecrets } from './state';
 import { renderAccountForm, renderAccounts } from './views/accounts';
 import { renderBackup } from './views/backup-view';
 import { renderCalendar, renderDay } from './views/calendar';
-import { renderCategories, renderCategoryEdit } from './views/categories';
+import { CATEGORIES_TITLE, renderCategories, renderCategoryEdit } from './views/categories';
 import { renderCategory, renderWant } from './views/category';
 import { renderForm } from './views/form';
 import { renderBrowse } from './views/browse';
@@ -23,7 +23,7 @@ type HeaderAction = { href: string; label: string; testId?: string };
 
 type Header =
   | { kind: 'mast'; gearBack: string }
-  | { kind: 'title'; title: string; back?: string; action?: HeaderAction; edit?: HeaderAction; gearBack?: string };
+  | { kind: 'title'; title: string; back?: string; action?: HeaderAction; gearBack?: string };
 
 const TABS: { id: TabName; href: string; label: string }[] = [
   { id: 'home', href: '/', label: TAB_LABELS.home },
@@ -61,10 +61,9 @@ function toolButton(className: string, action: HeaderAction, inner: string, fall
   return `<button type="button" class="${className}" data-testid="${esc(action.testId || fallbackTestId)}" data-href="${esc(action.href)}" aria-label="${esc(action.label)}">${inner}</button>`;
 }
 
-function toolsHtml(gearBack: string | undefined, action?: HeaderAction, edit?: HeaderAction): string {
-  const editBtn = edit ? toolButton('header-edit', edit, '編集', 'header-edit') : '';
+function toolsHtml(gearBack: string | undefined, action?: HeaderAction): string {
   const add = action ? toolButton('header-add', action, '+', 'header-add') : '';
-  const inner = `${editBtn}${add}${secretHtml()}${gearHtml(gearBack)}`;
+  const inner = `${add}${secretHtml()}${gearHtml(gearBack)}`;
   return inner ? `<div class="tools">${inner}</div>` : '';
 }
 
@@ -81,7 +80,7 @@ function headerHtml(header: Header): string {
   const back = header.back
     ? `<button type="button" class="back" data-back="${esc(header.back)}" aria-label="戻る">‹ 戻る</button>`
     : '<span class="back-spacer"></span>';
-  return `<header class="bar">${back}<h1>${esc(header.title)}</h1>${toolsHtml(header.gearBack, header.action, header.edit)}</header>`;
+  return `<header class="bar">${back}<h1>${esc(header.title)}</h1>${toolsHtml(header.gearBack, header.action)}</header>`;
 }
 
 function tabHtml(current: TabName): string {
@@ -130,6 +129,28 @@ function categoryTitle(id: string): string {
   const category = app.categories.find((item) => item.id === id);
   if (!category) return 'カテゴリ';
   return `${stampFor(category)} ${category.name}`;
+}
+
+function categoryBrowseHeader(id: string): Header {
+  return {
+    kind: 'title',
+    title: categoryTitle(id),
+    back: returnPath(`/c/${id}`, '/view'),
+    action: { href: `/c/${id}/new`, label: '記録を追加', testId: 'add-entry' },
+    gearBack: `/c/${id}`,
+  };
+}
+
+function categoriesHeader(): Header {
+  return { kind: 'title', title: CATEGORIES_TITLE, back: '/menu' };
+}
+
+export function categoryBrowseBarHtml(id: string): string {
+  return headerHtml(categoryBrowseHeader(id));
+}
+
+export function categoriesBarHtml(): string {
+  return headerHtml(categoriesHeader());
 }
 
 function newEntryTitle(id: string): string {
@@ -196,14 +217,7 @@ export function render(): void {
         mount(root, null, { kind: 'title', title: '設定', back: returnPath('/menu', '/') }, renderMenu);
         break;
       case 'category':
-        mount(root, 'view', {
-          kind: 'title',
-          title: categoryTitle(route.id),
-          back: returnPath(`/c/${route.id}`, '/view'),
-          action: { href: `/c/${route.id}/new`, label: '記録を追加', testId: 'add-entry' },
-          edit: { href: `/categories/${route.id}`, label: 'カテゴリを編集', testId: 'edit-category' },
-          gearBack: `/c/${route.id}`,
-        }, (body) => renderCategory(body, route.id));
+        mount(root, 'view', categoryBrowseHeader(route.id), (body) => renderCategory(body, route.id));
         break;
       case 'entry-new':
         mount(root, null, { kind: 'title', title: newEntryTitle(route.categoryId), back: returnPath(`/c/${route.categoryId}/new`, `/c/${route.categoryId}`) }, (body) =>
@@ -217,7 +231,7 @@ export function render(): void {
         mount(root, null, { kind: 'title', title: '歌いたい', back: '/menu' }, renderWant);
         break;
       case 'categories':
-        mount(root, null, { kind: 'title', title: 'カテゴリ', back: '/menu' }, renderCategories);
+        mount(root, null, categoriesHeader(), renderCategories);
         break;
       case 'category-edit':
         mount(root, null, { kind: 'title', title: route.id === 'new' ? 'カテゴリを追加' : 'カテゴリを直す', back: '/categories' }, (body) =>
