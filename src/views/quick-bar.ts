@@ -12,9 +12,11 @@ export function quickEntryHtml(categories: { id: string; name: string }[], selec
     <div class="quick-entry-row">
       <button type="submit" class="btn" data-testid="quick-save">記す</button>
       <input data-testid="quick-input" type="text" enterkeyhint="done" autocomplete="off" />
-      <select data-testid="quick-category" aria-label="カテゴリ">
-        ${categories.map((category) => `<option value="${esc(category.id)}" ${category.id === selected ? 'selected' : ''}>${esc(category.name)}</option>`).join('')}
-      </select>
+      <label class="quick-cat">
+        <select data-testid="quick-category" aria-label="カテゴリ">
+          ${categories.map((category) => `<option value="${esc(category.id)}" ${category.id === selected ? 'selected' : ''}>${esc(category.name)}</option>`).join('')}
+        </select>
+      </label>
     </div>
     <p class="pin-error" data-quick-error></p>
   </form>`;
