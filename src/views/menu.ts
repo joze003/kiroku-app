@@ -1,6 +1,8 @@
 import { esc } from '../html';
 import { navigate } from '../router';
 import { app, setShowSecrets } from '../state';
+import { getSyncView } from '../sync/controller';
+import { menuHouseholdStatus } from '../sync/household-label';
 import { setTheme, themeChoice, type ThemeChoice } from '../theme';
 
 const LINKS: [string, string, string][] = [
@@ -39,10 +41,12 @@ export function renderMenu(root: HTMLElement): void {
           </button>`
         : ''
     }
-    ${LINKS.map(
-      ([href, icon, label]) =>
-        `<button type="button" class="menu-item" data-href="${esc(href)}"><span class="mi-icon">${icon}</span><span>${esc(label)}</span><span class="chev">›</span></button>`,
-    ).join('')}
+    ${LINKS.map(([href, icon, label]) => {
+      const status = href === '/sync' ? menuHouseholdStatus(getSyncView()) : null;
+      const testId = href === '/sync' ? ' data-testid="menu-sync"' : '';
+      const text = status ? `${esc(label)}<small class="menu-home" data-testid="menu-household">${esc(status)}</small>` : esc(label);
+      return `<button type="button" class="menu-item"${testId} data-href="${esc(href)}"><span class="mi-icon">${icon}</span><span>${text}</span><span class="chev">›</span></button>`;
+    }).join('')}
   </div>
   <div class="callout">
     <p>記録は、まずこの端末に残る。ふたりで共有をオンにして、カテゴリを「共有」にしたものだけが、暗号化されて相手に届くよ。</p>

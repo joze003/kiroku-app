@@ -70,10 +70,26 @@ export async function signOut(client: SupabaseClient): Promise<void> {
   raise(error);
 }
 
-export async function sessionUserId(client: SupabaseClient): Promise<string | null> {
+export async function sessionIdentity(client: SupabaseClient): Promise<{ id: string; email: string } | null> {
   const { data, error } = await client.auth.getSession();
   raise(error);
-  return data.session?.user.id ?? null;
+  const user = data.session?.user;
+  if (!user) return null;
+  return { id: user.id, email: typeof user.email === 'string' ? user.email.trim() : '' };
+}
+
+export async function sessionUserId(client: SupabaseClient): Promise<string | null> {
+  const identity = await sessionIdentity(client);
+  return identity?.id ?? null;
+}
+
+/** Invite code currently stored for this household. Members can read it under existing RLS. */
+export async function readHouseholdInvite(client: SupabaseClient, householdId: string): Promise<string | null> {
+  const { data, error } = await client.from('households').select('invite_code').eq('id', householdId).limit(1);
+  raise(error);
+  const row = ((data ?? []) as { invite_code?: string }[])[0];
+  const code = row?.invite_code?.trim() ?? '';
+  return code || null;
 }
 
 export async function createHousehold(
