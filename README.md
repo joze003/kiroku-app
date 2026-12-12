@@ -49,8 +49,6 @@ Android, Chrome:
 3. Tap アプリをインストール or ホーム画面に追加.
 4. Tap インストール.
 
-The same steps are inside the app under 右上の歯車 → ホーム画面に追加.
-
 ## Backup
 
 右上の歯車 → バックアップ. Choose a passphrase of at least 8 characters. Keep the file. On a new phone, open ひぴノート and use 歯車 → バックアップ. The passphrase unlocks the file. You do not choose a PIN.
