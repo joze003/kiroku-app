@@ -426,6 +426,11 @@ export function recentTemplates(limit = 8): { entry: Entry; category: Category; 
   return result;
 }
 
+/** Non-secret categories still marked private. They stay on this phone until someone taps 共有する. */
+export function privateLocalCategories(categories: Category[] = app.categories): Category[] {
+  return categories.filter((category) => !category.secret && category.sharing === 'private');
+}
+
 export async function saveCategory(category: Category): Promise<void> {
   await withSyncLock(async () => {
     const previousStored = await db.getCategory(category.id);

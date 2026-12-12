@@ -57,7 +57,7 @@ describe('household identity', () => {
           members: [{ userId: 'me', displayName: 'たろう' }],
         }),
       ),
-    ).toBe('メンバー 1人 · 相手の参加を待っているよ');
+    ).toBe('メンバー 1人 · 同じアカウントで他の端末からログインしても同期できるよ');
     expect(
       memberLine(
         face({

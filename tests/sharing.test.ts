@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { openBackup } from '../src/backup';
 import { sealWithPassphrase, importAesKey } from '../src/crypto';
 import { BUILTINS, isSharedCategory, resolveCategorySharing } from '../src/model';
+import { privateLocalCategories } from '../src/state';
 import type { BackupPlain, Category } from '../src/types';
 import { categoryToStored, decryptCategory, encryptCategory } from '../src/vault';
 
@@ -91,5 +92,28 @@ describe('category sharing defaults', () => {
     expect(opened.categories.find((category) => category.id === 'cat_alcohol')?.sharing).toBe('shared');
     expect(opened.categories.find((category) => category.id === 'cat_diary')?.sharing).toBe('private');
     expect(opened.categories.find((category) => category.id === 'cat_trip')?.sharing).toBe('shared');
+  });
+});
+
+describe('one-tap sharing list', () => {
+  it('lists non-secret categories that are still private, and leaves the rest alone', () => {
+    const note = (patch: Partial<Category>): Category => ({
+      id: 'cat_note',
+      name: '記',
+      icon: '記',
+      color: '#C4B7A6',
+      secret: false,
+      sort: 1,
+      fields: [{ id: 'memo', label: 'メモ', type: 'text' }],
+      sharing: 'private',
+      ...patch,
+    });
+    const listed = privateLocalCategories([
+      note({}),
+      note({ id: 'cat_night', name: '夜', secret: true }),
+      note({ id: 'cat_open', name: '日記', sharing: 'shared' }),
+      note({ id: 'cat_unset', name: '食事', sharing: undefined }),
+    ]);
+    expect(listed.map((category) => category.name)).toEqual(['記']);
   });
 });

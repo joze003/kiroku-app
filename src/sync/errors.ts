@@ -19,6 +19,7 @@ export function explainSyncError(error: unknown): string {
   if (lower.includes('household full')) return 'この家は、もうふたりいるよ';
   if (lower.includes('invalid invite') || lower.includes('bad invite')) return '招待コードが違うみたい';
   if (lower.includes('already in household')) return 'このアカウントは、もう家に入ってるよ';
+  if (lower.includes('ambiguous')) return '家の情報を読み込めなかった。もう一度ためしてね';
   if (lower.includes('forbidden')) return 'この家の記録は見られないよ';
   if (message === 'short') return '合言葉は8文字以上にしてね';
   if (lower.includes('does not exist') || lower.includes('schema cache') || lower.includes('could not find the function')) {
