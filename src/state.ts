@@ -471,16 +471,30 @@ export async function deleteCategory(id: string): Promise<void> {
 }
 
 export async function moveCategory(id: string, direction: -1 | 1): Promise<void> {
+  const visibleIds = app.categories.map((category) => category.id);
+  const index = visibleIds.indexOf(id);
+  const targetIndex = index + direction;
+  if (index < 0 || targetIndex < 0 || targetIndex >= visibleIds.length) return;
+  await reorderCategoryToIndex(id, targetIndex);
+}
+
+export async function reorderCategory(id: string, targetId: string): Promise<void> {
+  const visibleIds = app.categories.map((category) => category.id);
+  const targetIndex = visibleIds.indexOf(targetId);
+  if (targetIndex < 0 || !visibleIds.includes(id)) return;
+  await reorderCategoryToIndex(id, targetIndex);
+}
+
+async function reorderCategoryToIndex(id: string, targetIndex: number): Promise<void> {
   await withSyncLock(async () => {
     const all = (await db.listCategories()).sort((a, b) => a.sort - b.sort || a.id.localeCompare(b.id));
     const visible = new Set(app.categories.map((category) => category.id));
     const visibleIds = all.map((category) => category.id).filter((categoryId) => visible.has(categoryId));
     const index = visibleIds.indexOf(id);
-    const target = index + direction;
-    if (index < 0 || target < 0 || target >= visibleIds.length) return;
-    const swap = visibleIds[index]!;
-    visibleIds[index] = visibleIds[target]!;
-    visibleIds[target] = swap;
+    if (index < 0 || targetIndex < 0 || targetIndex >= visibleIds.length || index === targetIndex) return;
+    const [moved] = visibleIds.splice(index, 1);
+    if (!moved) return;
+    visibleIds.splice(targetIndex, 0, moved);
     let cursor = 0;
     const order = all.map((category) => (visible.has(category.id) ? visibleIds[cursor++]! : category.id));
     const byId = new Map(all.map((category) => [category.id, category]));

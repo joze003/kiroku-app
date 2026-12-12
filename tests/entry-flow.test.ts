@@ -78,10 +78,13 @@ describe('focus field', () => {
 
 describe('quick entry plan', () => {
   it('renders select choices in the quick list and stores the selected value', () => {
-    const mood = category([{ id: 'mood', label: '気分', type: 'select', options: ['晴れ', '雨'], quick: true }]);
-    expect(quickListRowHtml(mood, 0, 1)).toContain('data-select-option="晴れ"');
-    expect(quickListRowHtml(mood, 0, 1)).toContain('data-select-option="雨"');
-    expect(planQuickEntry(mood, '晴れ', now)).toEqual({ action: 'save', values: { mood: '晴れ' } });
+    const mood = category([{ id: 'mood', label: '気分', type: 'select', options: ['晴れ模様', '雨'], quick: true }]);
+    expect(quickListRowHtml(mood)).toContain('data-select-option="晴れ模様"');
+    expect(quickListRowHtml(mood)).toContain('>晴れ</button>');
+    expect(quickListRowHtml(mood)).toContain('data-select-option="雨"');
+    expect(quickListRowHtml(mood)).not.toContain('data-quick-move');
+    expect(planQuickEntry(mood, '晴れ', now)).toEqual({ action: 'invalid', message: '選択肢から選んでね' });
+    expect(planQuickEntry(mood, '晴れ模様', now)).toEqual({ action: 'save', values: { mood: '晴れ模様' } });
     expect(planQuickEntry(mood, '曇り', now)).toEqual({ action: 'invalid', message: '選択肢から選んでね' });
   });
 

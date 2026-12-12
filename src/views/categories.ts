@@ -105,7 +105,7 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
         color: COLORS[3] || '#81B29A',
         secret: false,
         sort: Math.max(0, ...app.categories.map((category) => category.sort)) + 10,
-        fields: [{ id: fieldId(), label: 'メモ', type: 'text' }],
+        fields: [{ id: fieldId(), label: 'メモ', type: 'text', quick: true }],
         sharing: 'shared',
       };
   if (!draft.fields.some((field) => field.quick && ['text', 'number', 'select'].includes(field.type))) {

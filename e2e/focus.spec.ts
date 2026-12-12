@@ -44,3 +44,19 @@ test('shows and saves a select field from the quick list', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '直す' })).toBeVisible();
   await expect(page.getByTestId('opt-status-歌った')).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('reorders quick-list rows with a long press', async ({ page }) => {
+  await page.goto('/');
+  const source = page.locator('[data-quick-row="cat_event"] .quick-list-name');
+  const target = page.locator('[data-quick-row="cat_alcohol"] .quick-list-name');
+  const sourceBox = await source.boundingBox();
+  const targetBox = await target.boundingBox();
+  expect(sourceBox).not.toBeNull();
+  expect(targetBox).not.toBeNull();
+  await page.mouse.move(sourceBox!.x + sourceBox!.width / 2, sourceBox!.y + sourceBox!.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(500);
+  await page.mouse.move(targetBox!.x + targetBox!.width / 2, targetBox!.y + targetBox!.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator('.quick-list-row').first()).toHaveAttribute('data-quick-row', 'cat_event');
+});
