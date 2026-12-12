@@ -23,3 +23,24 @@ test('saves from the quick list and opens the detail edit screen', async ({ page
   await expect(page.getByRole('heading', { name: '直す' })).toBeVisible();
   await expect(page.getByLabel('お酒の名前')).toHaveValue('ハイボール');
 });
+
+test('shows and saves a select field from the quick list', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('nav-settings').click();
+  await page.getByRole('button', { name: 'カテゴリ編集' }).click();
+  await page.getByRole('button', { name: 'カラオケを編集' }).click();
+  const status = page.locator('.field-card[data-fid="status"]');
+  await status.locator('[data-field-toggle]').click();
+  await status.locator('[data-quick]').check();
+  await page.getByTestId('save-category').click();
+  await expect(page.getByRole('button', { name: 'カラオケを編集' })).toBeVisible();
+  await page.evaluate(() => {
+    location.hash = '#/';
+  });
+
+  const row = page.locator('[data-quick-row="cat_karaoke"]');
+  await row.locator('[data-select-option="歌った"]').click();
+  await row.getByRole('button', { name: '記す' }).click();
+  await expect(page.getByRole('heading', { name: '直す' })).toBeVisible();
+  await expect(page.getByTestId('opt-status-歌った')).toHaveAttribute('aria-pressed', 'true');
+});

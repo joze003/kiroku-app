@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUILTINS } from '../src/model';
 import { focusField, planQuickEntry, quickField } from '../src/entry-plan';
 import { entryActionsHtml } from '../src/views/form';
-import { quickEntryHtml } from '../src/views/quick-bar';
+import { quickEntryHtml, quickListRowHtml } from '../src/views/quick-bar';
 import { quickCategoryId, resolveQuickCategoryId, setQuickCategoryId } from '../src/quick-pref';
 import type { Category, FieldDef } from '../src/types';
 
@@ -77,6 +77,14 @@ describe('focus field', () => {
 });
 
 describe('quick entry plan', () => {
+  it('renders select choices in the quick list and stores the selected value', () => {
+    const mood = category([{ id: 'mood', label: '気分', type: 'select', options: ['晴れ', '雨'], quick: true }]);
+    expect(quickListRowHtml(mood, 0, 1)).toContain('data-select-option="晴れ"');
+    expect(quickListRowHtml(mood, 0, 1)).toContain('data-select-option="雨"');
+    expect(planQuickEntry(mood, '晴れ', now)).toEqual({ action: 'save', values: { mood: '晴れ' } });
+    expect(planQuickEntry(mood, '曇り', now)).toEqual({ action: 'invalid', message: '選択肢から選んでね' });
+  });
+
   it('saves a single required text and refreshes dates', () => {
     const plan = planQuickEntry(event, ' 同窓会 ', now);
     expect(plan).toEqual({ action: 'save', values: { title: '同窓会', at: '2026-12-12T09:30' } });

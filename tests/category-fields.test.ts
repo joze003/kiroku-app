@@ -69,6 +69,16 @@ describe('field cards', () => {
       quick: true,
     });
   });
+
+  it('allows a select field to be selected for quick entry', () => {
+    expect(persistableField({ id: 'mood', label: '気分', type: 'select', options: ['よい'], quick: true })).toEqual({
+      id: 'mood',
+      label: '気分',
+      type: 'select',
+      quick: true,
+      options: ['よい'],
+    });
+  });
 });
 
 describe('option chips', () => {

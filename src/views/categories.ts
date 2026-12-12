@@ -1,4 +1,5 @@
 import { confirmDialog } from '../dialog';
+import { quickField } from '../entry-plan';
 import { chevronSvg, esc, uid } from '../html';
 import { COLORS, ICON_OPTIONS, isSharedCategory } from '../model';
 import { stampFor, stampTone } from '../present';
@@ -107,6 +108,10 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
         fields: [{ id: fieldId(), label: 'メモ', type: 'text' }],
         sharing: 'shared',
       };
+  if (!draft.fields.some((field) => field.quick && ['text', 'number', 'select'].includes(field.type))) {
+    const fallback = quickField(draft) ?? draft.fields.find((field) => ['text', 'number', 'select'].includes(field.type));
+    if (fallback) fallback.quick = true;
+  }
   const expanded = new Set<string>();
   const paint = (focus?: { id: string; target: 'label' | 'option' }) => {
     root.innerHTML = editorHtml(draft, !!existing, expanded);
@@ -128,7 +133,7 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
     });
     let seenQuick = false;
     for (const field of next) {
-      if ((field.type !== 'text' && field.type !== 'number') || !field.quick) continue;
+      if (!['text', 'number', 'select'].includes(field.type) || !field.quick) continue;
       if (seenQuick) field.quick = false;
       seenQuick = true;
     }
@@ -170,14 +175,8 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
     root.querySelectorAll<HTMLInputElement>('[data-quick]').forEach((checkbox) => {
       checkbox.addEventListener('change', () => {
         read();
-        for (const field of draft.fields) {
-          if (field.id !== (checkbox.closest<HTMLElement>('.field-card')?.dataset.fid ?? '')) field.quick = false;
-        }
-        if (!checkbox.checked) {
-          const id = checkbox.closest<HTMLElement>('.field-card')?.dataset.fid;
-          const field = draft.fields.find((item) => item.id === id);
-          if (field) field.quick = false;
-        }
+        const selectedId = checkbox.closest<HTMLElement>('.field-card')?.dataset.fid;
+        for (const field of draft.fields) field.quick = checkbox.checked && field.id === selectedId;
         paint();
       });
     });
@@ -277,7 +276,7 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
       if (error) error.textContent = '項目をひとつは残してね';
       return;
     }
-    if (draft.fields.filter((field) => field.quick && (field.type === 'text' || field.type === 'number')).length !== 1) {
+    if (draft.fields.filter((field) => field.quick && ['text', 'number', 'select'].includes(field.type)).length !== 1) {
       if (error) error.textContent = '一覧で入力する項目をひとつ選んでね';
       return;
     }
@@ -352,7 +351,7 @@ function readField(row: HTMLElement, old: FieldDef | undefined): FieldDef {
   const unitInput = row.querySelector<HTMLInputElement>('[data-unit]');
   const unit = (unitInput ? unitInput.value : (old?.unit ?? '')).trim().slice(0, 8);
   if (unit) field.unit = unit;
-  if (field.type === 'text' || field.type === 'number') {
+  if (field.type === 'text' || field.type === 'number' || field.type === 'select') {
     const quickInput = row.querySelector<HTMLInputElement>('[data-quick]');
     if (quickInput ? quickInput.checked : !!old?.quick) field.quick = true;
   }
@@ -368,7 +367,7 @@ export function persistableField(field: FieldDef): FieldDef {
   const placeholder = field.placeholder?.trim().slice(0, 40);
   if (placeholder) next.placeholder = placeholder;
   if (field.required) next.required = true;
-  if (field.type === 'text' || field.type === 'number') {
+  if (field.type === 'text' || field.type === 'number' || field.type === 'select') {
     if (field.quick) next.quick = true;
   }
   if (field.type === 'number') {
@@ -446,7 +445,7 @@ export function fieldCardHtml(field: FieldDef, index: number, total: number, ope
         </label>
         <div class="field-card-foot">
           <label class="field-check"><input type="checkbox" data-required ${field.required ? 'checked' : ''} /> 必須項目にする</label>
-          ${(field.type === 'text' || field.type === 'number') ? `<label class="field-check"><input type="checkbox" data-quick ${field.quick ? 'checked' : ''} /> 一覧で入力する</label>` : ''}
+          ${(['text', 'number', 'select'].includes(field.type)) ? `<label class="field-check"><input type="checkbox" data-quick ${field.quick ? 'checked' : ''} /> 一覧で入力する</label>` : ''}
           <button type="button" class="text-btn" data-remove-field="${esc(field.id)}">この項目を削除</button>
         </div>
       </div>`

@@ -493,6 +493,9 @@ body:has(.entry-actions) #toast { bottom: calc(80px + env(safe-area-inset-bottom
 .quick-list-row .btn { min-height: 32px; height: 32px; padding: 0 6px; }
 .quick-list-row .pin-error { grid-column: 1 / -1; margin: -2px 0 4px; }
 .quick-list-row .pin-error:empty { display: none; }
+.quick-list-row.has-quick-select { grid-template-columns: 32px minmax(54px, 1fr) 28px 28px 52px; }
+.quick-list-options { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 8px 38px; }
+.quick-list-options .choice { padding: 2px 0; min-height: 32px; }
 .quick-default {
   display: flex;
   align-items: center;

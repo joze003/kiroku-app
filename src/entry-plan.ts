@@ -27,16 +27,18 @@ export function focusField(category: Category, filled?: Record<string, Value>): 
 
 /**
  * The single field a quick-entry line can fill.
- * A required text or number wins. Otherwise the first free-text field, then a number.
+ * The explicitly selected field wins; old categories fall back to a useful text/number/select field.
  */
 export function quickField(category: Category): FieldDef | undefined {
-  const selected = category.fields.find((field) => field.quick && (field.type === 'text' || field.type === 'number'));
+  const selected = category.fields.find((field) => field.quick && ['text', 'number', 'select'].includes(field.type));
   if (selected) return selected;
   const requiredFill = category.fields.find((field) => field.required && isTextLike(field));
   if (requiredFill) return requiredFill;
   const blocking = category.fields.some((field) => field.required && field.type !== 'date');
   if (blocking) return category.fields.find(isTextLike);
-  return category.fields.find((field) => field.type === 'text') ?? category.fields.find((field) => field.type === 'number');
+  return category.fields.find((field) => field.type === 'text')
+    ?? category.fields.find((field) => field.type === 'number')
+    ?? category.fields.find((field) => field.type === 'select' && !!field.options?.length);
 }
 
 export type QuickPlan =
@@ -69,6 +71,9 @@ export function planQuickEntry(category: Category, raw: string, now = new Date()
     if (number === null) return { action: 'invalid', message: '数字を入れてね' };
     values[target.id] = number;
   } else if (target?.type === 'text') {
+    values[target.id] = text;
+  } else if (target?.type === 'select') {
+    if (!target.options?.includes(text)) return { action: 'invalid', message: '選択肢から選んでね' };
     values[target.id] = text;
   }
   const unmet = category.fields.some((field) => field.required && (values[field.id] === undefined || values[field.id] === ''));
