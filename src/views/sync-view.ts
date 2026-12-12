@@ -7,6 +7,7 @@ import {
   joinHome,
   leaveHome,
   loginAccount,
+  recoverHousehold,
   refreshMembers,
   refreshSession,
   registerAccount,
@@ -18,7 +19,8 @@ import {
   type SyncViewState,
 } from '../sync/controller';
 import { explainSyncError } from '../sync/errors';
-import { accountEmailLine, householdCopyText, memberLine, shortHouseholdId } from '../sync/household-label';
+import { accountEmailLine, householdCopyText, memberLine, phaseWhenSignedIn, shortHouseholdId } from '../sync/household-label';
+import { SyncError } from '../sync/types';
 import { toast } from '../toast';
 
 type Phase = 'loading' | 'server' | 'account' | 'choose' | 'create' | 'join' | 'passphrase' | 'ready';
@@ -161,11 +163,12 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
     }
     if (phase === 'passphrase') {
       return `${householdCard(view)}
-        <div class="callout"><p>家には入れたよ。合言葉が一致すると、記録をひらける。</p></div>
+        <div class="callout"><p>合言葉を入れると、この端末でも記録をひらける。サーバーには合言葉を送らない。わすれたら、この家から出て、あたらしくつくれる。</p></div>
         <label class="field" for="sync-pass"><span>合言葉</span>
           <input id="sync-pass" data-testid="sync-passphrase" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(passphrase)}" />
         </label>
         <button type="button" class="btn block" data-testid="sync-passphrase-retry" ${busy ? 'disabled' : ''}>${busy ? '確認してる…' : '合言葉でひらく'}</button>
+        <button type="button" class="text-btn danger-text" data-testid="sync-leave-household">この家から出る</button>
         ${err}`;
     }
     const showCode = view.inviteCode || '';
@@ -205,7 +208,8 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
           error = '確認メールを開いてから、ログインしてね';
           return;
         }
-        phase = openedWithInvite ? 'join' : 'choose';
+        await recoverHousehold();
+        phase = signedInPhase(openedWithInvite);
       });
     });
     root.querySelector('[data-testid="sync-login"]')?.addEventListener('click', () => {
@@ -213,10 +217,9 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
       void run(async () => {
         await loginAccount(email, password);
         password = '';
-        const view = getSyncView();
-        if (view.householdId && view.hasCoupleKey) phase = 'ready';
-        else if (view.householdId) phase = 'passphrase';
-        else phase = openedWithInvite ? 'join' : 'choose';
+        await recoverHousehold();
+        phase = signedInPhase(openedWithInvite);
+        if (phase === 'passphrase' || phase === 'ready') void refreshMembers();
       });
     });
     root.querySelector('[data-testid="sync-create-household"]')?.addEventListener('click', () => go('create'));
@@ -251,7 +254,12 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
           phase = 'ready';
           void refreshMembers();
         } catch (caught) {
+          const message = caught instanceof Error ? caught.message : '';
+          if (/already in household/i.test(message)) await recoverHousehold();
           if (getSyncView().householdId && !getSyncView().hasCoupleKey) phase = 'passphrase';
+          if (/already in household/i.test(message) && getSyncView().householdId) {
+            throw new SyncError('reconnect', 'このアカウントは、もう家に入ってる。合言葉でひらいてね');
+          }
           throw caught;
         }
       });
@@ -296,6 +304,21 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
         phase = 'ready';
       });
     });
+    root.querySelector('[data-testid="sync-leave-household"]')?.addEventListener('click', () => {
+      void confirmDialog({
+        title: 'この家から出る？',
+        body: '合言葉をわすれたとき。出ると、このアカウントは家から離れる。そのあと、あたらしい家をつくれる。相手の記録は、相手の端末に残るよ。',
+        ok: '出る',
+        danger: true,
+        okTestId: 'sync-leave-household-confirm',
+      }).then((ok) => {
+        if (!ok) return;
+        void run(async () => {
+          await leaveHome({ keepSession: true });
+          phase = 'choose';
+        });
+      });
+    });
     root.querySelector('[data-testid="sync-leave"]')?.addEventListener('click', () => {
       void confirmDialog({
         title: '同期をやめる？',
@@ -322,7 +345,13 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
     try {
       await fn();
     } catch (caught) {
-      error = caught instanceof Error && caught.message === 'short' ? '合言葉は8文字以上にしてね' : explainSyncError(caught);
+      if (caught instanceof SyncError && caught.code === 'reconnect') {
+        phase = 'passphrase';
+        error = '';
+        void refreshMembers();
+      } else {
+        error = caught instanceof Error && caught.message === 'short' ? '合言葉は8文字以上にしてね' : explainSyncError(caught);
+      }
     } finally {
       busy = false;
       paint();
@@ -348,19 +377,32 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
   paint();
   void (async () => {
     const session = await refreshSession();
-    const latest = getSyncView();
+    let latest = getSyncView();
+    if (latest.url && latest.anonKey && session && (!latest.householdId || !latest.hasCoupleKey)) {
+      await recoverHousehold();
+      latest = getSyncView();
+    }
     if (!latest.url || !latest.anonKey) phase = 'server';
     else if (!session) phase = 'account';
-    else if (!latest.householdId) phase = openedWithInvite ? 'join' : 'choose';
-    else if (!latest.hasCoupleKey) {
-      phase = 'passphrase';
-      void refreshMembers();
-    } else {
-      phase = 'ready';
-      void refreshMembers();
+    else {
+      phase = phaseWhenSignedIn({
+        householdId: latest.householdId,
+        hasCoupleKey: latest.hasCoupleKey,
+        openedWithInvite,
+      });
+      if (phase === 'passphrase' || phase === 'ready') void refreshMembers();
     }
     paint();
   })();
+}
+
+function signedInPhase(openedWithInvite: boolean): Phase {
+  const view = getSyncView();
+  return phaseWhenSignedIn({
+    householdId: view.householdId,
+    hasCoupleKey: view.hasCoupleKey,
+    openedWithInvite,
+  });
 }
 
 function intro(invite: boolean, code: string): string {

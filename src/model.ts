@@ -257,6 +257,20 @@ export function entryMatches(
   return true;
 }
 
+/** Entries in any category whose text matches. An empty query matches nothing, so the tile grid stays up. */
+export function matchingEntries(categories: Category[], entries: Entry[], query: string, now = Date.now()): Entry[] {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+  const byId = new Map(categories.map((category) => [category.id, category]));
+  return sortedEntries(
+    categories,
+    entries.filter((entry) => {
+      const category = byId.get(entry.categoryId);
+      return category ? entryMatches(entry, category, trimmed, {}, 'all', now) : false;
+    }),
+  );
+}
+
 export function countsByDay(categories: Category[], entries: Entry[]): Map<string, number> {
   const byId = new Map(categories.map((category) => [category.id, category]));
   const counts = new Map<string, number>();

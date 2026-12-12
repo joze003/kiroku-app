@@ -2,6 +2,8 @@
 
 A private, phone-first notebook. The screen is in casual Japanese. Drinks, karaoke, events, and anything else live in one place. Records stay on the phone unless you turn on optional couple sync.
 
+The bottom of the screen has two tabs: **つける** (add a record) and **みる** (look one up). Settings is the gear at the top right.
+
 The official build is at <https://joze003.github.io/kiroku-app/>. Records still never leave the phone; GitHub only hosts the app code. After you open that page once, you can add it to the home screen and use it offline.
 
 Local `npm run dev` and `npm run preview` also serve the app under `/kiroku-app/`, the same path GitHub Pages uses.
@@ -14,7 +16,7 @@ Local `npm run dev` and `npm run preview` also serve the app under `/kiroku-app/
 - Categories marked シークレット stay out of the timeline, calendar, and stats until you choose シークレットを表示. Their stored fields, and the account vault, are encrypted on the device with a key the app keeps locally.
 - Backup files are a single JSON blob encrypted with a passphrase. The app does not remember that passphrase. Restoring one does not ask you to choose a PIN.
 - The app does not send logs or analytics.
-- Optional couple sync uploads only categories you mark 共有. Those rows are encrypted in the browser with a passphrase the server never sees. Categories left as 自分だけ never leave the device. Sync stays off until you turn it on under メニュー → ふたりで共有.
+- Optional couple sync uploads only categories you mark 共有. Those rows are encrypted in the browser with a passphrase the server never sees. Categories left as 自分だけ never leave the device. Sync stays off until you turn it on under 右上の歯車 → ふたりで共有.
 
 The home-screen name is **ひぴ** and the icon is a notebook, so it does not advertise what is inside.
 
@@ -47,11 +49,11 @@ Android, Chrome:
 3. Tap アプリをインストール or ホーム画面に追加.
 4. Tap インストール.
 
-The same steps are inside the app under メニュー → ホーム画面に追加.
+The same steps are inside the app under 右上の歯車 → ホーム画面に追加.
 
 ## Backup
 
-メニュー → バックアップ. Choose a passphrase of at least 8 characters. Keep the file. On a new phone, open ひぴノート and use メニュー → バックアップ. The passphrase unlocks the file. You do not choose a PIN.
+右上の歯車 → バックアップ. Choose a passphrase of at least 8 characters. Keep the file. On a new phone, open ひぴノート and use 歯車 → バックアップ. The passphrase unlocks the file. You do not choose a PIN.
 
 ## ふたりで同期する（Supabase）
 
@@ -66,12 +68,14 @@ The same steps are inside the app under メニュー → ホーム画面に追�
 5. このリポジトリの Settings → Secrets and variables → Actions → **Variables** に、次の2つを追加する。
    - `VITE_SUPABASE_URL` … `https://xxxx.supabase.co`
    - `VITE_SUPABASE_ANON_KEY` … anon public key
-6. `main` へ push すると GitHub Actions がビルドし、Pages（`/kiroku-app/`）へ載る。URL をビルドに入れない場合は、各端末の メニュー → ふたりで共有 に同じ URL と anon key を貼っても動きます。
+6. `main` へ push すると GitHub Actions がビルドし、Pages（`/kiroku-app/`）へ載る。URL をビルドに入れない場合は、各端末の 歯車 → ふたりで共有 に同じ URL と anon key を貼っても動きます。
 7. 片方のスマホでアプリを開き、ふたりで共有 からアカウントを作り、「あたらしい家をつくる」。合言葉は8文字以上。画面に出た招待コード（またはコピーしたリンク `#/join/コード`）を相手に渡す。合言葉は別途、直接伝える。
 8. 相手はリンクを開くか、招待コードを入力し、自分のメールでアカウントを作って合言葉を入れる。
 9. そろえたいカテゴリだけ編集画面で「ふたりで共有」をオンにする。既存の記録も、そのときから共有に含まれます。名前がまだ無い記録には、共有にした人の名前が付きます。自分だけに戻すと、この端末には残り、相手の画面からはそのカテゴリが消えます。
 10. オフラインのあいだの変更は端末に溜まり、つながったときに送ります。同じ記録を両方で直したときは、あとから更新したほうが残ります。消した記録は、消した時刻が新しければ相手からも消えます。
 
 無料枠のプロジェクトは、しばらく誰も使わないと休止します。`.github/workflows/supabase-keepalive.yml` が3日ごと（毎月1日、4日、7日…の 00:15 UTC）に、`households` を anon key で1回だけ読みます。書き込みはしません。anon には行が見えないので、空の結果か権限の応答で足ります。上の2つの Variables が入るまでは、何もせず成功して終わります。Actions タブから同じワークフローを手動で走らせることもできます。GitHub は、リポジトリに60日動きがないと、予定したワークフローを止めます。止まったら Actions タブで Supabase keep-alive を再度有効にしてください。
+
+別の端末や、記録を消したあとの端末では、同じメールでログインすると、サーバーに残っている家をさがす。見つかったら家のIDを見せて、合言葉でひらく。「家をつくる」には進まない。合言葉をわすれたときは、その家から出て、あたらしい家をつくれる。
 
 合言葉をわすれると、サーバー上の共有記録は復号できません。バックアップのあいことばは、合言葉とは別です。シークレットのカテゴリも、共有にしない限り端末の外には出ません。共有にした場合も、サーバーが見るのは暗号文だけです。

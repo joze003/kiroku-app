@@ -11,6 +11,7 @@ import {
   createTransport,
   clientFor,
   dropClient,
+  fetchOwnHousehold,
   joinHousehold,
   leaveMembership,
   listMembers,
@@ -473,9 +474,47 @@ async function requireReadyClient(): Promise<{ client: ReturnType<typeof clientF
   return { client, userId };
 }
 
+async function adoptOwnHousehold(found: Awaited<ReturnType<typeof fetchOwnHousehold>>): Promise<void> {
+  if (!found || !settings) return;
+  const same = settings.householdId === found.id;
+  if (!same) coupleKey = null;
+  settings = {
+    ...settings,
+    householdId: found.id,
+    inviteCode: found.inviteCode || null,
+    kdfSaltB64: found.kdfSalt,
+    kdfIterations: found.kdfIterations,
+    keyCheckIv: found.keyCheckIv,
+    keyCheckCt: found.keyCheckCt,
+    wrappedKeyIv: same ? settings.wrappedKeyIv : null,
+    wrappedKeyCt: same ? settings.wrappedKeyCt : null,
+  };
+  members = found.members.map((member) => ({ ...member }));
+  await saveSettings();
+  notifyStatus();
+}
+
+/** Copy a server household onto this device when local sync state has no house, or no couple key yet. */
+export async function recoverHousehold(): Promise<void> {
+  if (!settings?.supabaseUrl || !settings.supabaseAnonKey) return;
+  if (settings.householdId && coupleKey && settings.kdfSaltB64 && settings.keyCheckIv && settings.keyCheckCt) return;
+  try {
+    const found = await fetchOwnHousehold(clientFor(settings.supabaseUrl, settings.supabaseAnonKey));
+    if (!found) return;
+    await adoptOwnHousehold(found);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
 export async function createHome(displayName: string, passphrase: string): Promise<void> {
   await withSyncLock(async () => {
     const { client, userId } = await requireReadyClient();
+    const existing = await fetchOwnHousehold(client);
+    if (existing) {
+      await adoptOwnHousehold(existing);
+      throw new SyncError('reconnect', 'このアカウントは、もう家に入ってる。合言葉でひらいてね');
+    }
     const name = displayName.trim().slice(0, 40) || 'なまえ';
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const derived = await coupleKeyFromPassphrase(passphrase, salt, KDF_ITERATIONS);
@@ -497,6 +536,13 @@ export async function createHome(displayName: string, passphrase: string): Promi
           break;
         } catch (error) {
           const message = error instanceof Error ? error.message : '';
+          if (/already in household/i.test(message)) {
+            const found = await fetchOwnHousehold(client);
+            if (found) {
+              await adoptOwnHousehold(found);
+              throw new SyncError('reconnect', 'このアカウントは、もう家に入ってる。合言葉でひらいてね');
+            }
+          }
           if (!/duplicate|invite_code|23505/i.test(message) || attempt === 2) throw error;
           code = makeInviteCode();
         }
@@ -625,20 +671,22 @@ export async function refreshMembers(): Promise<void> {
   notifyStatus();
 }
 
-export async function leaveHome(): Promise<void> {
+export async function leaveHome(options?: { keepSession?: boolean }): Promise<void> {
+  const keepSession = options?.keepSession === true;
   await withSyncLock(async () => {
     if (settings?.householdId && settings.userId && settings.supabaseUrl && settings.supabaseAnonKey) {
       try {
         await leaveMembership(clientFor(settings.supabaseUrl, settings.supabaseAnonKey), settings.householdId, settings.userId);
       } catch (error) {
         console.error(error);
+        if (keepSession) throw new SyncError('household', explainSyncError(error));
       }
     }
     disarm();
     coupleKey = null;
     tombstones.clear();
     members = [];
-    if (settings?.supabaseUrl && settings.supabaseAnonKey) {
+    if (!keepSession && settings?.supabaseUrl && settings.supabaseAnonKey) {
       try {
         await signOut(clientFor(settings.supabaseUrl, settings.supabaseAnonKey));
       } catch {
@@ -646,7 +694,10 @@ export async function leaveHome(): Promise<void> {
       }
     }
     if (settings) {
-      settings = { ...emptySettings(settings.supabaseUrl, settings.supabaseAnonKey), email: settings.email, displayName: settings.displayName };
+      const base = emptySettings(settings.supabaseUrl, settings.supabaseAnonKey);
+      settings = keepSession
+        ? { ...base, email: settings.email, displayName: settings.displayName, userId: settings.userId }
+        : { ...base, email: settings.email, displayName: settings.displayName };
       await saveSettings();
     }
     await db.kvSet(SYNC_TOMBSTONES_KEY, []);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeStats, dayKey, entryMatches, fold, occurredAt, parseFieldDate, startOfWeek } from '../src/model';
+import { computeStats, dayKey, entryMatches, fold, matchingEntries, occurredAt, parseFieldDate, startOfWeek } from '../src/model';
 import type { Category, Entry } from '../src/types';
 
 const alcohol: Category = {
@@ -58,6 +58,15 @@ describe('dates and search', () => {
     expect(fold('ビール')).toBe(fold('びーる'));
     expect(entryMatches(entry, alcohol, 'はいぼーる', {}, 'all')).toBe(true);
     expect(entryMatches(entry, alcohol, 'ワイン', {}, 'all')).toBe(false);
+  });
+
+  it('searches across categories and leaves a blank query unmatched', () => {
+    const now = Date.now();
+    const drink: Entry = { id: 'drink', categoryId: alcohol.id, createdAt: now, updatedAt: now, pinned: false, values: { name: 'ハイボール' } };
+    const party: Entry = { id: 'party', categoryId: event.id, createdAt: now - 1000, updatedAt: now, pinned: false, values: { at: '2026-12-06' } };
+    expect(matchingEntries([alcohol, event], [drink, party], '   ')).toEqual([]);
+    expect(matchingEntries([alcohol, event], [drink, party], 'はいぼーる').map((item) => item.id)).toEqual(['drink']);
+    expect(matchingEntries([alcohol, event], [drink, party], 'イベント').map((item) => item.id)).toEqual(['party']);
   });
 });
 

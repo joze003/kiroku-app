@@ -1,7 +1,8 @@
-export type TabName = 'home' | 'timeline' | 'calendar' | 'stats' | 'menu';
+export type TabName = 'home' | 'view';
 
 export type Route =
   | { name: 'home' }
+  | { name: 'view' }
   | { name: 'timeline' }
   | { name: 'calendar' }
   | { name: 'day'; iso: string }
@@ -26,6 +27,7 @@ export function parseHash(hash: string): Route {
   const parts = (hash.replace(/^#/, '') || '/').split('/').filter(Boolean);
   const id = (index: number) => decodeURIComponent(parts[index] || '');
   if (parts.length === 0) return { name: 'home' };
+  if (parts[0] === 'view') return { name: 'view' };
   if (parts[0] === 'timeline') return { name: 'timeline' };
   if (parts[0] === 'calendar' && parts[1] && /^\d{4}-\d{2}-\d{2}$/.test(parts[1])) return { name: 'day', iso: parts[1] };
   if (parts[0] === 'calendar') return { name: 'calendar' };
@@ -49,9 +51,27 @@ export function parseHash(hash: string): Route {
   return { name: 'home' };
 }
 
-export function navigate(path: string): void {
-  const next = path.startsWith('#') ? path : `#${path.startsWith('/') ? path : `/${path}`}`;
-  if (location.hash === next || (next === '#/' && (location.hash === '' || location.hash === '#'))) {
+const returns = new Map<string, string>();
+
+export function pathKey(path: string): string {
+  let raw = path.trim();
+  if (raw.startsWith('#')) raw = raw.slice(1);
+  if (!raw.startsWith('/')) raw = `/${raw}`;
+  const pathname = raw.split('?')[0].split('#')[0];
+  if (pathname.length > 1 && pathname.endsWith('/')) return pathname.slice(0, -1);
+  return pathname || '/';
+}
+
+export function returnPath(path: string, fallback: string): string {
+  return returns.get(pathKey(path)) ?? fallback;
+}
+
+export function navigate(path: string, back?: string): void {
+  const target = pathKey(path);
+  if (back) returns.set(target, pathKey(back));
+  else returns.delete(target);
+  const next = `#${target}`;
+  if (location.hash === next || (target === '/' && (location.hash === '' || location.hash === '#' || location.hash === '#/'))) {
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     return;
   }
