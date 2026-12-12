@@ -19,6 +19,21 @@ const TYPES: { id: FieldType; label: string }[] = [
 
 const OPTION_LIMIT = 24;
 
+export const CATEGORIES_TITLE = 'カテゴリ編集';
+
+export function categoryLineHtml(category: Category, index: number, total: number): string {
+  return `<div class="cat-line">
+        <button type="button" class="card-main" data-id="${esc(category.id)}" data-edit="${esc(category.id)}" aria-label="${esc(category.name)}を編集">
+          <span class="t"></span>
+          <span class="c ${stampTone(category)}">${esc(stampFor(category))}</span>
+          <span class="ti">${esc(category.name)}<span class="me">${category.secret ? 'シークレット' : `${category.fields.length}項目`} · ${isSharedCategory(category) ? '共有' : '自分だけ'}</span></span>
+          <span class="chev" aria-hidden="true">›</span>
+        </button>
+        <button type="button" class="icon-btn" data-move="-1" data-id="${esc(category.id)}" aria-label="上へ" ${index === 0 ? 'disabled' : ''}>↑</button>
+        <button type="button" class="icon-btn" data-move="1" data-id="${esc(category.id)}" aria-label="下へ" ${index === total - 1 ? 'disabled' : ''}>↓</button>
+      </div>`;
+}
+
 export function fieldTypeBadge(field: Pick<FieldDef, 'type' | 'unit'>): string {
   const label = TYPES.find((type) => type.id === field.type)?.label ?? 'テキスト';
   const unit = field.type === 'number' ? field.unit?.trim().slice(0, 8) : '';
@@ -51,20 +66,7 @@ export function renderCategories(root: HTMLElement): void {
       : ''
   }
   ${picker}
-  <div class="list">${rows
-    .map(
-      (category, index) => `<div class="cat-line">
-        <button type="button" class="card-main" data-id="${esc(category.id)}">
-          <span class="t"></span>
-          <span class="c ${stampTone(category)}">${esc(stampFor(category))}</span>
-          <span class="ti">${esc(category.name)}<span class="me">${category.secret ? 'シークレット' : `${category.fields.length}項目`} · ${isSharedCategory(category) ? '共有' : '自分だけ'}</span></span>
-        </button>
-        <button type="button" class="cat-edit" data-edit="${esc(category.id)}" aria-label="${esc(category.name)}を編集">編集</button>
-        <button type="button" class="icon-btn" data-move="-1" data-id="${esc(category.id)}" aria-label="上へ" ${index === 0 ? 'disabled' : ''}>↑</button>
-        <button type="button" class="icon-btn" data-move="1" data-id="${esc(category.id)}" aria-label="下へ" ${index === rows.length - 1 ? 'disabled' : ''}>↓</button>
-      </div>`,
-    )
-    .join('')}</div>
+  <div class="list">${rows.map((category, index) => categoryLineHtml(category, index, rows.length)).join('')}</div>
   <button type="button" class="btn block" data-testid="add-category">カテゴリを追加</button>`;
   root.querySelector('[data-testid="reveal-secrets"]')?.addEventListener('click', () => {
     void setShowSecrets(true);
@@ -74,14 +76,12 @@ export function renderCategories(root: HTMLElement): void {
     const select = event.currentTarget;
     if (select instanceof HTMLSelectElement) setQuickCategoryId(select.value);
   });
-  root.querySelectorAll<HTMLButtonElement>('.card-main').forEach((button) => {
-    button.addEventListener('click', () => navigate(`/c/${button.dataset.id || ''}`));
-  });
   root.querySelectorAll<HTMLButtonElement>('[data-edit]').forEach((button) => {
     button.addEventListener('click', () => navigate(`/categories/${button.dataset.edit || ''}`));
   });
   root.querySelectorAll<HTMLButtonElement>('[data-move]').forEach((button) => {
-    button.addEventListener('click', () => {
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
       const id = button.dataset.id;
       const direction = Number(button.dataset.move);
       if (id && (direction === -1 || direction === 1)) void moveCategory(id, direction);
