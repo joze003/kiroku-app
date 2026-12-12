@@ -479,15 +479,28 @@ body:has(.entry-actions) #toast { bottom: calc(80px + env(safe-area-inset-bottom
 .quick-list { display: flex; flex-direction: column; margin: 2px 0 12px; border-top: 1px solid var(--rule); }
 .quick-list-row {
   display: grid;
-  grid-template-columns: 32px minmax(54px, 0.7fr) minmax(90px, 1fr) 52px;
+  grid-template-columns: 32px 6em minmax(0, 1fr) 52px;
   align-items: center;
-  column-gap: 8px;
+  column-gap: 6px;
   min-height: 52px;
   border-bottom: 1px solid var(--rule);
+  font-size: 13px;
 }
-.quick-list-row .c { justify-self: start; width: 28px; height: 28px; margin: 0; font-size: 13px; }
+.quick-list-row .c {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  align-self: center;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1;
+}
+.quick-list-icon { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; font-size: 22px; line-height: 1; }
 .quick-list-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 700; touch-action: none; user-select: none; }
-.quick-list-row input { width: 100%; min-width: 0; height: 36px; border: 0; border-bottom: 1px solid var(--ink); border-radius: 0; background: transparent; font-size: 15px; }
+.quick-list-row input { width: 100%; min-width: 0; height: 36px; padding: 0 8px; border: 0; border-radius: 4px; background: var(--paper-2); color: var(--ink); font-size: 16px; }
 .quick-list-row input:focus { outline: none; box-shadow: none; }
 .quick-list-row .btn { min-height: 32px; height: 32px; padding: 0 6px; }
 .quick-list-row .pin-error { grid-column: 1 / -1; margin: -2px 0 4px; }

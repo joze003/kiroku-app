@@ -1,4 +1,4 @@
-export type ThemeChoice = 'system' | 'light' | 'dark';
+export type ThemeChoice = 'light' | 'dark' | 'icons';
 
 export const THEME_KEY = 'hibi-theme';
 
@@ -8,17 +8,16 @@ const INK = { light: '#24211C', dark: '#E9E2D4' };
 export function themeChoice(): ThemeChoice {
   try {
     const raw = localStorage.getItem(THEME_KEY);
-    if (raw === 'light' || raw === 'dark' || raw === 'system') return raw;
+    if (raw === 'light' || raw === 'dark' || raw === 'icons') return raw;
+    if (raw === 'system') return 'light';
   } catch {
-    /* private mode keeps the system theme */
+    /* private mode keeps the daytime paper */
   }
-  return 'system';
+  return 'light';
 }
 
 export function resolvedDark(choice = themeChoice()): boolean {
-  if (choice === 'dark') return true;
-  if (choice === 'light') return false;
-  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  return choice === 'dark';
 }
 
 export function applyTheme(choice = themeChoice()): void {
@@ -39,12 +38,4 @@ export function setTheme(choice: ThemeChoice): void {
     /* the attribute still updates for this visit */
   }
   applyTheme(choice);
-}
-
-export function bindThemeListener(): void {
-  const media = window.matchMedia('(prefers-color-scheme: dark)');
-  const onChange = () => {
-    if (themeChoice() === 'system') applyTheme('system');
-  };
-  media.addEventListener('change', onChange);
 }

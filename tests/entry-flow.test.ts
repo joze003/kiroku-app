@@ -88,6 +88,12 @@ describe('quick entry plan', () => {
     expect(planQuickEntry(mood, '曇り', now)).toEqual({ action: 'invalid', message: '選択肢から選んでね' });
   });
 
+  it('uses the emoji in icon mode and limits category labels to six characters', () => {
+    const longName = { ...alcohol, name: 'お酒カテゴリ長い' };
+    expect(quickListRowHtml(longName)).toContain('>お酒カテゴリ</span>');
+    expect(quickListRowHtml(longName, true)).toContain('>🍺</span>');
+  });
+
   it('saves a single required text and refreshes dates', () => {
     const plan = planQuickEntry(event, ' 同窓会 ', now);
     expect(plan).toEqual({ action: 'save', values: { title: '同窓会', at: '2026-12-12T09:30' } });

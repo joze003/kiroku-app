@@ -60,3 +60,19 @@ test('reorders quick-list rows with a long press', async ({ page }) => {
   await page.mouse.up();
   await expect(page.locator('.quick-list-row').first()).toHaveAttribute('data-quick-row', 'cat_event');
 });
+
+test('prevents iPhone input zoom and switches quick-list stamps to emoji', async ({ page }) => {
+  await page.goto('/');
+  const input = page.locator('[data-quick-row="cat_alcohol"] input');
+  await expect(input).toHaveCSS('font-size', '16px');
+  await expect(input).toHaveCSS('border-bottom-width', '0px');
+  await expect(input).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(page.locator('[data-quick-row="cat_alcohol"] .c')).toHaveCSS('align-self', 'center');
+  await page.getByTestId('nav-settings').click();
+  await page.getByTestId('theme-icons').click();
+  await expect(page.getByTestId('theme-icons')).toHaveAttribute('aria-pressed', 'true');
+  await page.evaluate(() => {
+    location.hash = '#/';
+  });
+  await expect(page.locator('[data-quick-row="cat_alcohol"] .quick-list-icon')).toHaveText('🍺');
+});

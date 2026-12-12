@@ -29,7 +29,8 @@ export function mountQuickEntry(host: HTMLElement): void {
     host.replaceChildren();
     return;
   }
-  host.innerHTML = `<div class="quick-list">${categories.map((category) => quickListRowHtml(category)).join('')}</div>`;
+  const iconMode = document.documentElement.dataset.theme === 'icons';
+  host.innerHTML = `<div class="quick-list">${categories.map((category) => quickListRowHtml(category, iconMode)).join('')}</div>`;
 
   host.querySelectorAll<HTMLFormElement>('[data-quick-row]').forEach((form) => {
     const categoryId = form.dataset.quickRow || '';
@@ -160,17 +161,20 @@ export function mountQuickEntry(host: HTMLElement): void {
   }
 }
 
-export function quickListRowHtml(category: Category): string {
+export function quickListRowHtml(category: Category, iconMode = false): string {
   const field = quickField(category);
   const label = field?.label || 'メモ';
   const isSelect = field?.type === 'select';
   const inputMode = field?.type === 'number' ? 'decimal' : 'text';
+  const icon = iconMode
+    ? `<span class="quick-list-icon" aria-hidden="true">${esc(category.icon)}</span>`
+    : `<span class="c ${stampTone(category)}">${esc(stampFor(category))}</span>`;
   const entryControl = isSelect
     ? `<div class="quick-list-options">${(field.options ?? []).map((option) => `<button type="button" class="quick-list-option" data-select-option="${esc(option)}" aria-label="${esc(option)}" title="${esc(option)}" aria-pressed="false">${esc([...option].slice(0, 2).join(''))}</button>`).join('')}<input type="hidden" data-quick-selected /></div>`
     : `<input data-quick-input="${esc(category.id)}" aria-label="${esc(label)}" placeholder="${esc(label)}" inputmode="${inputMode}" autocomplete="off" />`;
   return `<form class="quick-list-row${isSelect ? ' has-quick-select' : ''}" data-quick-row="${esc(category.id)}">
-    <span class="c ${stampTone(category)}">${esc(stampFor(category))}</span>
-    <span class="quick-list-name">${esc(category.name)}</span>
+    ${icon}
+    <span class="quick-list-name">${esc([...category.name].slice(0, 6).join(''))}</span>
     ${entryControl}
     <button type="submit" class="btn tiny" data-quick-save>記す</button>
     <p class="pin-error" data-quick-error></p>

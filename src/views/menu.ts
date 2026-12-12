@@ -12,9 +12,9 @@ export const MENU_LINKS: [string, string, string][] = [
 ];
 
 const THEMES: { id: ThemeChoice; label: string }[] = [
-  { id: 'system', label: '端末' },
   { id: 'light', label: '昼' },
   { id: 'dark', label: '夜' },
+  { id: 'icons', label: 'アイコン' },
 ];
 
 export function renderMenu(root: HTMLElement): void {
@@ -24,7 +24,7 @@ export function renderMenu(root: HTMLElement): void {
       <div class="tog" role="group" aria-label="紙の色">
         ${THEMES.map(
           (theme) =>
-            `<button type="button" data-theme-choice="${theme.id}" aria-pressed="${current === theme.id ? 'true' : 'false'}">${theme.label}</button>`,
+            `<button type="button" data-theme-choice="${theme.id}" data-testid="theme-${theme.id}" aria-pressed="${current === theme.id ? 'true' : 'false'}">${theme.label}</button>`,
         ).join('')}
       </div>
     </div>
@@ -53,7 +53,7 @@ export function renderMenu(root: HTMLElement): void {
   root.querySelectorAll<HTMLButtonElement>('[data-theme-choice]').forEach((button) => {
     button.addEventListener('click', () => {
       const choice = button.dataset.themeChoice;
-      if (choice !== 'system' && choice !== 'light' && choice !== 'dark') return;
+      if (choice !== 'light' && choice !== 'dark' && choice !== 'icons') return;
       setTheme(choice);
       root.querySelectorAll<HTMLButtonElement>('[data-theme-choice]').forEach((item) => {
         item.setAttribute('aria-pressed', item === button ? 'true' : 'false');
