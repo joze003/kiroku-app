@@ -1,8 +1,9 @@
 import { accountRestoreNote, explainBackupError } from '../backup';
 import { confirmDialog } from '../dialog';
-import { commitImport, exportBackup, readBackup } from '../state';
+import { app, commitImport, exportBackup, readBackup } from '../state';
 import { toast } from '../toast';
 import { navigate } from '../router';
+import { recordsCsv } from '../csv';
 
 function stamp(date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -10,7 +11,12 @@ function stamp(date = new Date()): string {
 }
 
 export function renderBackup(root: HTMLElement): void {
-  root.innerHTML = `<div class="callout">シークレットとアカウント帳も含めて、あいことばでひとつのファイルにするよ。画面には中身を出さない。あいことばはアプリが覚えないから、わすれないでね。</div>
+  root.innerHTML = `<section class="section">
+      <h2>データを出力</h2>
+      <p class="hint">表示中の記録をCSVで保存するよ。隠しているシークレットとアカウント帳は含まれないよ。</p>
+      <button type="button" class="btn block" data-testid="export-csv">記録をCSVで書き出す</button>
+    </section>
+    <div class="callout">シークレットとアカウント帳も含めて、あいことばでひとつのファイルにするよ。画面には中身を出さない。あいことばはアプリが覚えないから、わすれないでね。</div>
     <section class="section">
       <h2>書き出す</h2>
       <label class="field" for="export-pass"><span>あいことば</span>
@@ -38,6 +44,18 @@ export function renderBackup(root: HTMLElement): void {
   });
   root.querySelector('[data-testid="export-btn"]')?.addEventListener('click', () => {
     void onExport(root, error);
+  });
+  root.querySelector('[data-testid="export-csv"]')?.addEventListener('click', () => {
+    const blob = new Blob([recordsCsv(app.categories, app.entries)], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `hibi-note-records-${stamp()}.csv`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toast('記録をCSVに書き出したよ');
   });
   root.querySelector('[data-testid="import-go"]')?.addEventListener('click', () => {
     void onImport(root, error);

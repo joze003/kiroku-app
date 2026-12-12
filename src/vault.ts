@@ -8,6 +8,7 @@ interface SecretCategoryPayload {
   stamp?: string;
   color: string;
   fields: FieldDef[];
+  history?: boolean;
   builtin?: string;
 }
 
@@ -15,6 +16,7 @@ interface SecretEntryPayload {
   createdAt: number;
   updatedAt: number;
   pinned: boolean;
+  completed?: boolean;
   values: Record<string, Entry['values'][string]>;
   authorId?: string;
   authorName?: string;
@@ -44,6 +46,7 @@ export function categoryToStored(cat: Category): StoredCategory {
     stamp: normalizeStamp(cat.stamp),
     color: cat.color,
     fields: cat.fields,
+    history: cat.history === true || undefined,
     sharing: resolveCategorySharing(cat),
     updatedAt: cat.updatedAt ?? 0,
   };
@@ -56,6 +59,7 @@ export async function encryptCategory(cat: Category, key: CryptoKey): Promise<St
     stamp: normalizeStamp(cat.stamp),
     color: cat.color,
     fields: cat.fields,
+    history: cat.history === true || undefined,
     builtin: cat.builtin,
   };
   const sealed = await encryptJson(payload, key);
@@ -82,6 +86,7 @@ export async function decryptCategory(stored: StoredCategory, key: CryptoKey | n
       builtin: stored.builtin,
       sort: stored.sort,
       fields: stored.fields ?? [],
+      history: stored.history === true || undefined,
       sharing: sharingOf({ ...stored, updatedAt: updatedOf(stored) }),
       updatedAt: updatedOf(stored),
     };
@@ -98,6 +103,7 @@ export async function decryptCategory(stored: StoredCategory, key: CryptoKey | n
     builtin: payload.builtin,
     sort: stored.sort,
     fields: payload.fields ?? [],
+    history: payload.history === true || undefined,
     sharing: sharingOf({
       id: stored.id,
       builtin: payload.builtin,
@@ -119,6 +125,7 @@ export function entryToStored(entry: Entry): StoredEntry {
     values: entry.values,
     authorId: entry.authorId,
     authorName: entry.authorName,
+    completed: entry.completed === true || undefined,
   };
 }
 
@@ -127,6 +134,7 @@ export async function encryptEntry(entry: Entry, key: CryptoKey): Promise<Stored
     createdAt: entry.createdAt,
     updatedAt: entry.updatedAt,
     pinned: entry.pinned,
+    completed: entry.completed,
     values: entry.values,
     authorId: entry.authorId,
     authorName: entry.authorName,
@@ -151,6 +159,7 @@ export async function decryptEntry(stored: StoredEntry, key: CryptoKey | null): 
       createdAt: stored.createdAt,
       updatedAt: stored.updatedAt,
       pinned: !!stored.pinned,
+      completed: stored.completed === true || undefined,
       values: stored.values ?? {},
       authorId: stored.authorId,
       authorName: stored.authorName,
@@ -164,6 +173,7 @@ export async function decryptEntry(stored: StoredEntry, key: CryptoKey | null): 
     createdAt: payload.createdAt,
     updatedAt: payload.updatedAt,
     pinned: !!payload.pinned,
+    completed: payload.completed === true || undefined,
     values: payload.values ?? {},
     authorId: payload.authorId,
     authorName: payload.authorName,

@@ -1,5 +1,5 @@
 import { esc } from '../html';
-import { entryMatches, groupByDay, selectChoices, sortedEntries, type RangeFilter } from '../model';
+import { entryMatches, entryYears, groupByDay, occurredAt, selectChoices, sortedEntries, type RangeFilter } from '../model';
 import { stampFor, stampStyle, stampTone } from '../present';
 import { navigate } from '../router';
 import { app, saveEntry, setPrefill } from '../state';
@@ -15,37 +15,58 @@ export function renderCategory(root: HTMLElement, id: string): void {
   const selects = category.fields.filter((field) => field.type === 'select' || field.type === 'select-add');
   let query = '';
   let range: RangeFilter = 'all';
+  let year: number | null = null;
+  let completion: 'all' | 'open' | 'completed' = 'all';
   let fav = false;
   const filters: Record<string, string> = {};
   root.innerHTML = `<div class="cat-tools">
       <input data-testid="search" type="search" enterkeyhint="search" placeholder="さがす" autocomplete="off" aria-label="さがす" />
-      <div class="chips">
-        ${(['all', 'week', 'month'] as const)
-          .map((item) => `<button type="button" class="chip" data-range="${item}" aria-pressed="${item === 'all' ? 'true' : 'false'}">${item === 'all' ? 'すべて' : item === 'week' ? '今週' : '今月'}</button>`)
-          .join('')}
-        <button type="button" class="chip" data-testid="category-favorites" data-pin aria-pressed="false" aria-label="お気に入り">★</button>
-      </div>
-      ${selects
-        .map((field) => {
-          const options = selectChoices(field, entries);
-          return `<div class="chips" data-filter="${esc(field.id)}">${options
-            .map(
-              (option) =>
-                `<button type="button" class="chip" data-filter-value="${esc(option)}">${esc(option)}</button>`,
-            )
-            .join('')}</div>`;
-        })
-        .join('')}
+      <p class="search-count" data-testid="search-count" aria-live="polite"></p>
+      <details class="search-filters">
+        <summary>期間・項目で絞り込む</summary>
+        <div class="search-filter-content">
+          <div class="chips">
+            ${(['all', 'week', 'month'] as const)
+              .map((item) => `<button type="button" class="chip" data-range="${item}" aria-pressed="${item === 'all' ? 'true' : 'false'}">${item === 'all' ? 'すべて' : item === 'week' ? '今週' : '今月'}</button>`)
+              .join('')}
+            <label class="search-year">年
+              <select data-testid="search-year"><option value="">すべて</option>${entryYears([category], entries).map((item) => `<option value="${item}">${item}年</option>`).join('')}</select>
+            </label>
+            <button type="button" class="chip" data-testid="category-favorites" data-pin aria-pressed="false" aria-label="お気に入り">★</button>
+          </div>
+          ${category.history ? `<div class="chips" aria-label="完了状態">
+            <button type="button" class="chip" data-completion="all" aria-pressed="true">すべて</button>
+            <button type="button" class="chip" data-completion="open" aria-pressed="false">未完了</button>
+            <button type="button" class="chip" data-completion="completed" aria-pressed="false">完了</button>
+          </div>` : ''}
+          ${selects
+            .map((field) => {
+              const options = selectChoices(field, entries);
+              return `<div class="chips" data-filter="${esc(field.id)}">${options
+                .map(
+                  (option) =>
+                    `<button type="button" class="chip" data-filter-value="${esc(option)}">${esc(option)}</button>`,
+                )
+                .join('')}</div>`;
+            })
+            .join('')}
+        </div>
+      </details>
     </div>
     <div id="cat-list"></div>`;
   const list = root.querySelector<HTMLElement>('#cat-list')!;
   const input = root.querySelector<HTMLInputElement>('[data-testid="search"]')!;
+  const count = root.querySelector<HTMLElement>('[data-testid="search-count"]');
   const draw = () => {
     const matched = entries.filter((entry) => {
       if (fav && !entry.pinned) return false;
+      if (year !== null && new Date(occurredAt(entry, category)).getFullYear() !== year) return false;
+      if (completion === 'open' && entry.completed) return false;
+      if (completion === 'completed' && !entry.completed) return false;
       return entryMatches(entry, category, query, filters, range);
     });
-    const narrowed = Boolean(query.trim() || range !== 'all' || fav || Object.values(filters).some(Boolean));
+    const narrowed = Boolean(query.trim() || range !== 'all' || year !== null || fav || completion !== 'all' || Object.values(filters).some(Boolean));
+    if (count) count.textContent = `絞り込み結果 ${matched.length}件 / ${entries.length}件`;
     renderDayGroups(list, groupByDay([category], matched), app.categories, narrowed ? '該当する記録はないよ' : '記録はまだないよ');
   };
   input.addEventListener('input', () => {
@@ -56,6 +77,20 @@ export function renderCategory(root: HTMLElement, id: string): void {
     button.addEventListener('click', () => {
       range = (button.dataset.range as RangeFilter) || 'all';
       root.querySelectorAll('[data-range]').forEach((item) => item.setAttribute('aria-pressed', item === button ? 'true' : 'false'));
+      draw();
+    });
+  });
+  root.querySelector<HTMLSelectElement>('[data-testid="search-year"]')?.addEventListener('change', (event) => {
+    const value = (event.currentTarget as HTMLSelectElement).value;
+    year = value ? Number(value) : null;
+    draw();
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-completion]').forEach((button) => {
+    button.addEventListener('click', () => {
+      completion = (button.dataset.completion as typeof completion) || 'all';
+      root.querySelectorAll('[data-completion]').forEach((item) =>
+        item.setAttribute('aria-pressed', item === button ? 'true' : 'false'),
+      );
       draw();
     });
   });

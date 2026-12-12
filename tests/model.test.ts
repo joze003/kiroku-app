@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeStats, dayKey, entryMatches, fold, formatDayHeading, groupByDay, matchingEntries, occurredAt, parseFieldDate, relativeDayHeading, startOfWeek } from '../src/model';
+import { computeStats, dayKey, entryMatches, entryYears, fold, formatDayHeading, groupByDay, matchingEntries, occurredAt, parseFieldDate, relativeDayHeading, startOfWeek } from '../src/model';
 import type { Category, Entry } from '../src/types';
 
 const alcohol: Category = {
@@ -66,6 +66,37 @@ describe('dates and search', () => {
   it('starts weeks on Monday', () => {
     const sunday = new Date(2026, 11, 6).getTime();
     expect(dayKey(startOfWeek(sunday))).toBe('2026-11-30');
+  });
+
+  it('filters only dates inside the selected week and month', () => {
+    const now = new Date(2026, 11, 12, 12).getTime();
+    const makeEntry = (id: string, date: string): Entry => ({
+      id,
+      categoryId: event.id,
+      createdAt: now,
+      updatedAt: now,
+      pinned: false,
+      values: { at: date },
+    });
+    const previousSunday = makeEntry('previous-sunday', '2026-12-06');
+    const currentMonday = makeEntry('current-monday', '2026-12-07');
+    const currentSunday = makeEntry('current-sunday', '2026-12-13');
+    const nextMonday = makeEntry('next-monday', '2026-12-14');
+    expect(entryMatches(previousSunday, event, '', {}, 'week', now)).toBe(false);
+    expect(entryMatches(currentMonday, event, '', {}, 'week', now)).toBe(true);
+    expect(entryMatches(currentSunday, event, '', {}, 'week', now)).toBe(true);
+    expect(entryMatches(nextMonday, event, '', {}, 'week', now)).toBe(false);
+    expect(entryMatches(makeEntry('last-month', '2026-11-30'), event, '', {}, 'month', now)).toBe(false);
+    expect(entryMatches(currentMonday, event, '', {}, 'month', now)).toBe(true);
+    expect(entryMatches(makeEntry('next-month', '2027-01-01'), event, '', {}, 'month', now)).toBe(false);
+  });
+
+  it('offers historical years that have records', () => {
+    const entries: Entry[] = [
+      { id: 'old', categoryId: event.id, createdAt: 0, updatedAt: 0, pinned: false, values: { at: '2021-06-01' } },
+      { id: 'new', categoryId: event.id, createdAt: 0, updatedAt: 0, pinned: false, values: { at: '2024-06-01' } },
+    ];
+    expect(entryYears([event], entries)).toEqual(expect.arrayContaining([2021, 2024, new Date().getFullYear()]));
   });
 
   it('folds katakana and hiragana together', () => {

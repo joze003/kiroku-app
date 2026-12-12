@@ -59,6 +59,7 @@ function categoryFromPayload(value: Category, id: string, updatedAt: number): Ca
     builtin: value.builtin ? String(value.builtin).slice(0, 40) : undefined,
     sort: typeof value.sort === 'number' && Number.isFinite(value.sort) ? value.sort : 0,
     fields,
+    history: value.history === true || undefined,
     sharing: 'shared',
     updatedAt,
   };
@@ -100,6 +101,7 @@ function entryFromPayload(value: Entry, id: string, updatedAt: number): Entry | 
     createdAt: typeof value.createdAt === 'number' && Number.isFinite(value.createdAt) ? value.createdAt : updatedAt,
     updatedAt,
     pinned: !!value.pinned,
+    completed: value.completed === true || undefined,
     values,
     authorId: typeof value.authorId === 'string' ? value.authorId.slice(0, 80) : undefined,
     authorName: authorName || undefined,

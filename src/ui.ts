@@ -3,7 +3,7 @@ import { entrySubtitle, entryTitle, formatTime, occurredAt, relativeDayHeading, 
 import { stampFor, stampStyle, stampTone } from './present';
 import { navigate } from './router';
 import { confirmDeleteEntry } from './delete-entry';
-import { app, togglePin } from './state';
+import { app, saveEntry, togglePin } from './state';
 import type { Category, Entry } from './types';
 
 export function pinPadHtml(okButton: string): string {
@@ -64,7 +64,7 @@ function rowHtml(entry: Entry, category: Category): string {
   const authorName = entry.authorName?.trim();
   const who = authorName && authorName !== 'なまえ' ? `<span class="card-who">${esc(authorName)}</span>` : '';
   const value = figure ? `${esc(figure.num)}${figure.unit ? `<small>${esc(figure.unit)}</small>` : ''}` : '';
-  return `<li class="ruled-row swipe-row ${category.secret ? 'is-secret' : ''}">
+  return `<li class="ruled-row swipe-row ${category.secret ? 'is-secret' : ''} ${category.history ? 'has-history' : ''}">
     <div class="entry-front">
       <div class="ruled-main" role="button" tabindex="0" data-entry="${esc(entry.id)}" aria-label="${esc(entryTitle(entry, category))}">
         <span class="t">${esc(formatTime(when))}</span>
@@ -73,6 +73,7 @@ function rowHtml(entry: Entry, category: Category): string {
         <span class="v">${value}</span>
       </div>
       <button type="button" class="pin-btn" data-pin="${esc(entry.id)}" aria-pressed="${entry.pinned ? 'true' : 'false'}" aria-label="お気に入り">${entry.pinned ? '★' : '☆'}</button>
+      ${category.history ? `<button type="button" class="history-btn" data-complete="${esc(entry.id)}" aria-pressed="${entry.completed ? 'true' : 'false'}" aria-label="${entry.completed ? '未完了にする' : '完了にする'}">${entry.completed ? '完了' : '未完'}</button>` : ''}
     </div>
   </li>`;
 }
@@ -164,6 +165,13 @@ export function renderEntryList(container: HTMLElement, entries: Entry[], catego
     button.addEventListener('click', () => {
       const id = button.dataset.pin;
       if (id) void togglePin(id);
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-complete]').forEach((button) => {
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const entry = app.entries.find((item) => item.id === button.dataset.complete);
+      if (entry) void saveEntry({ ...entry, completed: !entry.completed, updatedAt: Date.now(), values: { ...entry.values } });
     });
   });
 }

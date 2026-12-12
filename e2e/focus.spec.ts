@@ -178,6 +178,69 @@ test('opens the matching category from its quick-list name', async ({ page }) =>
   await expect(page.locator('.bar h1')).toContainText('お酒');
 });
 
+test('collapses search filters, tracks history completion, and exports CSV', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    location.hash = '#/categories/cat_alcohol';
+  });
+  await page.getByTestId('cat-history').check();
+  await page.getByTestId('save-category').click();
+  await expect(page.getByRole('button', { name: 'お酒を編集' })).toBeVisible();
+
+  await page.evaluate(() => {
+    location.hash = '#/c/cat_alcohol/new';
+  });
+  await page.getByLabel('お酒の名前').fill('履歴テスト');
+  await page.getByTestId('save-entry').click();
+  await expect(page.locator('[data-complete]')).toHaveCount(1);
+
+  const search = page.locator('.search-dock');
+  await expect(search.locator('[data-testid="search-count"]')).toHaveText('絞り込み結果 1件 / 1件');
+  await expect(search.locator('details')).not.toHaveAttribute('open', '');
+  await search.locator('summary').click();
+  await search.getByRole('button', { name: '今週' }).click();
+  await expect(search.locator('[data-testid="search-count"]')).toHaveText('絞り込み結果 1件 / 1件');
+  await search.getByRole('button', { name: '今月' }).click();
+  await expect(search.locator('[data-testid="search-count"]')).toHaveText('絞り込み結果 1件 / 1件');
+  await search.getByTestId('search-year').selectOption(String(new Date().getFullYear()));
+  await expect(search.locator('[data-testid="search-count"]')).toHaveText('絞り込み結果 1件 / 1件');
+  await search.getByRole('button', { name: '完了', exact: true }).click();
+  await expect(search.locator('[data-testid="search-count"]')).toHaveText('絞り込み結果 0件 / 1件');
+  await search.getByRole('button', { name: '未完了', exact: true }).click();
+  await page.locator('[data-complete]').click();
+  await expect(search.locator('[data-testid="search-count"]')).toHaveText('絞り込み結果 1件 / 1件');
+  await search.locator('summary').click();
+  await search.locator('[aria-label="完了状態"]').getByRole('button', { name: 'すべて', exact: true }).click();
+  await expect(page.locator('[data-complete]')).toHaveAttribute('aria-pressed', 'true');
+
+  await page.evaluate(() => {
+    location.hash = '#/backup';
+  });
+  const downloadWait = page.waitForEvent('download');
+  await page.getByTestId('export-csv').click();
+  const download = await downloadWait;
+  expect(download.suggestedFilename()).toMatch(/^hibi-note-records-\d{8}\.csv$/);
+});
+
+test('filters using an old record year and excludes it from current date ranges', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('tile-write-cat_event').click();
+  await page.getByLabel('タイトル').fill('過去のイベント');
+  await page.locator('[data-field="at"]').fill('2021-06-15T12:30');
+  await page.getByTestId('save-entry').click();
+
+  const search = page.locator('.search-dock');
+  await expect(search.locator('[data-testid="search-count"]')).toHaveText('絞り込み結果 1件 / 1件');
+  await search.locator('summary').click();
+  await search.getByRole('button', { name: '今週' }).click();
+  await expect(search.locator('[data-testid="search-count"]')).toHaveText('絞り込み結果 0件 / 1件');
+  await search.getByRole('button', { name: '今月' }).click();
+  await expect(search.locator('[data-testid="search-count"]')).toHaveText('絞り込み結果 0件 / 1件');
+  await search.getByRole('button', { name: 'すべて', exact: true }).first().click();
+  await search.getByTestId('search-year').selectOption('2021');
+  await expect(search.locator('[data-testid="search-count"]')).toHaveText('絞り込み結果 1件 / 1件');
+});
+
 test('shows tabs on category editing and adds new select choices once', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('nav-settings').click();
@@ -236,6 +299,8 @@ test('keeps global search docked above the tabs and uses icons instead of catego
   await page.getByTestId('nav-view').click();
   await expect(page.getByTestId('global-search')).toBeVisible();
   await expect(page.locator('.search-dock')).toContainText('すべての記録');
+  await page.getByTestId('global-search').fill('存在しない記録');
+  await expect(page.getByTestId('global-search-count')).toHaveText('検索結果 0件');
   const dock = await page.locator('.search-dock').boundingBox();
   const tabs = await page.locator('.tabbar').boundingBox();
   expect(dock).not.toBeNull();

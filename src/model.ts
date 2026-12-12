@@ -328,6 +328,16 @@ export function haystack(entry: Entry, category: Category): string {
 
 export type RangeFilter = 'all' | 'week' | 'month';
 
+export function entryYears(categories: Category[], entries: Entry[]): number[] {
+  const years = new Set<number>([new Date().getFullYear()]);
+  const byId = new Map(categories.map((category) => [category.id, category]));
+  for (const entry of entries) {
+    const category = byId.get(entry.categoryId);
+    if (category) years.add(new Date(occurredAt(entry, category)).getFullYear());
+  }
+  return [...years].sort((a, b) => b - a);
+}
+
 export function entryMatches(
   entry: Entry,
   category: Category,
@@ -343,8 +353,16 @@ export function entryMatches(
   }
   if (range !== 'all') {
     const when = occurredAt(entry, category);
-    if (range === 'week' && when < startOfWeek(now)) return false;
-    if (range === 'month' && when < startOfMonth(now)) return false;
+    if (range === 'week') {
+      const start = startOfWeek(now);
+      if (when < start || when >= addDays(start, 7)) return false;
+    }
+    if (range === 'month') {
+      const start = startOfMonth(now);
+      const next = new Date(start);
+      next.setMonth(next.getMonth() + 1);
+      if (when < start || when >= next.getTime()) return false;
+    }
   }
   return true;
 }

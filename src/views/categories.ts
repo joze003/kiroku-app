@@ -125,6 +125,7 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
     draft.stamp = normalizeStamp(root.querySelector<HTMLInputElement>('[data-stamp]')?.value);
     draft.color = root.querySelector<HTMLButtonElement>('[data-color][aria-pressed="true"]')?.dataset.color ?? draft.color;
     draft.secret = !!root.querySelector<HTMLInputElement>('#cat-secret')?.checked;
+    draft.history = root.querySelector<HTMLInputElement>('#cat-history')?.checked || undefined;
     draft.sharing = root.querySelector<HTMLInputElement>('#cat-share')?.checked ? 'private' : 'shared';
     const previous = new Map(draft.fields.map((field) => [field.id, field]));
     const next: FieldDef[] = [];
@@ -420,6 +421,7 @@ function editorHtml(draft: Category, existing: boolean, openIds: ReadonlySet<str
     <p class="hint">アイコン</p>
     <div class="emoji-row">${ICON_OPTIONS.map((option) => `<button type="button" class="emoji-pick" data-icon="${esc(option.icon)}" aria-pressed="${draft.icon === option.icon ? 'true' : 'false'}" aria-label="${esc(option.name)}" title="${esc(option.name)}"><span class="emoji-mark">${option.icon}</span><span class="emoji-name">${esc(option.name)}</span></button>`).join('')}</div>
     <label class="switch-row"><span>シークレット<small>一覧や集計では、表示するまで隠して暗号化する</small></span><input type="checkbox" id="cat-secret" ${draft.secret ? 'checked' : ''} /></label>
+    <label class="switch-row"><span>履歴を管理する<small>記録ごとに完了・未完了を切り替えられる</small></span><input type="checkbox" id="cat-history" data-testid="cat-history" ${draft.history ? 'checked' : ''} /></label>
     <label class="switch-row"><span>自分だけにする（ふたりで共有しない）<small>オフのままなら、ふたりで共有する。オンにすると、この端末から出ない</small></span><input type="checkbox" id="cat-share" data-testid="cat-share" ${draft.sharing === 'private' ? 'checked' : ''} /></label>
     <h2>項目</h2>
     ${draft.fields.map((field, index) => fieldCardHtml(field, index, draft.fields.length, openIds.has(field.id))).join('')}

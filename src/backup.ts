@@ -69,6 +69,7 @@ function normalizeCategory(raw: Partial<Category>, index: number): Category {
     builtin,
     sort: typeof raw.sort === 'number' && Number.isFinite(raw.sort) ? raw.sort : (index + 1) * 10,
     fields,
+    history: raw.history === true || undefined,
     sharing: resolveCategorySharing({
       id,
       builtin,
@@ -107,6 +108,7 @@ function normalizeEntry(raw: Partial<Entry>, index: number): Entry | null {
     createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : now,
     updatedAt: typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) ? raw.updatedAt : now,
     pinned: !!raw.pinned,
+    completed: raw.completed === true || undefined,
     values,
     authorId: typeof raw.authorId === 'string' && raw.authorId.trim() ? raw.authorId.trim().slice(0, 80) : undefined,
     authorName: typeof raw.authorName === 'string' && raw.authorName.trim() ? raw.authorName.trim().slice(0, 40) : undefined,
