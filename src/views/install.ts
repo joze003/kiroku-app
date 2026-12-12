@@ -15,13 +15,13 @@ export function renderInstall(root: HTMLElement): void {
     <div data-install-prompt ${getInstallPrompt() ? '' : 'hidden'}>
       <button type="button" class="btn block" data-install>インストール</button>
     </div>
-    <p class="hint">アイコンはノートの絵。名前は「ひび」。中身は見た目からはわからないよ。一度開いたあとは、電波がなくても使える。</p>
+    <p class="hint">アイコンはノートの絵。名前は「ひぴ」。中身は見た目からはわからないよ。一度開いたあとは、電波がなくても使える。</p>
     <h2>iPhone（Safari）</h2>
     <ol class="steps">
       <li><b>1</b><span>Safariでこのページを開く</span></li>
       <li><b>2</b><span>画面下の共有ボタン（四角から上向きの矢印）をタップ</span></li>
       <li><b>3</b><span>「ホーム画面に追加」をタップ</span></li>
-      <li><b>4</b><span>名前は「ひび」のままで「追加」</span></li>
+      <li><b>4</b><span>名前は「ひぴ」のままで「追加」</span></li>
     </ol>
     <h2>Android（Chrome）</h2>
     <ol class="steps">

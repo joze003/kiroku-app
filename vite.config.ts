@@ -43,8 +43,8 @@ export default defineConfig({
       injectRegister: null,
       includeAssets: ['favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'],
       manifest: {
-        name: 'ひびノート',
-        short_name: 'ひび',
+        name: 'ひぴノート',
+        short_name: 'ひぴ',
         description: '日々のことをさっと残すノート',
         lang: 'ja',
         id: base,
