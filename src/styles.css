@@ -26,8 +26,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   height: 100dvh;
   background: var(--paper);
 }
+/* Solid band so iOS hides the status-bar scroll fade instead of laying it over 令和八年.
+   No transform: that makes iOS report a 0 safe-area inset. */
+#app::before {
+  content: "";
+  position: fixed;
+  z-index: 8;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: min(480px, 100%);
+  margin-inline: auto;
+  height: max(16px, env(safe-area-inset-top, 0px));
+  background-color: var(--paper);
+  pointer-events: none;
+}
 .screen { height: 100%; display: flex; flex-direction: column; background: var(--paper); position: relative; }
-.content { flex: 1; overflow: auto; padding: calc(18px + env(safe-area-inset-top)) 22px 16px; }
+/* 52px clears the iOS status-bar fade, which reaches about 43px past the safe area. */
+.content { flex: 1; overflow: auto; padding: calc(52px + env(safe-area-inset-top, 0px)) 22px 16px; }
 .body { display: flex; flex-direction: column; }
 h1 {
   font-family: var(--mincho);
@@ -71,6 +87,7 @@ p { margin: 0; }
   align-items: flex-start;
   border-bottom: 1.5px solid var(--ink);
   padding-bottom: 10px;
+  background-color: var(--paper);
 }
 .mast .date { font-family: var(--mincho); line-height: 1; }
 .mast .m { font-size: 15px; font-weight: 700; letter-spacing: 0.08em; color: var(--ink-2); }
@@ -89,14 +106,6 @@ p { margin: 0; }
   font-size: 14px;
   font-weight: 700;
   vertical-align: 14px;
-}
-.tally {
-  font-size: 12px;
-  color: var(--ink-2);
-  margin: 8px 0 0;
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
 }
 .tools { display: flex; gap: 14px; align-items: flex-start; padding-top: 6px; flex: none; }
 .tools button, .secret-btn, .icon-btn {
@@ -119,6 +128,7 @@ p { margin: 0; }
   min-height: 44px;
   padding-bottom: 10px;
   border-bottom: 1.5px solid var(--ink);
+  background-color: var(--paper);
 }
 .bar h1 {
   position: absolute;
@@ -452,19 +462,19 @@ body:has(.entry-actions) #toast { bottom: calc(80px + env(safe-area-inset-bottom
 .quick-entry .btn {
   flex: none;
   align-self: center;
-  height: 40px;
-  min-height: 40px;
+  height: 32px;
+  min-height: 32px;
   margin: 0;
-  padding: 0 14px;
+  padding: 0 10px;
   border: 1px solid var(--shu);
-  border-radius: 999px;
-  background: transparent;
+  border-radius: 6px;
+  background: var(--paper);
   color: var(--shu);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
 }
-.quick-entry .btn:active { background: color-mix(in srgb, var(--shu) 14%, transparent); }
+.quick-entry .btn:active { background: color-mix(in srgb, var(--shu) 14%, var(--paper)); }
 .quick-entry .btn:disabled {
   background: transparent;
   color: var(--ink-3);
@@ -538,7 +548,7 @@ body:has(.entry-actions) #toast { bottom: calc(80px + env(safe-area-inset-bottom
   background: none;
 }
 .field > span { font-size: 12px; letter-spacing: 0.06em; }
-.field input, .field textarea, .field select, .field-edit input, .field-edit select, .cat-tools input[type="search"], .view-find input[type="search"] {
+.field input, .field textarea, .field select, .field-card input, .field-card select, .cat-tools input[type="search"], .view-find input[type="search"] {
   width: 100%;
   background: transparent;
   border: 0;
@@ -552,7 +562,7 @@ body:has(.entry-actions) #toast { bottom: calc(80px + env(safe-area-inset-bottom
 }
 .field textarea { min-height: 72px; resize: vertical; }
 .field:has(textarea), .field:has(.choices), .field:has(.stars), .field:has(.pass-tools) { align-items: start; padding-top: 14px; }
-.field input:focus, .field textarea:focus, .field select:focus, .field-edit input:focus, .field-edit select:focus, .cat-tools input:focus, .view-find input:focus {
+.field input:focus, .field textarea:focus, .field select:focus, .field-card input:focus, .field-card select:focus, .cat-tools input:focus, .view-find input:focus {
   outline: none;
   box-shadow: none;
 }
@@ -698,18 +708,176 @@ body:has(.entry-actions) #toast { bottom: calc(80px + env(safe-area-inset-bottom
   font-size: 22px;
   line-height: 1;
 }
-.field-edit {
-  border-radius: 0;
-  background: none;
-  padding: 12px 0;
-  margin: 0;
-  border-bottom: 1px solid var(--rule);
+.field-card {
+  scroll-margin-top: 12px;
+  scroll-margin-bottom: 96px;
+  margin: 0 0 8px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--stamp);
 }
-.field-edit-top, .field-flags { display: flex; gap: 8px; align-items: center; }
-.field-flags { flex-wrap: wrap; margin-top: 8px; font-size: 13px; color: var(--ink-2); }
-.field-flags label { display: flex; align-items: center; gap: 4px; }
-.field-flags input[type="checkbox"] { width: auto; }
-.field-edit-top select { max-width: 120px; }
+.field-card.is-open { border-color: var(--ink-3); }
+.field-card-head { display: flex; align-items: center; min-height: 44px; padding-right: 2px; }
+.field-card-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 4px 6px 12px;
+  text-align: left;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+}
+.field-card-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.field-card-name.is-empty { color: var(--ink-3); font-weight: 400; }
+.field-card .req { flex: none; margin-left: 0; }
+.type-badge {
+  flex: none;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 1px 7px;
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+}
+.field-chev { flex: none; margin-left: auto; width: 16px; text-align: center; color: var(--ink-3); font-size: 12px; line-height: 1; }
+.field-card .icon-btn { border-bottom: 0; min-width: 36px; min-height: 40px; font-size: 16px; }
+.field-card-body { padding: 2px 12px 8px; border-top: 1px solid var(--rule); }
+.field-line {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 10px 0 0;
+  color: var(--ink-2);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+.field-card input:not([type="checkbox"]) {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  background: transparent;
+  padding: 8px 0;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.field-card .type-shell { width: 100%; max-width: none; padding: 0; }
+.field-card .type-shell select {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+  box-sizing: border-box;
+  border: 1px solid var(--ink-3);
+  border-radius: 6px;
+  background-color: transparent;
+  background-image: none;
+  padding: 0 32px 0 12px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.field-card .type-shell .chevron { right: 12px; color: var(--ink-2); }
+.field-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.field-check input { width: 18px; height: 18px; padding: 0; }
+.opt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.opt-chips:empty { display: none; }
+.opt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  border: 1px solid var(--ink-3);
+  border-radius: 999px;
+  padding: 2px 2px 2px 10px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.opt-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opt-chip button {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--ink-2);
+  font-size: 16px;
+  line-height: 1;
+}
+.opt-add { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.opt-add input { flex: 1; min-width: 0; }
+.opt-add .btn { flex: none; min-height: 36px; padding: 0 12px; }
+.field-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding-top: 4px;
+  border-top: 1px solid var(--rule);
+}
+.field-card-foot .field-check { margin-top: 0; }
+.field-card-foot .text-btn {
+  width: auto;
+  min-height: 40px;
+  padding: 8px 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.field-add { margin: 4px 0 16px; }
+.content:has(.cat-savebar) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+.content:has(.cat-savebar) .body {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+.cat-savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: auto -22px 0;
+  /* No transform: it makes iOS report a 0 safe-area inset and clips the buttons. */
+  padding: 8px 22px 12px;
+  padding: 8px 22px calc(12px + constant(safe-area-inset-bottom));
+  padding: 8px 22px calc(12px + env(safe-area-inset-bottom, 0px));
+  background-color: var(--paper);
+  border-top: 1.5px solid var(--ink);
+}
+.cat-savebar-row { display: flex; gap: 8px; align-items: center; }
+.cat-savebar-row .btn { flex: 1; min-width: 0; }
+.cat-savebar .pin-error { margin: 0 0 4px; }
+.cat-savebar .pin-error:empty { display: none; min-height: 0; }
 .spacer { flex: 1; }
 .emoji-pick, .color-pick {
   width: 36px;

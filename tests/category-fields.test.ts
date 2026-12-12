@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { appendOption, categorySaveBarHtml, fieldCardHtml, fieldTypeBadge, persistableField, removeOption } from '../src/views/categories';
+import type { FieldDef } from '../src/types';
+
+const amount: FieldDef = { id: 'amount', label: '杯数', type: 'number', quick: true, unit: '杯', required: true };
+const kind: FieldDef = {
+  id: 'type',
+  label: '種類',
+  type: 'select',
+  options: ['ビール', 'ワイン'],
+  placeholder: '種類',
+};
+
+describe('field cards', () => {
+  it('shows a one-line summary until the card is opened', () => {
+    const closed = fieldCardHtml(amount, 1, 3, false);
+    expect(closed).toContain('杯数');
+    expect(closed).toContain('必須');
+    expect(fieldTypeBadge(amount)).toBe('数字（杯）');
+    expect(fieldTypeBadge({ type: 'select' })).toBe('選択');
+    expect(closed).toContain('数字（杯）');
+    expect(closed).toContain('▾');
+    expect(closed).toContain('aria-label="上へ"');
+    expect(closed).toContain('aria-label="下へ"');
+    expect(closed).not.toContain('data-label');
+    expect(closed).not.toContain('＋1');
+    expect(closed).not.toContain('data-quick');
+
+    const open = fieldCardHtml(amount, 0, 3, true);
+    expect(open).toContain('▴');
+    expect(open).toContain('data-label');
+    expect(open).toContain('必須項目にする');
+    expect(open).toContain('この項目を削除');
+    expect(open).toContain('入力例（任意）');
+    expect(open).toContain('stroke="currentColor"');
+    expect(open).not.toContain('＋1');
+    expect(open.indexOf('aria-label="上へ"')).toBeGreaterThan(open.indexOf('data-field-toggle'));
+  });
+
+  it('renders select options as removable chips instead of a comma field', () => {
+    const html = fieldCardHtml(kind, 0, 1, true);
+    expect(html).toContain('ビール');
+    expect(html).toContain('ワイン');
+    expect(html).toContain('新しい選択肢…');
+    expect(html).toContain('>追加<');
+    expect(html).toContain('data-remove-option="0"');
+    expect(html).toContain('value="種類"');
+    expect(html).not.toContain('data-options');
+    expect(html).not.toContain('、');
+  });
+
+  it('omits a blank placeholder and keeps quick only on number fields', () => {
+    expect(persistableField({ ...amount, placeholder: '   ' }).placeholder).toBeUndefined();
+    expect(persistableField(amount).quick).toBe(true);
+    expect(persistableField(amount).unit).toBe('杯');
+    const switched = persistableField({ ...amount, type: 'text' });
+    expect(switched.quick).toBeUndefined();
+    expect(switched.unit).toBeUndefined();
+    expect(persistableField({ ...kind, placeholder: '' }).placeholder).toBeUndefined();
+    expect(persistableField(kind).options).toEqual(['ビール', 'ワイン']);
+    expect(persistableField(kind).placeholder).toBe('種類');
+  });
+});
+
+describe('option chips', () => {
+  it('appends a trimmed option and skips blanks and duplicates', () => {
+    expect(appendOption(['ビール'], '  ワイン  ')).toEqual(['ビール', 'ワイン']);
+    expect(appendOption(['ビール'], '   ')).toBeNull();
+    expect(appendOption(['ビール'], 'ビール')).toBeNull();
+    expect(removeOption(['ビール', 'ワイン'], 0)).toEqual(['ワイン']);
+  });
+});
+
+describe('category save bar', () => {
+  it('puts 保存 on the left and キャンセル on the right', () => {
+    const html = categorySaveBarHtml();
+    expect(html.indexOf('>保存<')).toBeLessThan(html.indexOf('>キャンセル<'));
+    expect(html).toContain('data-testid="save-category"');
+    expect(html).not.toContain('>記す<');
+  });
+});
