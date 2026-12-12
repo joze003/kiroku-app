@@ -41,7 +41,12 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: null,
-      includeAssets: ['favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'],
+      includeAssets: [
+        'favicon-dark1.svg',
+        'icons/icon-192-dark1.png',
+        'icons/icon-512-dark1.png',
+        'icons/apple-touch-icon-dark1.png',
+      ],
       manifest: {
         name: 'ひぴノート',
         short_name: 'ひぴ',
@@ -52,12 +57,12 @@ export default defineConfig({
         scope: base,
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#F3EFE6',
-        theme_color: '#F3EFE6',
+        background_color: '#1A1815',
+        theme_color: '#1A1815',
         icons: [
-          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icons/icon-192-dark1.png?v=dark1', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icons/icon-512-dark1.png?v=dark1', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icons/icon-512-dark1.png?v=dark1', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {
