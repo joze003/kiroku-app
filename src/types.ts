@@ -21,7 +21,7 @@ export interface Category {
   builtin?: string;
   sort: number;
   fields: FieldDef[];
-  /** shared leaves the device, encrypted. Absent or private stays on this phone. */
+  /** private stays on this phone. Absent or shared leaves the device, encrypted. */
   sharing?: 'shared' | 'private';
   updatedAt?: number;
 }

@@ -227,6 +227,108 @@ describe('two clients', () => {
     couple.raw.fill(0);
   });
 
+  it('syncs default-shared categories both ways for two devices on the same account', async () => {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const couple = await coupleKeyFromPassphrase('ふたりの合言葉です', salt, iterations);
+    const hub = new Hub();
+    hub.members.add('user-a');
+    const shared = alcohol();
+    delete shared.sharing;
+    const onFirst: Entry = {
+      id: 'drink-a',
+      categoryId: 'cat_alcohol',
+      createdAt: 1_000,
+      updatedAt: 1_000,
+      pinned: false,
+      authorId: 'user-a',
+      authorName: 'たろう',
+      values: { name: 'ハイボール' },
+    };
+    const onSecond: Entry = {
+      id: 'drink-b',
+      categoryId: 'cat_alcohol',
+      createdAt: 2_000,
+      updatedAt: 2_000,
+      pinned: false,
+      authorId: 'user-a',
+      authorName: 'たろう',
+      values: { name: 'レモンサワー' },
+    };
+    const journal: Category = {
+      id: 'cat_journal',
+      name: '日記',
+      icon: '📝',
+      color: '#E07A5F',
+      secret: false,
+      sort: 50,
+      sharing: 'private',
+      updatedAt: 3_000,
+      fields: [{ id: 'memo', label: 'メモ', type: 'text' }],
+    };
+    const secret: Entry = {
+      id: 'journal1',
+      categoryId: 'cat_journal',
+      createdAt: 3_000,
+      updatedAt: 3_000,
+      pinned: false,
+      values: { memo: 'ひみつ日記' },
+    };
+
+    const pushed = await runSyncCycle({
+      transport: hub.transport('user-a'),
+      key: couple.key,
+      selfId: 'user-a',
+      categories: [shared],
+      entries: [onFirst],
+      tombstones: [],
+    });
+    expect(pushed.pushFailed).toBe(false);
+    expect(pushed.categories[0]?.sharing).toBe('shared');
+    expect([...hub.rows.keys()].sort()).toEqual(['category:cat_alcohol', 'entry:drink-a']);
+
+    const second = await runSyncCycle({
+      transport: hub.transport('user-a'),
+      key: couple.key,
+      selfId: 'user-a',
+      categories: [{ ...shared, updatedAt: 500 }, journal],
+      entries: [onSecond, secret],
+      tombstones: [],
+    });
+    expect(second.entries.map((item) => item.id).sort()).toEqual(['drink-a', 'drink-b', 'journal1']);
+    expect(second.categories.map((item) => item.id).sort()).toEqual(['cat_alcohol', 'cat_journal']);
+    expect(second.entries.find((item) => item.id === 'drink-a')?.values.name).toBe('ハイボール');
+    const blob = JSON.stringify([...hub.rows.values()]);
+    expect(blob).not.toContain('ひみつ日記');
+    expect(blob).not.toContain('日記');
+    expect([...hub.rows.keys()].some((key) => key.includes('journal'))).toBe(false);
+
+    const edited = second.entries.find((item) => item.id === 'drink-a')!;
+    edited.values = { name: '焼酎' };
+    edited.updatedAt = 4_000;
+    await runSyncCycle({
+      transport: hub.transport('user-a'),
+      key: couple.key,
+      selfId: 'user-a',
+      categories: second.categories,
+      entries: second.entries,
+      tombstones: [],
+    });
+
+    const back = await runSyncCycle({
+      transport: hub.transport('user-a'),
+      key: couple.key,
+      selfId: 'user-a',
+      categories: [shared],
+      entries: [onFirst],
+      tombstones: [],
+    });
+    expect(back.entries.find((item) => item.id === 'drink-a')?.values.name).toBe('焼酎');
+    expect(back.entries.find((item) => item.id === 'drink-b')?.values.name).toBe('レモンサワー');
+    expect(back.categories.some((item) => item.id === 'cat_journal')).toBe(false);
+    expect(JSON.stringify([...hub.rows.values()])).not.toContain('ひみつ日記');
+    couple.raw.fill(0);
+  });
+
   it('resolves a conflict by the later edit', async () => {
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const couple = await coupleKeyFromPassphrase('ふたりの合言葉です', salt, iterations);

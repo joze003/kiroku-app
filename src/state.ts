@@ -154,6 +154,23 @@ async function seedBuiltins(settings: Settings, key: CryptoKey): Promise<void> {
   await db.replaceAll(settings, categories, [], []);
 }
 
+async function persistResolvedCategorySharing(key: CryptoKey): Promise<void> {
+  const stored = await db.listCategories();
+  const patched: StoredCategory[] = [];
+  for (const row of stored) {
+    let plain: Category;
+    try {
+      plain = await decryptCategory(row, row.secret ? key : null);
+    } catch (error) {
+      console.error(error);
+      continue;
+    }
+    if (row.sharing === plain.sharing) continue;
+    patched.push({ ...row, sharing: plain.sharing });
+  }
+  if (patched.length) await db.putCategories(patched);
+}
+
 async function enterApp(settings: Settings, key: CryptoKey): Promise<void> {
   app.settings = settings;
   app.key = key;
@@ -163,6 +180,11 @@ async function enterApp(settings: Settings, key: CryptoKey): Promise<void> {
   migrateUi.error = '';
   migrateUi.busy = false;
   migrateUi.waitUntil = 0;
+  try {
+    await persistResolvedCategorySharing(key);
+  } catch (error) {
+    console.error(error);
+  }
   try {
     await reload();
   } catch (error) {
@@ -461,7 +483,7 @@ export async function moveCategory(id: string, direction: -1 | 1): Promise<void>
     const rewritten = order.map((categoryId, position) => {
       const category = byId.get(categoryId)!;
       const sort = (position + 1) * 10;
-      if (category.sort !== sort && category.sharing === 'shared') category.updatedAt = now;
+      if (category.sort !== sort && category.sharing !== 'private') category.updatedAt = now;
       category.sort = sort;
       return category;
     });

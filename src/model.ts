@@ -12,6 +12,7 @@ export const BUILTINS: Category[] = [
     icon: '🍺',
     color: '#F4A261',
     secret: false,
+    sharing: 'shared',
     sort: 10,
     fields: [
       { id: 'name', label: 'お酒の名前', type: 'text', required: true, placeholder: 'ハイボール' },
@@ -34,6 +35,7 @@ export const BUILTINS: Category[] = [
     icon: '🎤',
     color: '#E5989B',
     secret: false,
+    sharing: 'shared',
     sort: 20,
     fields: [
       { id: 'song', label: '曲名', type: 'text', required: true, placeholder: '曲名' },
@@ -50,6 +52,7 @@ export const BUILTINS: Category[] = [
     icon: '📅',
     color: '#81B29A',
     secret: false,
+    sharing: 'shared',
     sort: 30,
     fields: [
       { id: 'title', label: 'タイトル', type: 'text', required: true, placeholder: '同窓会' },
@@ -65,6 +68,7 @@ export const BUILTINS: Category[] = [
     icon: '🌙',
     color: '#7C6A9A',
     secret: true,
+    sharing: 'shared',
     sort: 40,
     fields: [
       { id: 'at', label: '日付', type: 'date' },
@@ -73,6 +77,28 @@ export const BUILTINS: Category[] = [
     ],
   },
 ];
+
+/**
+ * private stays on this phone. Anything else, including a missing field, is shared.
+ * Seeded categories used to be written as private without a choice; an untouched one
+ * (updatedAt still 0) is shared so existing phones are not stuck on that default.
+ * Saving 自分だけ sets updatedAt, and that explicit private choice stays.
+ */
+export function resolveCategorySharing(
+  category: Pick<Category, 'sharing'> & Partial<Pick<Category, 'id' | 'builtin' | 'updatedAt'>>,
+): 'shared' | 'private' {
+  if (category.sharing !== 'private') return 'shared';
+  const seed = BUILTINS.find((item) => item.id === category.id);
+  if (!seed || category.builtin !== seed.builtin) return 'private';
+  if ((category.updatedAt ?? 0) !== 0) return 'private';
+  return 'shared';
+}
+
+export function isSharedCategory(
+  category: (Pick<Category, 'sharing'> & Partial<Pick<Category, 'id' | 'builtin' | 'updatedAt'>>) | undefined,
+): boolean {
+  return !!category && resolveCategorySharing(category) === 'shared';
+}
 
 export function pad(n: number): string {
   return String(n).padStart(2, '0');

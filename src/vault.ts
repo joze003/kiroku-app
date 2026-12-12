@@ -1,4 +1,5 @@
 import { decryptJson, encryptJson } from './crypto';
+import { resolveCategorySharing } from './model';
 import type { Account, Category, Entry, FieldDef, StoredAccount, StoredCategory, StoredEntry } from './types';
 
 interface SecretCategoryPayload {
@@ -18,8 +19,13 @@ interface SecretEntryPayload {
   authorName?: string;
 }
 
-function sharingOf(stored: { sharing?: 'shared' | 'private' }): 'shared' | 'private' {
-  return stored.sharing === 'shared' ? 'shared' : 'private';
+function sharingOf(stored: {
+  id: string;
+  builtin?: string;
+  sharing?: 'shared' | 'private';
+  updatedAt?: number;
+}): 'shared' | 'private' {
+  return resolveCategorySharing(stored);
 }
 
 function updatedOf(stored: { updatedAt?: number }): number {
@@ -36,7 +42,7 @@ export function categoryToStored(cat: Category): StoredCategory {
     icon: cat.icon,
     color: cat.color,
     fields: cat.fields,
-    sharing: cat.sharing === 'shared' ? 'shared' : 'private',
+    sharing: resolveCategorySharing(cat),
     updatedAt: cat.updatedAt ?? 0,
   };
 }
@@ -54,7 +60,7 @@ export async function encryptCategory(cat: Category, key: CryptoKey): Promise<St
     id: cat.id,
     secret: true,
     sort: cat.sort,
-    sharing: cat.sharing === 'shared' ? 'shared' : 'private',
+    sharing: resolveCategorySharing(cat),
     updatedAt: cat.updatedAt ?? 0,
     iv: sealed.iv,
     ct: sealed.ct,
@@ -72,7 +78,7 @@ export async function decryptCategory(stored: StoredCategory, key: CryptoKey | n
       builtin: stored.builtin,
       sort: stored.sort,
       fields: stored.fields ?? [],
-      sharing: sharingOf(stored),
+      sharing: sharingOf({ ...stored, updatedAt: updatedOf(stored) }),
       updatedAt: updatedOf(stored),
     };
   }
@@ -87,7 +93,12 @@ export async function decryptCategory(stored: StoredCategory, key: CryptoKey | n
     builtin: payload.builtin,
     sort: stored.sort,
     fields: payload.fields ?? [],
-    sharing: sharingOf(stored),
+    sharing: sharingOf({
+      id: stored.id,
+      builtin: payload.builtin,
+      sharing: stored.sharing,
+      updatedAt: updatedOf(stored),
+    }),
     updatedAt: updatedOf(stored),
   };
 }
