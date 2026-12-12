@@ -14,7 +14,15 @@ bindGuards();
 bindSyncLifecycle();
 bindInstallPrompt();
 subscribe(() => render());
-window.addEventListener('hashchange', () => render());
+let pendingHashChange: string | null = null;
+window.addEventListener('hashchange', (event) => {
+  if (event.isTrusted && pendingHashChange === location.hash) {
+    pendingHashChange = null;
+    return;
+  }
+  pendingHashChange = event.isTrusted ? null : location.hash;
+  render();
+});
 
 void boot().then(() => render());
 
