@@ -94,7 +94,7 @@ function focusEntry(root: HTMLElement, category: Category, values: Record<string
   const field = focusField(category, values);
   if (!field) return;
   const input = root.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#fld-${CSS.escape(field.id)}`);
-  input?.focus({ preventScroll: true });
+  input?.focus();
 }
 
 function bind(root: HTMLElement, category: Category, existing: Entry | null): void {

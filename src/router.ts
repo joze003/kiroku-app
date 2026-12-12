@@ -82,4 +82,7 @@ export function navigate(path: string, back?: string): void {
     return;
   }
   location.hash = next;
+  // Keep route rendering inside the original tap. This lets mobile Safari
+  // carry the user gesture through to an input's synchronous focus call.
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
 }

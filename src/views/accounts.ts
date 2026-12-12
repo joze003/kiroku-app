@@ -123,7 +123,7 @@ export function renderAccountForm(root: HTMLElement, id: string | null): void {
   }
   root.innerHTML = `<form class="entry-form slip account-form" data-testid="account-form" autocomplete="off">
       <label class="field" for="account-service"><span>サービス<i class="req">必須</i></span>
-        <input id="account-service" data-testid="account-service" value="${esc(existing?.service ?? '')}" maxlength="80" autocomplete="off" placeholder="例: メール" />
+        <input id="account-service" data-testid="account-service" value="${esc(existing?.service ?? '')}" maxlength="80" autocomplete="off" placeholder="例: メール"${existing ? '' : ' autofocus'} />
       </label>
       <label class="field" for="account-user"><span>ユーザーID</span>
         <input id="account-user" data-testid="account-user" value="${esc(existing?.userId ?? '')}" maxlength="320" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="name@example.com" />
@@ -150,6 +150,9 @@ export function renderAccountForm(root: HTMLElement, id: string | null): void {
       <p class="pin-error" data-testid="account-error"></p>
     </form>`;
   bindForm(root, existing ?? null);
+  if (!existing) {
+    root.querySelector<HTMLInputElement>('#account-service')?.focus();
+  }
 }
 
 function bindForm(root: HTMLElement, existing: Account | null): void {
