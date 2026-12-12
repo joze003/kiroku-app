@@ -2,7 +2,7 @@ import { esc } from './html';
 import { computeStats, dayKey, formatDayHeading, occurredAt, todayISO } from './model';
 import { monthKanji, stampFor, warekiHeading, weekdayKanji } from './present';
 import { navigate, parseHash, type Route, type TabName } from './router';
-import { app, concealAccounts, lock, setShowSecrets } from './state';
+import { app, concealAccounts, setShowSecrets } from './state';
 import { renderAccountForm, renderAccounts } from './views/accounts';
 import { renderBackup } from './views/backup-view';
 import { renderCalendar, renderDay } from './views/calendar';
@@ -11,7 +11,7 @@ import { renderCategory, renderWant } from './views/category';
 import { renderForm } from './views/form';
 import { renderHome } from './views/home';
 import { renderInstall } from './views/install';
-import { renderLock } from './views/lock';
+import { renderMigrate } from './views/lock';
 import { renderMenu } from './views/menu';
 import { renderSecurity } from './views/security';
 import { renderSync } from './views/sync-view';
@@ -44,12 +44,8 @@ function fallbackPath(route: Route): string {
 }
 
 function toolsHtml(): string {
-  const secret =
-    app.secretCategoryCount > 0
-      ? `<button type="button" class="secret-btn" data-testid="secret-toggle" aria-pressed="${app.showSecrets ? 'true' : 'false'}">${app.showSecrets ? '表示中' : '伏せる'}</button>`
-      : '';
-  const lockButton = `<button type="button" class="icon-btn" data-testid="lock-now">閉じる</button>`;
-  return `<div class="tools">${secret}${lockButton}</div>`;
+  if (app.secretCategoryCount <= 0) return '';
+  return `<div class="tools"><button type="button" class="secret-btn" data-testid="secret-toggle" aria-pressed="${app.showSecrets ? 'true' : 'false'}">${app.showSecrets ? '表示中' : '伏せる'}</button></div>`;
 }
 
 function homeMast(): string {
@@ -92,7 +88,6 @@ function tabHtml(current: TabName): string {
 }
 
 function bindChrome(root: HTMLElement): void {
-  root.querySelector('[data-testid="lock-now"]')?.addEventListener('click', () => lock());
   root.querySelector('[data-testid="secret-toggle"]')?.addEventListener('click', () => {
     void setShowSecrets(!app.showSecrets);
   });
@@ -155,7 +150,7 @@ export function render(): void {
     }
     if (!app.unlocked) {
       concealAccounts();
-      renderLock(root);
+      renderMigrate(root);
       return;
     }
     const raw = parseHash(location.hash);
@@ -217,7 +212,7 @@ export function render(): void {
         mount(root, null, { kind: 'title', title: 'ホーム画面に追加', back: '/menu' }, renderInstall);
         break;
       case 'security':
-        mount(root, null, { kind: 'title', title: 'ロック', back: '/menu' }, renderSecurity);
+        mount(root, null, { kind: 'title', title: 'この端末', back: '/menu' }, renderSecurity);
         break;
       case 'sync':
         mount(root, null, { kind: 'title', title: 'ふたりで共有', back: '/menu' }, (body) => renderSync(body));

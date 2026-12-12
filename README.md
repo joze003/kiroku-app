@@ -10,9 +10,9 @@ Local `npm run dev` and `npm run preview` also serve the app under `/kiroku-app/
 ## Privacy
 
 - Everything is stored in IndexedDB on the device.
-- Opening the app asks for a PIN. It locks again when the app is backgrounded, and after it sits idle.
-- Categories marked シークレット are encrypted with AES-GCM. The key comes from the PIN through PBKDF2-SHA-256 (210,000 iterations). Until you choose シークレットを表示, those records stay out of the timeline, calendar, and stats.
-- Backup files are a single JSON blob encrypted with a separate passphrase. The app does not remember that passphrase.
+- The app does not ask for a PIN. The phone's own lock is the gate. If this phone already has records sealed with an old PIN, the app asks for that PIN once, then keeps the notebook open. Forgetting the PIN offers a reset that wipes this phone and starts fresh.
+- Categories marked シークレット stay out of the timeline, calendar, and stats until you choose シークレットを表示. Their stored fields, and the account vault, are encrypted on the device with a key the app keeps locally.
+- Backup files are a single JSON blob encrypted with a passphrase. The app does not remember that passphrase. Restoring one does not ask you to choose a PIN.
 - The app does not send logs or analytics.
 - Optional couple sync uploads only categories you mark 共有. Those rows are encrypted in the browser with a passphrase the server never sees. Categories left as 自分だけ never leave the device. Sync stays off until you turn it on under メニュー → ふたりで共有.
 
@@ -51,7 +51,7 @@ The same steps are inside the app under メニュー → ホーム画面に追�
 
 ## Backup
 
-メニュー → バックアップ. Choose a passphrase of at least 8 characters, separate from the PIN. Keep the file. On a new phone, open ひぴノート and tap バックアップからもどす on the PIN screen. The passphrase unlocks the file; you then choose a new PIN. Secret records are encrypted again with that new PIN.
+メニュー → バックアップ. Choose a passphrase of at least 8 characters. Keep the file. On a new phone, open ひぴノート and use メニュー → バックアップ. The passphrase unlocks the file. You do not choose a PIN.
 
 ## ふたりで同期する（Supabase）
 
@@ -67,11 +67,11 @@ The same steps are inside the app under メニュー → ホーム画面に追�
    - `VITE_SUPABASE_URL` … `https://xxxx.supabase.co`
    - `VITE_SUPABASE_ANON_KEY` … anon public key
 6. `main` へ push すると GitHub Actions がビルドし、Pages（`/kiroku-app/`）へ載る。URL をビルドに入れない場合は、各端末の メニュー → ふたりで共有 に同じ URL と anon key を貼っても動きます。
-7. 片方のスマホでアプリを開き、暗証番号のあと ふたりで共有 からアカウントを作り、「あたらしい家をつくる」。合言葉は8文字以上。画面に出た招待コード（またはコピーしたリンク `#/join/コード`）を相手に渡す。合言葉は別途、直接伝える。
+7. 片方のスマホでアプリを開き、ふたりで共有 からアカウントを作り、「あたらしい家をつくる」。合言葉は8文字以上。画面に出た招待コード（またはコピーしたリンク `#/join/コード`）を相手に渡す。合言葉は別途、直接伝える。
 8. 相手はリンクを開くか、招待コードを入力し、自分のメールでアカウントを作って合言葉を入れる。
 9. そろえたいカテゴリだけ編集画面で「ふたりで共有」をオンにする。既存の記録も、そのときから共有に含まれます。名前がまだ無い記録には、共有にした人の名前が付きます。自分だけに戻すと、この端末には残り、相手の画面からはそのカテゴリが消えます。
 10. オフラインのあいだの変更は端末に溜まり、つながったときに送ります。同じ記録を両方で直したときは、あとから更新したほうが残ります。消した記録は、消した時刻が新しければ相手からも消えます。
 
 無料枠のプロジェクトは、しばらく誰も使わないと休止します。`.github/workflows/supabase-keepalive.yml` が3日ごと（毎月1日、4日、7日…の 00:15 UTC）に、`households` を anon key で1回だけ読みます。書き込みはしません。anon には行が見えないので、空の結果か権限の応答で足ります。上の2つの Variables が入るまでは、何もせず成功して終わります。Actions タブから同じワークフローを手動で走らせることもできます。GitHub は、リポジトリに60日動きがないと、予定したワークフローを止めます。止まったら Actions タブで Supabase keep-alive を再度有効にしてください。
 
-合言葉をわすれると、サーバー上の共有記録は復号できません。暗証番号とバックアップのあいことばは、合言葉とは別です。シークレットのカテゴリも、共有にしない限り端末の外には出ません。共有にした場合も、サーバーが見るのは暗号文だけです。
+合言葉をわすれると、サーバー上の共有記録は復号できません。バックアップのあいことばは、合言葉とは別です。シークレットのカテゴリも、共有にしない限り端末の外には出ません。共有にした場合も、サーバーが見るのは暗号文だけです。

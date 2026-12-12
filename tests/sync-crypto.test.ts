@@ -65,7 +65,7 @@ describe('couple passphrase', () => {
     raw.fill(0);
   });
 
-  it('wraps the couple key with the PIN key', async () => {
+  it('wraps the couple key with the local vault key', async () => {
     const pinKey = await importAesKey(crypto.getRandomValues(new Uint8Array(32)));
     const { key, raw } = await coupleKeyFromPassphrase('ふたりの合言葉です', crypto.getRandomValues(new Uint8Array(16)), iterations);
     const wrapped = await wrapRawKey(raw, pinKey);
@@ -79,7 +79,7 @@ describe('couple passphrase', () => {
     raw.fill(0);
   });
 
-  it('seals an account with the couple key and again with the PIN key', async () => {
+  it('seals an account with the couple key and again with the local vault key', async () => {
     const pinKey = await importAesKey(crypto.getRandomValues(new Uint8Array(32)));
     const { key, raw } = await coupleKeyFromPassphrase('ふたりの合言葉です', crypto.getRandomValues(new Uint8Array(16)), iterations);
     const account: Account = {

@@ -629,6 +629,14 @@ p { margin: 0; }
   margin-top: 14px;
 }
 .lock-copy { margin-top: 16vh; }
+.migrate-copy { margin-top: 28px; }
+.lock-reset {
+  margin-top: 18px;
+  text-align: left;
+  line-height: 1.5;
+  width: auto;
+  padding-left: 0;
+}
 h2.lock-title {
   display: block;
   font-family: var(--gothic);

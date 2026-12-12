@@ -1,3 +1,4 @@
+import { isLegacyPinSettings, isOpenSettings } from './open-vault';
 import { SYNC_SETTINGS_KEY, SYNC_TOMBSTONES_KEY } from './sync/types';
 import type { Lockout, Settings, StoredAccount, StoredCategory, StoredEntry } from './types';
 
@@ -57,10 +58,9 @@ export async function kvSet(key: string, value: unknown): Promise<void> {
 export async function getSettings(): Promise<Settings | null> {
   const settings = await kvGet<Settings>('settings');
   if (!settings) return null;
-  if (settings.v !== 1 || !settings.saltB64 || !settings.verifierB64 || typeof settings.iterations !== 'number') {
-    throw new Error('settings');
-  }
-  return settings;
+  if (settings.v !== 1) throw new Error('settings');
+  if (isOpenSettings(settings) || isLegacyPinSettings(settings)) return settings;
+  throw new Error('settings');
 }
 
 export async function getLockout(): Promise<Lockout> {
