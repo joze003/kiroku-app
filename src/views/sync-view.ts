@@ -175,7 +175,7 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
     return `${householdCard(view)}
       <p class="hint">合言葉は画面に残さない。相手には口頭で伝えてね。</p>
       <p class="sy-st" data-sync-status data-testid="sync-status">${esc(statusLine(view))}</p>
-      <div class="callout"><p>共有にしたカテゴリだけが届く。自分だけは、この端末から出ない。</p></div>
+      <div class="callout"><p>カテゴリは最初から届く。自分だけにするにチェックしたものは、この端末から出ない。</p></div>
       <div class="stack">
         ${showCode ? '<button type="button" class="btn ghost block" data-testid="sync-copy-invite">招待</button>' : ''}
         <button type="button" class="btn block" data-testid="sync-now">いま同期する</button>
@@ -408,7 +408,7 @@ function signedInPhase(openedWithInvite: boolean): Phase {
 function intro(invite: boolean, code: string): string {
   return `<div class="callout">
       <p>ふたりのスマホで、同じ記録を自動でそろえる。送る前に合言葉の鍵で暗号化するので、サーバーには暗号文しか残らない。</p>
-      <p>カテゴリごとに「共有」か「自分だけ」。自分だけは、この端末から出ない。</p>
+      <p>カテゴリは最初から共有。外すときは編集で「自分だけにする」にチェック。チェックしたものは、この端末から出ない。</p>
     </div>
     ${invite && code ? codeBlock(code) : ''}`;
 }

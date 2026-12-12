@@ -145,6 +145,52 @@ describe('sync merge', () => {
     expect(acked.push.find((op) => op.op === 'delete')).toBeUndefined();
   });
 
+  it('shares a category when sharing was never set', () => {
+    const local = category({ sharing: undefined });
+    const merged = mergeHousehold({
+      categories: [local],
+      entries: [entry({ values: { name: '手元' } })],
+      tombstones: [],
+      remote: [remoteEntry({ values: { name: '相手' }, authorName: 'はなこ', authorId: 'b' }, 250)],
+    });
+    expect(merged.categories[0]?.sharing).toBe('shared');
+    expect(merged.entries[0]?.values.name).toBe('相手');
+    expect(merged.push).toEqual([{ op: 'upsert', kind: 'category', id: 'cat_alcohol', updatedAt: 100 }]);
+  });
+
+  it('promotes an untouched seeded category that was stored private, and still blocks an explicit 自分だけ', () => {
+    const promoted = mergeHousehold({
+      categories: [category({ sharing: 'private', builtin: 'alcohol', updatedAt: 0, name: 'お酒' })],
+      entries: [entry({ updatedAt: 40, values: { name: '家のハイボール' } })],
+      tombstones: [],
+      remote: [remoteCategory({ name: '相手のお酒' }, 20)],
+    });
+    expect(promoted.categories[0]?.name).toBe('相手のお酒');
+    expect(promoted.categories[0]?.sharing).toBe('shared');
+    expect(promoted.entries[0]?.values.name).toBe('家のハイボール');
+    expect(promoted.push).toEqual([{ op: 'upsert', kind: 'entry', id: 'e1', updatedAt: 40, categoryId: 'cat_alcohol' }]);
+
+    const kept = mergeHousehold({
+      categories: [category({ sharing: 'private', builtin: 'alcohol', updatedAt: 80, name: 'お酒' })],
+      entries: [entry()],
+      tombstones: [],
+      remote: [remoteCategory({ name: '相手のお酒' }, 500), remoteEntry({ values: { name: '相手の一杯' } }, 500)],
+    });
+    expect(kept.categories[0]?.sharing).toBe('private');
+    expect(kept.categories[0]?.name).toBe('お酒');
+    expect(kept.entries).toHaveLength(1);
+    expect(kept.push).toEqual([]);
+
+    const custom = mergeHousehold({
+      categories: [category({ id: 'cat_diary', name: '日記', sharing: 'private', updatedAt: 0, builtin: undefined })],
+      entries: [],
+      tombstones: [],
+      remote: [],
+    });
+    expect(custom.categories[0]?.sharing).toBe('private');
+    expect(custom.push).toEqual([]);
+  });
+
   it('never uploads or applies a category marked 自分だけ', () => {
     const local = category({ sharing: 'private', name: 'お酒', updatedAt: 50 });
     const night = category({

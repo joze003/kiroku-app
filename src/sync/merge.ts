@@ -1,13 +1,12 @@
+import { isSharedCategory, resolveCategorySharing } from '../model';
 import type { Account, Category, Entry } from '../types';
 import type { MergeInput, MergeResult, PushOp, Tombstone } from './types';
+
+export { isSharedCategory };
 
 interface Rank {
   updatedAt: number;
   deleted: boolean;
-}
-
-export function isSharedCategory(category: Category | undefined): boolean {
-  return category?.sharing === 'shared';
 }
 
 export function isSharedAccount(account: { shared?: boolean } | undefined): boolean {
@@ -27,6 +26,7 @@ function beats(next: Rank, prev: Rank): boolean {
 function cloneCategory(category: Category): Category {
   return {
     ...category,
+    sharing: resolveCategorySharing(category),
     fields: category.fields.map((field) => ({ ...field, options: field.options ? [...field.options] : undefined })),
   };
 }
@@ -46,7 +46,7 @@ function tombKey(kind: Tombstone['kind'], id: string): string {
 /**
  * Last-write-wins per category and per entry.
  * Categories marked 自分だけ stay on this device and are neither applied from
- * the server nor uploaded. Tombstones cover offline deletes.
+ * the server nor uploaded. A missing sharing field is shared. Tombstones cover offline deletes.
  */
 export function mergeHousehold(input: MergeInput): MergeResult {
   const categories = new Map<string, Category>();

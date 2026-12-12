@@ -1,5 +1,6 @@
 import { sanitizeAccount } from './accounts';
 import { BackupFormatError, PassphraseError, openWithPassphrase, sealWithPassphrase } from './crypto';
+import { resolveCategorySharing } from './model';
 import type { Account, BackupPlain, Category, Entry, FieldDef, FieldType, Value } from './types';
 
 const FIELD_TYPES = new Set<FieldType>(['text', 'number', 'rating', 'date', 'select', 'checkbox']);
@@ -51,17 +52,25 @@ function normalizeCategory(raw: Partial<Category>, index: number): Category {
     if (quickSeen) field.quick = false;
     quickSeen = true;
   }
+  const id = safeId(raw.id, `cat_${index}`);
+  const builtin = raw.builtin ? String(raw.builtin).slice(0, 40) : undefined;
+  const updatedAt = typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0;
   return {
-    id: safeId(raw.id, `cat_${index}`),
+    id,
     name: String(raw.name ?? '').trim().slice(0, 40) || 'カテゴリ',
     icon: String(raw.icon ?? '📝').slice(0, 8) || '📝',
     color: typeof raw.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.color) ? raw.color : '#E07A5F',
     secret: !!raw.secret,
-    builtin: raw.builtin ? String(raw.builtin).slice(0, 40) : undefined,
+    builtin,
     sort: typeof raw.sort === 'number' && Number.isFinite(raw.sort) ? raw.sort : (index + 1) * 10,
     fields,
-    sharing: raw.sharing === 'shared' ? 'shared' : 'private',
-    updatedAt: typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0,
+    sharing: resolveCategorySharing({
+      id,
+      builtin,
+      sharing: raw.sharing === 'private' ? 'private' : raw.sharing === 'shared' ? 'shared' : undefined,
+      updatedAt,
+    }),
+    updatedAt,
   };
 }
 

@@ -202,7 +202,7 @@ test('account vault crud, masking, copy, and encrypted backup', async ({ page, c
   await expect(page.getByText('まだ家がないあいだは')).toBeVisible();
 
   await page.getByTestId('add-account').click();
-  await expect(page.getByTestId('account-share')).toBeChecked();
+  await expect(page.getByTestId('account-share')).not.toBeChecked();
   await page.getByTestId('save-account').click();
   await expect(page.getByTestId('account-error')).toHaveText('サービスを入れてね');
   await page.getByTestId('account-service').fill('配信サービス');
@@ -285,8 +285,8 @@ test('account vault crud, masking, copy, and encrypted backup', async ({ page, c
   expect(await dumpAccounts(page)).not.toContain('Bank#Key88');
 
   await page.getByRole('button', { name: '配信サービスを直す' }).click();
-  await expect(page.getByTestId('account-share')).toBeChecked();
-  await page.getByTestId('account-share').uncheck();
+  await expect(page.getByTestId('account-share')).not.toBeChecked();
+  await page.getByTestId('account-share').check();
   await page.getByTestId('account-service').fill('配信メモ');
   await page.getByTestId('generate-password').click();
   await expect(page.getByTestId('account-password')).toHaveAttribute('type', 'text');

@@ -12,12 +12,12 @@ const MASK = '••••••••';
 function vaultNote(): string {
   const sync = getSyncView();
   if (sync.householdId && sync.hasCoupleKey) {
-    return '「ふたりで同期する」をオンにしたログインは、合言葉の鍵で暗号化して相手に届く。オフのものはこの端末だけ。バックアップにも入る。';
+    return 'ログインは最初から共有で、合言葉の鍵で相手に届く。「自分だけにする」にチェックしたものは、この端末だけ。バックアップにも入る。';
   }
   if (sync.householdId) {
-    return '家には入っている。合言葉を入れると、オンにしたログインが相手に届く。オフのものはこの端末だけ。';
+    return '家には入っている。合言葉を入れると、共有のログインが相手に届く。「自分だけにする」にチェックしたものは、この端末だけ。';
   }
-  return '「ふたりで同期する」をオンにしたログインは、ふたりで共有の家ができると、合言葉の鍵で相手に届く。まだ家がないあいだは、この端末とバックアップに残る。';
+  return 'ログインは最初から共有。家ができると、合言葉の鍵で相手に届く。「自分だけにする」にチェックしたものは、この端末から出ない。まだ家がないあいだは、この端末とバックアップに残る。';
 }
 
 export function renderAccounts(root: HTMLElement): void {
@@ -144,7 +144,7 @@ export function renderAccountForm(root: HTMLElement, id: string | null): void {
       <label class="field" for="account-note"><span>メモ</span>
         <textarea id="account-note" data-testid="account-note" maxlength="4000" autocomplete="off">${esc(existing?.note ?? '')}</textarea>
       </label>
-      <label class="switch-row"><span>ふたりで同期する<small>オフのときは、この端末から出ない</small></span><input type="checkbox" data-testid="account-share" ${existing ? (existing.shared ? 'checked' : '') : 'checked'} /></label>
+      <label class="switch-row"><span>自分だけにする（ふたりで共有しない）<small>オフのままなら共有。オンにすると、この端末から出ない</small></span><input type="checkbox" data-testid="account-share" ${existing && existing.shared !== true ? 'checked' : ''} /></label>
       <div class="form-actions"><button type="submit" class="btn block" data-testid="save-account">記す</button></div>
       ${existing ? '<button type="button" class="text-btn danger-text" data-testid="delete-account">このアカウントをけす</button>' : ''}
       <p class="pin-error" data-testid="account-error"></p>
@@ -196,7 +196,7 @@ async function persist(root: HTMLElement, existing: Account | null): Promise<voi
       note: root.querySelector<HTMLTextAreaElement>('[data-testid="account-note"]')?.value ?? '',
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
-      shared: root.querySelector<HTMLInputElement>('[data-testid="account-share"]')?.checked === true,
+      shared: root.querySelector<HTMLInputElement>('[data-testid="account-share"]')?.checked !== true,
     },
     0,
   );
