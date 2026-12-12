@@ -1,5 +1,5 @@
 import { esc } from './html';
-import { entrySubtitle, entryTitle, formatTime, occurredAt } from './model';
+import { entrySubtitle, entryTitle, formatTime, occurredAt, relativeDayHeading, type DayGroup } from './model';
 import { stampFor, stampTone } from './present';
 import { navigate } from './router';
 import { togglePin } from './state';
@@ -94,6 +94,24 @@ export function renderEntryList(container: HTMLElement, entries: Entry[], catego
       if (id) void togglePin(id);
     });
   });
+}
+
+export function renderDayGroups(container: HTMLElement, groups: DayGroup[], categories: Category[], empty: string, now = Date.now()): void {
+  if (!groups.length) {
+    container.innerHTML = `<div class="empty"><p>${esc(empty)}</p></div>`;
+    return;
+  }
+  container.innerHTML = groups
+    .map(
+      (group) =>
+        `<section class="section"><h2>${esc(relativeDayHeading(group.ts, now))}</h2><div data-day="${esc(group.key)}"></div></section>`,
+    )
+    .join('');
+  for (const group of groups) {
+    const host = container.querySelector<HTMLElement>(`[data-day="${CSS.escape(group.key)}"]`);
+    if (!host) continue;
+    renderEntryList(host, group.entries, categories, '');
+  }
 }
 
 export function emptyBlock(text: string): string {

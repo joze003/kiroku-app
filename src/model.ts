@@ -155,6 +155,16 @@ export function formatDayHeading(ts: number): string {
   return `${date.getMonth() + 1}月${date.getDate()}日（${weekday}）`;
 }
 
+/** 今日 / 昨日, otherwise the calendar day with its weekday. */
+export function relativeDayHeading(ts: number, now = Date.now()): string {
+  const key = dayKey(ts);
+  if (key === todayISO(new Date(now))) return '今日';
+  const previous = new Date(now);
+  previous.setDate(previous.getDate() - 1);
+  if (key === todayISO(previous)) return '昨日';
+  return formatDayHeading(ts);
+}
+
 export function formatTime(ts: number): string {
   return new Intl.DateTimeFormat('ja-JP', { hour: '2-digit', minute: '2-digit' }).format(ts);
 }
@@ -413,6 +423,27 @@ export function computeStats(categories: Category[], entries: Entry[], now = Dat
     wantCount,
     karaokeId: karaoke?.id,
   };
+}
+
+export interface DayGroup {
+  key: string;
+  ts: number;
+  entries: Entry[];
+}
+
+export function groupByDay(categories: Category[], entries: Entry[]): DayGroup[] {
+  const ordered = sortedEntries(categories, entries);
+  const byId = new Map(categories.map((category) => [category.id, category]));
+  const groups: DayGroup[] = [];
+  for (const entry of ordered) {
+    const category = byId.get(entry.categoryId);
+    const when = category ? occurredAt(entry, category) : entry.createdAt;
+    const key = dayKey(when);
+    const last = groups[groups.length - 1];
+    if (!last || last.key !== key) groups.push({ key, ts: when, entries: [entry] });
+    else last.entries.push(entry);
+  }
+  return groups;
 }
 
 export function sortedEntries(categories: Category[], entries: Entry[]): Entry[] {

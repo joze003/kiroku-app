@@ -3,6 +3,7 @@ import { esc, uid } from '../html';
 import { COLORS, ICONS, isSharedCategory, splitOptions } from '../model';
 import { stampFor, stampTone } from '../present';
 import { navigate } from '../router';
+import { quickCategoryId, resolveQuickCategoryId, setQuickCategoryId } from '../quick-pref';
 import { app, deleteCategory, moveCategory, saveCategory, setShowSecrets } from '../state';
 import { toast } from '../toast';
 import type { Category, FieldDef, FieldType } from '../types';
@@ -18,11 +19,18 @@ const TYPES: { id: FieldType; label: string }[] = [
 
 export function renderCategories(root: HTMLElement): void {
   const rows = [...app.categories].sort((a, b) => a.sort - b.sort);
+  const selected = resolveQuickCategoryId(rows.map((category) => category.id));
+  const picker = rows.length
+    ? `<label class="quick-default" for="default-quick"><span>クイックの既定<small>クイック入力で、最初に選ばれる</small></span><select id="default-quick" data-testid="default-quick-category">${rows
+        .map((category) => `<option value="${esc(category.id)}" ${category.id === selected ? 'selected' : ''}>${esc(category.name)}</option>`)
+        .join('')}</select></label>`
+    : '';
   root.innerHTML = `${
     app.secretCategoryCount && !app.showSecrets
       ? `<button type="button" class="callout as-button" data-testid="reveal-secrets">シークレットのカテゴリが ${app.secretCategoryCount} 件あるよ。表示すると編集できる</button>`
       : ''
   }
+  ${picker}
   <div class="list">${rows
     .map(
       (category, index) => `<div class="cat-line">
@@ -41,6 +49,10 @@ export function renderCategories(root: HTMLElement): void {
     void setShowSecrets(true);
   });
   root.querySelector('[data-testid="add-category"]')?.addEventListener('click', () => navigate('/categories/new'));
+  root.querySelector<HTMLSelectElement>('[data-testid="default-quick-category"]')?.addEventListener('change', (event) => {
+    const select = event.currentTarget;
+    if (select instanceof HTMLSelectElement) setQuickCategoryId(select.value);
+  });
   root.querySelectorAll<HTMLButtonElement>('.card-main').forEach((button) => {
     button.addEventListener('click', () => navigate(`/c/${button.dataset.id || ''}`));
   });
@@ -225,6 +237,7 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
     });
     if (!ok) return;
     await deleteCategory(draft.id);
+    if (quickCategoryId() === draft.id) setQuickCategoryId('');
     navigate('/categories');
   };
   paint();

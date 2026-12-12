@@ -2,7 +2,7 @@
 
 A private, phone-first notebook. The screen is in casual Japanese. Drinks, karaoke, events, and anything else live in one place. Records stay on the phone unless you turn on optional couple sync.
 
-The bottom of the screen has two tabs: **つける** (add a record) and **みる** (look one up). Settings is the gear at the top right.
+The bottom of the screen has two tabs: **記す** (add a record) and **見る** (look one up). Settings is the gear at the top right.
 
 The official build is at <https://joze003.github.io/kiroku-app/>. Records still never leave the phone; GitHub only hosts the app code. After you open that page once, you can add it to the home screen and use it offline.
 

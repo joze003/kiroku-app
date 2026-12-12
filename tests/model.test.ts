@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeStats, dayKey, entryMatches, fold, matchingEntries, occurredAt, parseFieldDate, startOfWeek } from '../src/model';
+import { computeStats, dayKey, entryMatches, fold, formatDayHeading, groupByDay, matchingEntries, occurredAt, parseFieldDate, relativeDayHeading, startOfWeek } from '../src/model';
 import type { Category, Entry } from '../src/types';
 
 const alcohol: Category = {
@@ -39,6 +39,28 @@ describe('dates and search', () => {
     };
     expect(dayKey(occurredAt(entry, event))).toBe('2026-12-06');
     expect(dayKey(parseFieldDate('2026-12-06'))).toBe('2026-12-06');
+  });
+
+  it('labels today and yesterday, and keeps older days on the calendar', () => {
+    const now = new Date(2026, 11, 12, 21).getTime();
+    const today = new Date(2026, 11, 12, 8).getTime();
+    const yesterday = new Date(2026, 11, 11, 23).getTime();
+    const older = new Date(2026, 11, 10, 12).getTime();
+    expect(relativeDayHeading(today, now)).toBe('今日');
+    expect(relativeDayHeading(yesterday, now)).toBe('昨日');
+    expect(relativeDayHeading(older, now)).toBe(formatDayHeading(older));
+  });
+
+  it('groups entries under their day, newest first', () => {
+    const now = new Date(2026, 11, 12, 21).getTime();
+    const earlier = new Date(2026, 11, 10, 12).getTime();
+    const entries: Entry[] = [
+      { id: 'old', categoryId: alcohol.id, createdAt: earlier, updatedAt: earlier, pinned: false, values: { name: 'ワイン' } },
+      { id: 'new', categoryId: alcohol.id, createdAt: now, updatedAt: now, pinned: true, values: { name: 'ハイボール' } },
+    ];
+    const groups = groupByDay([alcohol], entries);
+    expect(groups.map((group) => group.entries.map((entry) => entry.id))).toEqual([['new'], ['old']]);
+    expect(relativeDayHeading(groups[0]!.ts, now)).toBe('今日');
   });
 
   it('starts weeks on Monday', () => {
