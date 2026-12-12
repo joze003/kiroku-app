@@ -22,7 +22,7 @@ import { renderTimeline } from './views/timeline';
 type HeaderAction = { href: string; label: string; testId?: string };
 
 type Header =
-  | { kind: 'mast'; gearBack: string }
+  | { kind: 'mast'; gearBack: string; back?: string }
   | { kind: 'title'; title: string; back?: string; action?: HeaderAction; gearBack?: string };
 
 const TABS: { id: TabName; href: string; label: string }[] = [
@@ -67,16 +67,18 @@ function toolsHtml(gearBack: string | undefined, action?: HeaderAction): string 
   return inner ? `<div class="tools">${inner}</div>` : '';
 }
 
-function dateMast(gearBack: string): string {
+function dateMast(gearBack: string, back?: string): string {
   const now = new Date();
-  return `<header class="mast">
+  const backButton = back ? `<button type="button" class="back" data-back="${esc(back)}" aria-label="戻る">‹ 戻る</button>` : '';
+  return `<header class="mast${back ? ' has-back' : ''}">
+      ${backButton}
       <div class="date"><div class="m">${esc(warekiHeading(now))}</div><div class="d-row"><span class="d">${now.getDate()}</span><span class="w">${esc(weekdayKanji(now))}</span></div></div>
       ${toolsHtml(gearBack)}
     </header>`;
 }
 
 function headerHtml(header: Header): string {
-  if (header.kind === 'mast') return dateMast(header.gearBack);
+  if (header.kind === 'mast') return dateMast(header.gearBack, header.back);
   const back = header.back
     ? `<button type="button" class="back" data-back="${esc(header.back)}" aria-label="戻る">‹ 戻る</button>`
     : '<span class="back-spacer"></span>';
@@ -194,7 +196,7 @@ export function render(): void {
         mount(root, 'home', { kind: 'mast', gearBack: '/' }, renderHome);
         break;
       case 'view':
-        mount(root, 'view', { kind: 'mast', gearBack: '/view' }, renderBrowse);
+        mount(root, 'view', { kind: 'mast', gearBack: '/view', back: '/' }, renderBrowse);
         break;
       case 'timeline':
         mount(root, 'view', {

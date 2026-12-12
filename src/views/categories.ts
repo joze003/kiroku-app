@@ -108,8 +108,8 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
         fields: [{ id: fieldId(), label: 'メモ', type: 'text', quick: true }],
         sharing: 'shared',
       };
-  if (!draft.fields.some((field) => field.quick && ['text', 'number', 'select'].includes(field.type))) {
-    const fallback = quickField(draft) ?? draft.fields.find((field) => ['text', 'number', 'select'].includes(field.type));
+  if (!draft.fields.some((field) => field.quick && ['text', 'number', 'select', 'date'].includes(field.type))) {
+    const fallback = quickField(draft) ?? draft.fields.find((field) => ['text', 'number', 'select', 'date'].includes(field.type));
     if (fallback) fallback.quick = true;
   }
   const expanded = new Set<string>();
@@ -133,7 +133,7 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
     });
     let seenQuick = false;
     for (const field of next) {
-      if (!['text', 'number', 'select'].includes(field.type) || !field.quick) continue;
+      if (!['text', 'number', 'select', 'date'].includes(field.type) || !field.quick) continue;
       if (seenQuick) field.quick = false;
       seenQuick = true;
     }
@@ -276,7 +276,7 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
       if (error) error.textContent = '項目をひとつは残してね';
       return;
     }
-    if (draft.fields.filter((field) => field.quick && ['text', 'number', 'select'].includes(field.type)).length !== 1) {
+    if (draft.fields.filter((field) => field.quick && ['text', 'number', 'select', 'date'].includes(field.type)).length !== 1) {
       if (error) error.textContent = '一覧で入力する項目をひとつ選んでね';
       return;
     }
@@ -351,7 +351,7 @@ function readField(row: HTMLElement, old: FieldDef | undefined): FieldDef {
   const unitInput = row.querySelector<HTMLInputElement>('[data-unit]');
   const unit = (unitInput ? unitInput.value : (old?.unit ?? '')).trim().slice(0, 8);
   if (unit) field.unit = unit;
-  if (field.type === 'text' || field.type === 'number' || field.type === 'select') {
+  if (field.type === 'text' || field.type === 'number' || field.type === 'select' || field.type === 'date') {
     const quickInput = row.querySelector<HTMLInputElement>('[data-quick]');
     if (quickInput ? quickInput.checked : !!old?.quick) field.quick = true;
   }
@@ -367,7 +367,7 @@ export function persistableField(field: FieldDef): FieldDef {
   const placeholder = field.placeholder?.trim().slice(0, 40);
   if (placeholder) next.placeholder = placeholder;
   if (field.required) next.required = true;
-  if (field.type === 'text' || field.type === 'number' || field.type === 'select') {
+  if (field.type === 'text' || field.type === 'number' || field.type === 'select' || field.type === 'date') {
     if (field.quick) next.quick = true;
   }
   if (field.type === 'number') {
@@ -445,7 +445,7 @@ export function fieldCardHtml(field: FieldDef, index: number, total: number, ope
         </label>
         <div class="field-card-foot">
           <label class="field-check"><input type="checkbox" data-required ${field.required ? 'checked' : ''} /> 必須項目にする</label>
-          ${(['text', 'number', 'select'].includes(field.type)) ? `<label class="field-check"><input type="checkbox" data-quick ${field.quick ? 'checked' : ''} /> 一覧で入力する</label>` : ''}
+          ${(['text', 'number', 'select', 'date'].includes(field.type)) ? `<label class="field-check"><input type="checkbox" data-quick ${field.quick ? 'checked' : ''} /> 一覧で入力する</label>` : ''}
           <button type="button" class="text-btn" data-remove-field="${esc(field.id)}">この項目を削除</button>
         </div>
       </div>`

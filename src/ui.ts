@@ -1,8 +1,9 @@
-import { esc } from './html';
+import { esc, linkify } from './html';
 import { entrySubtitle, entryTitle, formatTime, occurredAt, relativeDayHeading, type DayGroup } from './model';
 import { stampFor, stampTone } from './present';
 import { navigate } from './router';
-import { togglePin } from './state';
+import { confirmDeleteEntry } from './delete-entry';
+import { app, togglePin } from './state';
 import type { Category, Entry } from './types';
 
 export function pinPadHtml(okButton: string): string {
@@ -60,15 +61,16 @@ function rowHtml(entry: Entry, category: Category): string {
   const figure = figureOf(entry, category);
   const meta = metaLine(entry, category, figure);
   const rating = ratingOf(entry, category);
-  const who = entry.authorName ? `<span class="card-who">${esc(entry.authorName)}</span>` : '';
+  const authorName = entry.authorName?.trim();
+  const who = authorName && authorName !== 'なまえ' ? `<span class="card-who">${esc(authorName)}</span>` : '';
   const value = figure ? `${esc(figure.num)}${figure.unit ? `<small>${esc(figure.unit)}</small>` : ''}` : '';
   return `<li class="ruled-row ${category.secret ? 'is-secret' : ''}">
-    <button type="button" class="ruled-main" data-entry="${esc(entry.id)}">
+    <div class="ruled-main" role="button" tabindex="0" data-entry="${esc(entry.id)}" aria-label="${esc(entryTitle(entry, category))}">
       <span class="t">${esc(formatTime(when))}</span>
       <span class="c ${stampTone(category)}">${esc(stampFor(category))}</span>
-      <span class="ti">${esc(entryTitle(entry, category))}${entry.pinned ? ' <i class="pin-mark">★</i>' : ''}<span class="me">${esc(meta)}${diamonds(rating)}${who}</span></span>
+      <span class="ti">${linkify(entryTitle(entry, category))}${entry.pinned ? ' <i class="pin-mark">★</i>' : ''}<span class="me">${linkify(meta)}${diamonds(rating)}${who}</span></span>
       <span class="v">${value}</span>
-    </button>
+    </div>
     <button type="button" class="pin-btn" data-pin="${esc(entry.id)}" aria-pressed="${entry.pinned ? 'true' : 'false'}" aria-label="お気に入り">${entry.pinned ? '★' : '☆'}</button>
   </li>`;
 }
@@ -85,8 +87,37 @@ export function renderEntryList(container: HTMLElement, entries: Entry[], catego
       return category ? rowHtml(entry, category) : '';
     })
     .join('')}</ul>`;
-  container.querySelectorAll<HTMLButtonElement>('[data-entry]').forEach((button) => {
-    button.addEventListener('click', () => navigate(`/e/${button.dataset.entry || ''}`));
+  container.querySelectorAll<HTMLElement>('[data-entry]').forEach((button) => {
+    let start: { x: number; y: number } | null = null;
+    let ignoreClickUntil = 0;
+    button.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || (event.target instanceof Element && event.target.closest('a, button'))) return;
+      start = { x: event.clientX, y: event.clientY };
+    });
+    button.addEventListener('pointerup', (event) => {
+      if (!start) return;
+      const dx = event.clientX - start.x;
+      const dy = event.clientY - start.y;
+      start = null;
+      if (dx > -60 || Math.abs(dx) <= Math.abs(dy)) return;
+      event.preventDefault();
+      ignoreClickUntil = Date.now() + 500;
+      const entry = app.entries.find((item) => item.id === button.dataset.entry);
+      if (entry) void confirmDeleteEntry(entry);
+    });
+    button.addEventListener('pointercancel', () => {
+      start = null;
+    });
+    button.addEventListener('click', (event) => {
+      if (Date.now() < ignoreClickUntil || (event.target instanceof Element && event.target.closest('a'))) return;
+      navigate(`/e/${button.dataset.entry || ''}`);
+    });
+    button.addEventListener('keydown', (event) => {
+      if ((event.key === 'Enter' || event.key === ' ') && event.target === button) {
+        event.preventDefault();
+        navigate(`/e/${button.dataset.entry || ''}`);
+      }
+    });
   });
   container.querySelectorAll<HTMLButtonElement>('[data-pin]').forEach((button) => {
     button.addEventListener('click', () => {

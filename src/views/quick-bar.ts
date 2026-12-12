@@ -36,10 +36,13 @@ export function mountQuickEntry(host: HTMLElement): void {
     const categoryId = form.dataset.quickRow || '';
     const category = categories.find((item) => item.id === categoryId);
     if (!category) return;
-    const input = form.querySelector<HTMLInputElement>('input');
+    const input = form.querySelector<HTMLInputElement>('[data-quick-input]');
     const selected = form.querySelector<HTMLInputElement>('[data-quick-selected]');
     const error = form.querySelector<HTMLElement>('[data-quick-error]');
     const button = form.querySelector<HTMLButtonElement>('[data-quick-save]');
+    input?.addEventListener('input', () => {
+      if (error) error.textContent = '';
+    });
     form.querySelectorAll<HTMLButtonElement>('[data-select-option]').forEach((choice) => {
       choice.addEventListener('click', () => {
         form.querySelectorAll('[data-select-option]').forEach((option) => option.setAttribute('aria-pressed', 'false'));
@@ -113,6 +116,14 @@ export function mountQuickEntry(host: HTMLElement): void {
         return;
       }
       values[field.id] = value;
+    } else if (field?.type === 'date') {
+      const value = input?.value || '';
+      if (!value) {
+        if (error) error.textContent = '日付を選んでね';
+        input?.focus();
+        return;
+      }
+      values[field.id] = value;
     } else if (field?.type === 'number') {
       const raw = input?.value.trim() || '';
       if (!raw) {
@@ -139,7 +150,9 @@ export function mountQuickEntry(host: HTMLElement): void {
       return;
     }
     for (const dateField of category.fields) {
-      if (dateField.type === 'date') values[dateField.id] = dateField.withTime ? nowLocalDatetime() : todayISO();
+      if (dateField.type === 'date' && values[dateField.id] === undefined) {
+        values[dateField.id] = dateField.withTime ? nowLocalDatetime() : todayISO();
+      }
     }
     if (saveButton) saveButton.disabled = true;
     const now = Date.now();
@@ -165,13 +178,14 @@ export function quickListRowHtml(category: Category, iconMode = false): string {
   const field = quickField(category);
   const label = field?.label || 'メモ';
   const isSelect = field?.type === 'select';
+  const isDate = field?.type === 'date';
   const inputMode = field?.type === 'number' ? 'decimal' : 'text';
   const icon = iconMode
     ? `<span class="quick-list-icon" aria-hidden="true">${esc(category.icon)}</span>`
     : `<span class="c ${stampTone(category)}">${esc(stampFor(category))}</span>`;
   const entryControl = isSelect
     ? `<div class="quick-list-options">${(field.options ?? []).map((option) => `<button type="button" class="quick-list-option" data-select-option="${esc(option)}" aria-label="${esc(option)}" title="${esc(option)}" aria-pressed="false">${esc([...option].slice(0, 2).join(''))}</button>`).join('')}<input type="hidden" data-quick-selected /></div>`
-    : `<input data-quick-input="${esc(category.id)}" aria-label="${esc(label)}" placeholder="${esc(label)}" inputmode="${inputMode}" autocomplete="off" />`;
+    : `<input data-quick-input="${esc(category.id)}" type="${isDate ? (field.withTime ? 'datetime-local' : 'date') : 'text'}" value="${isDate ? esc(field.withTime ? nowLocalDatetime() : todayISO()) : ''}" aria-label="${esc(label)}" ${isDate ? '' : `placeholder="${esc(label)}" inputmode="${inputMode}"`} autocomplete="off" />`;
   return `<form class="quick-list-row${isSelect ? ' has-quick-select' : ''}" data-quick-row="${esc(category.id)}">
     ${icon}
     <span class="quick-list-name">${esc([...category.name].slice(0, 6).join(''))}</span>

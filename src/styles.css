@@ -13,6 +13,8 @@ body {
   line-height: 1.5;
   -webkit-tap-highlight-color: transparent;
 }
+.ruled-main { touch-action: pan-y; cursor: pointer; }
+.ruled-main a { color: inherit; text-decoration: underline; text-decoration-color: var(--ink-3); text-underline-offset: 2px; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; }
 button:disabled { cursor: default; }
@@ -82,6 +84,9 @@ p { margin: 0; }
 .hint { margin: 0 0 8px; }
 
 .mast {
+  position: sticky;
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  z-index: 9;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -89,6 +94,10 @@ p { margin: 0; }
   padding-bottom: 10px;
   background-color: var(--paper);
 }
+.mast.has-back { align-items: center; gap: 8px; }
+.mast.has-back .date { min-width: 0; }
+.mast.has-back .date .d { font-size: 34px; }
+.mast.has-back .back { align-self: flex-start; }
 .mast .date { font-family: var(--mincho); line-height: 1; }
 .mast .m { font-size: 15px; font-weight: 700; letter-spacing: 0.08em; color: var(--ink-2); }
 .mast .d-row { margin-top: 2px; }
@@ -120,7 +129,9 @@ p { margin: 0; }
 }
 .secret-btn[aria-pressed="true"] { color: var(--shu); border-bottom-color: var(--shu); background: none; }
 .bar {
-  position: relative;
+  position: sticky;
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  z-index: 9;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -501,6 +512,7 @@ body:has(.entry-actions) #toast { bottom: calc(80px + env(safe-area-inset-bottom
 .quick-list-icon { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; font-size: 22px; line-height: 1; }
 .quick-list-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 700; touch-action: none; user-select: none; }
 .quick-list-row input { width: 100%; min-width: 0; height: 36px; padding: 0 8px; border: 0; border-radius: 4px; background: var(--paper-2); color: var(--ink); font-size: 16px; }
+.quick-list-row input[type="date"], .quick-list-row input[type="datetime-local"] { min-width: 0; padding-inline: 4px; font-size: 16px; }
 .quick-list-row input:focus { outline: none; box-shadow: none; }
 .quick-list-row .btn { min-height: 32px; height: 32px; padding: 0 6px; }
 .quick-list-row .pin-error { grid-column: 1 / -1; margin: -2px 0 4px; }
@@ -588,7 +600,7 @@ body:has(.entry-actions) #toast { bottom: calc(80px + env(safe-area-inset-bottom
   color: var(--ink);
   font-family: var(--gothic);
 }
-.field textarea { min-height: 72px; resize: vertical; }
+.field textarea { min-height: 72px; resize: none; overflow: hidden; }
 .field:has(textarea), .field:has(.choices), .field:has(.stars), .field:has(.pass-tools) { align-items: start; padding-top: 14px; }
 .field input:focus, .field textarea:focus, .field select:focus, .field-card input:focus, .field-card select:focus, .cat-tools input:focus, .view-find input:focus {
   outline: none;

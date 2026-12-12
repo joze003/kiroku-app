@@ -1,9 +1,9 @@
-import { confirmDialog } from '../dialog';
+import { confirmDeleteEntry } from '../delete-entry';
 import { focusField } from '../entry-plan';
 import { esc, uid } from '../html';
 import { nowLocalDatetime, selectChoices, todayISO } from '../model';
 import { navigate } from '../router';
-import { app, deleteEntry, saveEntry, takePrefill } from '../state';
+import { app, saveEntry, takePrefill } from '../state';
 import { toast } from '../toast';
 import type { Category, Entry, FieldDef, Value } from '../types';
 
@@ -32,7 +32,7 @@ export function renderForm(root: HTMLElement, mode: { categoryId?: string; entry
   }
   const focusId = existing ? undefined : focusField(category, initial)?.id;
   root.innerHTML = `<form class="entry-form record-form slip" data-testid="entry-form">
-    ${existing?.authorName ? `<p class="hint" data-testid="entry-author">${esc(existing.authorName)} の記録</p>` : ''}
+    ${existing?.authorName && existing.authorName.trim() !== 'なまえ' ? `<p class="hint" data-testid="entry-author">${esc(existing.authorName)} の記録</p>` : ''}
     ${category.fields.map((field) => fieldBlock(field, initial[field.id], selectChoices(field, app.entries.filter((entry) => entry.categoryId === category.id)), focusId === field.id)).join('')}
     <label class="checkline"><input type="checkbox" id="pin-entry" ${existing?.pinned ? 'checked' : ''}/> お気に入りにする</label>
     ${existing ? '<button type="button" class="text-btn danger-text" data-testid="delete-entry">この記録をけす</button>' : ''}
@@ -48,7 +48,7 @@ function fieldBlock(field: FieldDef, value: Value | undefined, choices: string[]
   const id = `fld-${field.id}`;
   const auto = focus ? ' autofocus' : '';
   if (field.type === 'text' && (field.id === 'memo' || field.label === 'メモ')) {
-    return `<label class="field" for="${esc(id)}">${name}<textarea data-field="${esc(field.id)}" id="${esc(id)}" placeholder="${esc(field.placeholder || '')}"${auto}>${esc(typeof value === 'string' ? value : '')}</textarea></label>`;
+    return `<label class="field" for="${esc(id)}">${name}<textarea rows="1" data-auto-resize data-field="${esc(field.id)}" id="${esc(id)}" placeholder="${esc(field.placeholder || '')}"${auto}>${esc(typeof value === 'string' ? value : '')}</textarea></label>`;
   }
   if (field.type === 'text') {
     return `<label class="field" for="${esc(id)}">${name}<input data-field="${esc(field.id)}" id="${esc(id)}" value="${esc(typeof value === 'string' ? value : '')}" placeholder="${esc(field.placeholder || '')}" autocomplete="off"${auto} /></label>`;
@@ -98,6 +98,14 @@ function focusEntry(root: HTMLElement, category: Category, values: Record<string
 }
 
 function bind(root: HTMLElement, category: Category, existing: Entry | null): void {
+  root.querySelectorAll<HTMLTextAreaElement>('[data-auto-resize]').forEach((textarea) => {
+    const resize = () => {
+      textarea.style.height = 'auto';
+      textarea.style.height = `${textarea.scrollHeight}px`;
+    };
+    textarea.addEventListener('input', resize);
+    resize();
+  });
   root.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((button) => {
     button.addEventListener('click', () => {
       const input = root.querySelector<HTMLInputElement>(`[data-field="${CSS.escape(button.dataset.for || '')}"]`);
@@ -242,13 +250,14 @@ function resetForNext(root: HTMLElement, category: Category): void {
       continue;
     }
     input.value = '';
+    if (input instanceof HTMLTextAreaElement) {
+      input.style.height = 'auto';
+      input.style.height = `${input.scrollHeight}px`;
+    }
   }
   focusEntry(root, category, values);
 }
 
 async function remove(entry: Entry, categoryId: string): Promise<void> {
-  const ok = await confirmDialog({ title: 'この記録をけす？', ok: 'けす', danger: true, okTestId: 'delete-confirm' });
-  if (!ok) return;
-  await deleteEntry(entry.id);
-  navigate(`/c/${categoryId}`);
+  if (await confirmDeleteEntry(entry)) navigate(`/c/${categoryId}`);
 }

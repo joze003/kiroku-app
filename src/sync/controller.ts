@@ -259,8 +259,11 @@ export function bindSyncLifecycle(): void {
 }
 
 export function assignAuthor(entry: Entry, category: Category): Entry {
-  if (!isSharedCategory(category) || entry.authorId || !settings?.userId) return entry;
-  return { ...entry, authorId: settings.userId, authorName: settings.displayName || 'なまえ' };
+  const currentName = entry.authorName?.trim();
+  const cleaned = currentName === 'なまえ' ? { ...entry, authorName: undefined } : entry;
+  if (!isSharedCategory(category) || cleaned.authorId || !settings?.userId) return cleaned;
+  const displayName = settings.displayName.trim().slice(0, 40);
+  return { ...cleaned, authorId: settings.userId, ...(displayName && displayName !== 'なまえ' ? { authorName: displayName } : {}) };
 }
 
 async function loadPlain(): Promise<{ categories: Category[]; entries: Entry[]; accounts: Account[] }> {
@@ -286,7 +289,9 @@ export async function stampUnownedShared(): Promise<void> {
     const category = byId.get(entry.categoryId);
     if (!category || !isSharedCategory(category) || entry.authorId) continue;
     entry.authorId = settings.userId;
-    entry.authorName = settings.displayName || 'なまえ';
+    const displayName = settings.displayName.trim().slice(0, 40);
+    if (displayName && displayName !== 'なまえ') entry.authorName = displayName;
+    else delete entry.authorName;
     entry.updatedAt = Date.now();
     await db.putEntry(category.secret ? await encryptEntry(entry, vaultKey) : entryToStored(entry));
   }
@@ -469,7 +474,7 @@ export async function registerAccount(email: string, password: string, displayNa
   const trimmed = email.trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) throw new SyncError('email', 'メールアドレスを確認してね');
   if (password.length < 8) throw new SyncError('short', 'パスワードは8文字以上にしてね');
-  const name = displayName.trim().slice(0, 40) || 'なまえ';
+  const name = displayName.trim().slice(0, 40);
   const client = clientFor(current.supabaseUrl, current.supabaseAnonKey);
   const result = await signUpWithEmail(client, trimmed, password);
   const userId = await sessionUserId(client);
@@ -591,7 +596,7 @@ export async function createHome(displayName: string, passphrase: string): Promi
       await adoptOwnHousehold(existing);
       throw new SyncError('reconnect', 'このアカウントは、もう家に入ってる。合言葉でひらいてね');
     }
-    const name = displayName.trim().slice(0, 40) || 'なまえ';
+    const name = displayName.trim().slice(0, 40);
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const derived = await coupleKeyFromPassphrase(passphrase, salt, KDF_ITERATIONS);
     try {
@@ -654,7 +659,7 @@ export async function createHome(displayName: string, passphrase: string): Promi
 export async function joinHome(code: string, displayName: string, passphrase: string): Promise<void> {
   await withSyncLock(async () => {
     const { client, userId } = await requireReadyClient();
-    const name = displayName.trim().slice(0, 40) || 'なまえ';
+    const name = displayName.trim().slice(0, 40);
     const existing = await fetchOwnHousehold(client);
     if (existing) {
       await adoptOwnHousehold(existing);

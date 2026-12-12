@@ -35,7 +35,7 @@ export function memberLine(face: HouseholdFace): string {
   const names = face.members
     .filter((member) => member.userId !== face.userId)
     .map((member) => member.displayName.trim())
-    .filter(Boolean);
+    .filter((name) => name && name !== 'なまえ');
   if (!names.length) {
     if (count === 1) return 'メンバー 1人 · 同じアカウントで他の端末からログインしても同期できるよ';
     return `メンバー ${count}人`;

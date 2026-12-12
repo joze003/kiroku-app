@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BUILTINS } from '../src/model';
+import { BUILTINS, ICON_OPTIONS, todayISO } from '../src/model';
 import { focusField, planQuickEntry, quickField } from '../src/entry-plan';
+import { linkify } from '../src/html';
 import { entryActionsHtml } from '../src/views/form';
 import { quickEntryHtml, quickListRowHtml } from '../src/views/quick-bar';
 import { quickCategoryId, resolveQuickCategoryId, setQuickCategoryId } from '../src/quick-pref';
@@ -77,6 +78,10 @@ describe('focus field', () => {
 });
 
 describe('quick entry plan', () => {
+  it('includes a date-specific category icon', () => {
+    expect(ICON_OPTIONS).toContainEqual({ icon: '💑', name: 'デート' });
+  });
+
   it('renders select choices in the quick list and stores the selected value', () => {
     const mood = category([{ id: 'mood', label: '気分', type: 'select', options: ['晴れ模様', '雨'], quick: true }]);
     expect(quickListRowHtml(mood)).toContain('data-select-option="晴れ模様"');
@@ -86,6 +91,22 @@ describe('quick entry plan', () => {
     expect(planQuickEntry(mood, '晴れ', now)).toEqual({ action: 'invalid', message: '選択肢から選んでね' });
     expect(planQuickEntry(mood, '晴れ模様', now)).toEqual({ action: 'save', values: { mood: '晴れ模様' } });
     expect(planQuickEntry(mood, '曇り', now)).toEqual({ action: 'invalid', message: '選択肢から選んでね' });
+  });
+
+  it('renders a selected date field as a native date input prefilled with today', () => {
+    const day = category([{ id: 'day', label: '日付', type: 'date', quick: true }]);
+    expect(quickField(day)?.id).toBe('day');
+    expect(quickListRowHtml(day)).toContain(`type="date" value="${todayISO()}"`);
+    expect(quickListRowHtml(day)).not.toContain('placeholder="日付"');
+    expect(planQuickEntry(day, '2026-12-13', now)).toEqual({ action: 'save', values: { day: '2026-12-13' } });
+  });
+
+  it('links only safe HTTP URLs in recorded text', () => {
+    expect(linkify('https://example.com/a?b=1。')).toBe(
+      '<a href="https://example.com/a?b=1" target="_blank" rel="noopener noreferrer">https://example.com/a?b=1</a>。',
+    );
+    expect(linkify('javascript:alert(1)')).toBe('javascript:alert(1)');
+    expect(linkify('www.example.com')).toContain('href="https://www.example.com"');
   });
 
   it('uses the emoji in icon mode and limits category labels to six characters', () => {

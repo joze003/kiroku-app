@@ -117,8 +117,8 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
     }
     if (phase === 'account') {
       return `${intro(openedWithInvite, code)}
-        <label class="field" for="sync-name"><span>自分のなまえ</span>
-          <input id="sync-name" data-testid="sync-name" maxlength="40" value="${esc(displayName)}" placeholder="たろう" />
+        <label class="field" for="sync-name"><span>表示名</span>
+          <input id="sync-name" data-testid="sync-name" maxlength="40" value="${esc(displayName)}" placeholder="記録に表示する名前" />
         </label>
         <label class="field" for="sync-email"><span>メールアドレス</span>
           <input id="sync-email" data-testid="sync-email" type="email" autocomplete="username" value="${esc(email)}" placeholder="taro@example.com" />

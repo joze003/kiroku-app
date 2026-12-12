@@ -79,6 +79,15 @@ describe('field cards', () => {
       options: ['よい'],
     });
   });
+
+  it('allows a date field to be selected for quick entry', () => {
+    expect(persistableField({ id: 'date', label: '日付', type: 'date', quick: true })).toEqual({
+      id: 'date',
+      label: '日付',
+      type: 'date',
+      quick: true,
+    });
+  });
 });
 
 describe('option chips', () => {

@@ -79,6 +79,16 @@ describe('household identity', () => {
         }),
       ),
     ).toBe('メンバー 3人 · はなこ、じろう と共有中');
+    expect(
+      memberLine(
+        face({
+          members: [
+            { userId: 'me', displayName: 'たろう' },
+            { userId: 'you', displayName: 'なまえ' },
+          ],
+        }),
+      ),
+    ).toBe('メンバー 2人');
   });
 });
 

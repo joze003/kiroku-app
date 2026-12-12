@@ -7,6 +7,7 @@ const BASE_ICON_OPTIONS: { icon: string; name: string }[] = [
   { icon: '🍷', name: 'ワイン' },
   { icon: '🎤', name: 'カラオケ' },
   { icon: '🎵', name: '音楽' },
+  { icon: '💑', name: 'デート' },
   { icon: '📅', name: 'イベント' },
   { icon: '🌸', name: '花' },
   { icon: '🌙', name: '夜' },
@@ -106,7 +107,7 @@ export const BUILTINS: Category[] = [
     fields: [
       { id: 'title', label: 'タイトル', type: 'text', required: true, quick: true, placeholder: '同窓会' },
       { id: 'at', label: '日時', type: 'date', withTime: true },
-      { id: 'people', label: 'だれと', type: 'text', placeholder: 'なまえ' },
+      { id: 'people', label: 'だれと', type: 'text', placeholder: '一緒に行った人' },
       { id: 'memo', label: 'メモ', type: 'text' },
     ],
   },

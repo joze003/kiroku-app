@@ -21,7 +21,12 @@ test('saves from the quick list and opens the detail edit screen', async ({ page
   await row.getByRole('textbox').fill('ハイボール');
   await row.getByRole('button', { name: '記す' }).click();
   await expect(page.getByRole('heading', { name: '直す' })).toBeVisible();
+  await expect(page.locator('.bar')).toHaveCSS('position', 'sticky');
+  await expect(page.locator('.bar [data-back]')).toBeVisible();
   await expect(page.getByLabel('お酒の名前')).toHaveValue('ハイボール');
+  const memo = page.getByLabel('メモ');
+  await memo.fill('行が増えるか確認\n'.repeat(6));
+  expect(Number(await memo.evaluate((element) => getComputedStyle(element).height.replace('px', '')))).toBeGreaterThan(72);
 });
 
 test('shows and saves a select field from the quick list', async ({ page }) => {
@@ -75,4 +80,66 @@ test('prevents iPhone input zoom and switches quick-list stamps to emoji', async
     location.hash = '#/';
   });
   await expect(page.locator('[data-quick-row="cat_alcohol"] .quick-list-icon')).toHaveText('🍺');
+});
+
+test('allows a date field to be entered from the quick list', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('nav-settings').click();
+  const revealSecrets = page.getByTestId('secret-toggle-menu');
+  if ((await revealSecrets.getAttribute('aria-pressed')) === 'false') await revealSecrets.click();
+  await page.getByRole('button', { name: 'カテゴリ編集' }).click();
+  await page.getByRole('button', { name: '夜の記録を編集' }).click();
+  const date = page.locator('.field-card[data-fid="at"]');
+  await date.locator('[data-field-toggle]').click();
+  await date.locator('[data-quick]').check();
+  await page.getByTestId('save-category').click();
+  await expect(page.getByRole('button', { name: '夜の記録を編集' })).toBeVisible();
+  await page.evaluate(() => {
+    location.hash = '#/';
+  });
+
+  const row = page.locator('[data-quick-row="cat_night"]');
+  const dateInput = row.locator('input[type="date"]');
+  await expect(dateInput).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
+  const expectedDate = await dateInput.inputValue();
+  await row.getByRole('button', { name: '記す' }).click();
+  await expect(page.getByRole('heading', { name: '直す' })).toBeVisible();
+  await expect(page.getByLabel('日付')).toHaveValue(expectedDate);
+});
+
+test('deletes an entry after a left swipe and the existing confirmation dialog', async ({ page }) => {
+  await page.goto('/');
+  const row = page.locator('[data-quick-row="cat_alcohol"]');
+  await row.locator('input').fill('Swipe test');
+  await row.getByRole('button', { name: '記す' }).click();
+  await expect(page.getByRole('heading', { name: '直す' })).toBeVisible();
+  await page.getByTestId('save-entry').click();
+  const entry = page.locator('[data-entry]');
+  await expect(entry).toBeVisible();
+
+  const swipeToDelete = async () => {
+    const box = await entry.boundingBox();
+    expect(box).not.toBeNull();
+    const y = box!.y + box!.height / 2;
+    await page.mouse.move(box!.x + box!.width - 60, y);
+    await page.mouse.down();
+    await page.mouse.move(box!.x + 30, y, { steps: 5 });
+    await page.mouse.up();
+  };
+  await swipeToDelete();
+  await expect(page.getByRole('dialog')).toContainText('この記録をけす？');
+  await page.getByTestId('delete-confirm').click();
+  await expect(entry).toHaveCount(0);
+});
+
+test('links a recorded URL in the entry list', async ({ page }) => {
+  await page.goto('/');
+  const row = page.locator('[data-quick-row="cat_alcohol"]');
+  await row.locator('input').fill('https://example.com');
+  await row.getByRole('button', { name: '記す' }).click();
+  await expect(page.getByRole('heading', { name: '直す' })).toBeVisible();
+  await page.getByTestId('save-entry').click();
+  const link = page.locator('[data-entry] a[href="https://example.com"]');
+  await expect(link).toHaveText('https://example.com');
+  await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
 });
