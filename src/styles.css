@@ -494,6 +494,14 @@ p { margin: 0; }
   border-bottom: 1px solid var(--rule);
 }
 .menu-item[aria-pressed="true"] { outline: none; color: var(--shu); }
+.menu-item small.menu-home {
+  margin-top: 2px;
+  font-family: var(--mincho);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  color: var(--ink);
+}
 .mi-icon { font-family: var(--mincho); font-weight: 800; font-size: 16px; width: 22px; text-align: center; color: var(--ai); }
 .chev { margin-left: auto; color: var(--ink-3); font-size: 18px; }
 .theme-row {
@@ -813,6 +821,19 @@ h2.lock-title {
   font-weight: 800;
   letter-spacing: 0.14em;
   border-bottom: 1.5px solid var(--ink);
+}
+.sync-account { margin: 0 0 12px; }
+.household-subcode {
+  margin: 0 0 8px;
+  font-family: var(--mincho);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+.household-mail {
+  margin: 0 0 8px;
+  font-size: 15px;
+  word-break: break-all;
 }
 .sync-status { color: var(--ink-2); font-size: 13px; }
 .account-form .field { grid-template-columns: 88px minmax(0, 1fr); }

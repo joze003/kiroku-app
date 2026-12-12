@@ -1,0 +1,52 @@
+import type { HouseholdMember } from './types';
+
+/** What the sync screen and menu can show without another schema. */
+export interface HouseholdFace {
+  householdId: string | null;
+  inviteCode: string | null;
+  email: string;
+  userId: string | null;
+  members: HouseholdMember[];
+}
+
+/** First 8 hex characters. Two phones compare this, because the invite code can be rotated. */
+export function shortHouseholdId(householdId: string): string {
+  const trimmed = householdId.trim();
+  const hex = trimmed.replace(/[^0-9a-fA-F]/g, '').toUpperCase();
+  return (hex || trimmed.toUpperCase()).slice(0, 8);
+}
+
+export function menuHouseholdStatus(face: HouseholdFace): string | null {
+  const id = face.householdId?.trim() ?? '';
+  if (!id) return null;
+  const shortId = shortHouseholdId(id);
+  if (!shortId) return null;
+  return `家 ${shortId}`;
+}
+
+export function accountEmailLine(email: string): string {
+  const trimmed = email.trim();
+  return trimmed || 'メールアドレスは、この端末に残っていないよ';
+}
+
+export function memberLine(face: HouseholdFace): string {
+  if (!face.members.length) return '相手の参加を待っているよ';
+  const count = face.members.length;
+  const names = face.members
+    .filter((member) => member.userId !== face.userId)
+    .map((member) => member.displayName.trim())
+    .filter(Boolean);
+  if (!names.length) return `メンバー ${count}人 · 相手の参加を待っているよ`;
+  return `メンバー ${count}人 · ${names.join('、')} と共有中`;
+}
+
+/** Short id, full id, and the current invite code, so a paste can be compared exactly. */
+export function householdCopyText(face: HouseholdFace): string | null {
+  const id = face.householdId?.trim() ?? '';
+  if (!id) return null;
+  const shortId = shortHouseholdId(id);
+  const lines = [`家のID ${shortId}`, id];
+  const invite = face.inviteCode?.trim() ?? '';
+  if (invite) lines.push(`招待コード ${invite}`);
+  return lines.join('\n');
+}

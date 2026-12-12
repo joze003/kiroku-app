@@ -14,7 +14,9 @@ import {
   joinHousehold,
   leaveMembership,
   listMembers,
+  readHouseholdInvite,
   rotateInvite,
+  sessionIdentity,
   sessionUserId,
   signInWithEmail,
   signOut,
@@ -436,15 +438,24 @@ export async function loginAccount(email: string, password: string): Promise<voi
 export async function refreshSession(): Promise<string | null> {
   if (!settings?.supabaseUrl || !settings.supabaseAnonKey) return null;
   try {
-    const id = await sessionUserId(clientFor(settings.supabaseUrl, settings.supabaseAnonKey));
-    if (id && settings.userId && settings.userId !== id) {
-      settings = { ...emptySettings(settings.supabaseUrl, settings.supabaseAnonKey), email: settings.email, displayName: settings.displayName, userId: id };
+    const identity = await sessionIdentity(clientFor(settings.supabaseUrl, settings.supabaseAnonKey));
+    if (!identity) return null;
+    const sameUser = settings.userId === identity.id;
+    const email = identity.email || (sameUser ? settings.email : '');
+    if (settings.userId && !sameUser) {
+      settings = {
+        ...emptySettings(settings.supabaseUrl, settings.supabaseAnonKey),
+        email,
+        displayName: settings.displayName,
+        userId: identity.id,
+      };
       coupleKey = null;
       await saveSettings();
-    } else if (id && settings) {
-      settings = { ...settings, userId: id };
+    } else if (!sameUser || settings.email !== email) {
+      settings = { ...settings, userId: identity.id, email };
+      await saveSettings();
     }
-    return id;
+    return identity.id;
   } catch (error) {
     console.error(error);
     lastError = explainSyncError(error);
@@ -595,12 +606,23 @@ export async function rotateInviteCode(): Promise<string> {
 
 export async function refreshMembers(): Promise<void> {
   if (!settings?.householdId || !settings.supabaseUrl || !settings.supabaseAnonKey) return;
+  const client = clientFor(settings.supabaseUrl, settings.supabaseAnonKey);
+  const householdId = settings.householdId;
   try {
-    members = await listMembers(clientFor(settings.supabaseUrl, settings.supabaseAnonKey), settings.householdId);
-    notifyStatus();
+    members = await listMembers(client, householdId);
   } catch (error) {
     console.error(error);
   }
+  try {
+    const invite = await readHouseholdInvite(client, householdId);
+    if (invite && settings?.householdId === householdId && settings.inviteCode !== invite) {
+      settings = { ...settings, inviteCode: invite };
+      await saveSettings();
+    }
+  } catch (error) {
+    console.error(error);
+  }
+  notifyStatus();
 }
 
 export async function leaveHome(): Promise<void> {

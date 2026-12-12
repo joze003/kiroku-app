@@ -18,6 +18,7 @@ import {
   type SyncViewState,
 } from '../sync/controller';
 import { explainSyncError } from '../sync/errors';
+import { accountEmailLine, householdCopyText, memberLine, shortHouseholdId } from '../sync/household-label';
 import { toast } from '../toast';
 
 type Phase = 'loading' | 'server' | 'account' | 'choose' | 'create' | 'join' | 'passphrase' | 'ready';
@@ -71,13 +72,15 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
   };
 
   const paintStatus = () => {
-    const node = root.querySelector('[data-sync-status]');
-    if (node) node.textContent = statusLine(getSyncView());
-    const people = root.querySelector('[data-sync-members]');
-    if (!people) return;
     const view = getSyncView();
-    const others = view.members.filter((member) => member.userId !== view.userId);
-    people.textContent = others.length ? `${others.map((member) => member.displayName).join('、')} と共有中` : '相手の参加を待っているよ';
+    const node = root.querySelector('[data-sync-status]');
+    if (node) node.textContent = statusLine(view);
+    const people = root.querySelector('[data-sync-members]');
+    if (people) people.textContent = memberLine(view);
+    const mail = root.querySelector('[data-testid="sync-account-email"]');
+    if (mail) mail.textContent = accountEmailLine(view.email);
+    const invite = root.querySelector('[data-sync-invite]');
+    if (invite && view.inviteCode) invite.textContent = view.inviteCode;
   };
 
   const paint = () => {
@@ -123,14 +126,16 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
         ${err}`;
     }
     if (phase === 'choose') {
-      return `<div class="callout"><p>家はふたつまで。招待コードと合言葉を、相手に直接渡してね。</p></div>
+      return `${notJoined(view)}
+        <div class="callout"><p>家はふたつまで。招待コードと合言葉を、相手に直接渡してね。</p></div>
         <div class="stack">
           <button type="button" class="btn block" data-testid="sync-create-household">あたらしい家をつくる</button>
           <button type="button" class="btn ghost block" data-testid="sync-go-join">招待コードで参加</button>
         </div>`;
     }
     if (phase === 'create') {
-      return `<div class="callout"><p>合言葉から鍵を作るよ。サーバーには残さない。わすれると、相手の記録はひらけない。</p></div>
+      return `${notJoined(view)}
+        <div class="callout"><p>合言葉から鍵を作るよ。サーバーには残さない。わすれると、相手の記録はひらけない。</p></div>
         <label class="field" for="sync-pass"><span>合言葉</span>
           <input id="sync-pass" data-testid="sync-passphrase" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(passphrase)}" />
         </label>
@@ -142,7 +147,8 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
         ${err}`;
     }
     if (phase === 'join') {
-      return `${codeBlock(code)}
+      return `${notJoined(view)}
+        ${codeBlock(code)}
         <label class="field" for="sync-code"><span>招待コード</span>
           <input id="sync-code" data-testid="sync-invite-code" autocapitalize="characters" autocomplete="off" value="${esc(code)}" />
         </label>
@@ -154,7 +160,8 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
         ${err}`;
     }
     if (phase === 'passphrase') {
-      return `<div class="callout"><p>家には入れたよ。合言葉が一致すると、記録をひらける。</p></div>
+      return `${householdCard(view)}
+        <div class="callout"><p>家には入れたよ。合言葉が一致すると、記録をひらける。</p></div>
         <label class="field" for="sync-pass"><span>合言葉</span>
           <input id="sync-pass" data-testid="sync-passphrase" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(passphrase)}" />
         </label>
@@ -162,11 +169,10 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
         ${err}`;
     }
     const showCode = view.inviteCode || '';
-    const others = view.members.filter((member) => member.userId !== view.userId);
-    return `<div class="callout"><p data-sync-members data-testid="sync-members">${others.length ? esc(others.map((member) => member.displayName).join('、')) + ' と共有中' : '相手の参加を待っているよ'}</p>
-        <p>共有にしたカテゴリだけが届く。自分だけは、この端末から出ない。</p></div>
+    return `${householdCard(view)}
+      <p class="hint">合言葉は画面に残さない。相手には口頭で伝えてね。</p>
       <p class="sy-st" data-sync-status data-testid="sync-status">${esc(statusLine(view))}</p>
-      ${showCode ? codeBlock(showCode) : ''}
+      <div class="callout"><p>共有にしたカテゴリだけが届く。自分だけは、この端末から出ない。</p></div>
       <div class="stack">
         ${showCode ? '<button type="button" class="btn ghost block" data-testid="sync-copy-invite">招待</button>' : ''}
         <button type="button" class="btn block" data-testid="sync-now">いま同期する</button>
@@ -259,6 +265,14 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
         void refreshMembers();
       });
     });
+    root.querySelector('[data-testid="sync-copy-household"]')?.addEventListener('click', () => {
+      const text = householdCopyText(getSyncView());
+      if (!text) return;
+      void navigator.clipboard.writeText(text).then(
+        () => toast('家のIDをコピーしたよ'),
+        () => toast('コピーできなかった'),
+      );
+    });
     root.querySelector('[data-testid="sync-copy-invite"]')?.addEventListener('click', () => {
       const current = getSyncView().inviteCode;
       if (!current) return;
@@ -338,8 +352,10 @@ export function renderSync(root: HTMLElement, inviteCode = ''): void {
     if (!latest.url || !latest.anonKey) phase = 'server';
     else if (!session) phase = 'account';
     else if (!latest.householdId) phase = openedWithInvite ? 'join' : 'choose';
-    else if (!latest.hasCoupleKey) phase = 'passphrase';
-    else {
+    else if (!latest.hasCoupleKey) {
+      phase = 'passphrase';
+      void refreshMembers();
+    } else {
       phase = 'ready';
       void refreshMembers();
     }
@@ -353,6 +369,34 @@ function intro(invite: boolean, code: string): string {
       <p>カテゴリごとに「共有」か「自分だけ」。自分だけは、この端末から出ない。</p>
     </div>
     ${invite && code ? codeBlock(code) : ''}`;
+}
+
+function householdCard(view: SyncViewState): string {
+  if (!view.householdId) return '';
+  const invite = view.inviteCode?.trim() ?? '';
+  const inviteBlock = invite
+    ? `<p class="hint">招待コード</p>
+      <p class="household-subcode" data-sync-invite data-testid="sync-household-invite">${esc(invite)}</p>
+      <p class="hint">招くためのコード。作り直すと、ここだけ変わるよ。</p>`
+    : '';
+  return `<section class="sync-account" data-testid="sync-household">
+      <p class="hint">いまの家</p>
+      <p class="invite-code" data-testid="sync-household-id">${esc(shortHouseholdId(view.householdId))}</p>
+      <p class="hint">となりのスマホと見比べて。同じなら、同じ家だよ。</p>
+      ${inviteBlock}
+      <p class="hint">ログイン中</p>
+      <p class="household-mail" data-testid="sync-account-email">${esc(accountEmailLine(view.email))}</p>
+      <p data-sync-members data-testid="sync-members">${esc(memberLine(view))}</p>
+      <button type="button" class="text-btn" data-testid="sync-copy-household">家のIDをコピー</button>
+    </section>`;
+}
+
+function notJoined(view: SyncViewState): string {
+  return `<div class="sync-account" data-testid="sync-no-household">
+      <p class="hint">ログイン中</p>
+      <p class="household-mail" data-testid="sync-account-email">${esc(accountEmailLine(view.email))}</p>
+      <p class="hint">まだどの家にも入っていないよ。</p>
+    </div>`;
 }
 
 function codeBlock(code: string): string {
