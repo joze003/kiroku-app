@@ -1,10 +1,9 @@
 import { esc } from '../html';
+import { entryMatches, groupByDay, selectChoices, sortedEntries, type RangeFilter } from '../model';
 import { stampFor, stampTone } from '../present';
-import { entryMatches, selectChoices, sortedEntries, type RangeFilter } from '../model';
 import { navigate } from '../router';
-import { app, quickAdd, saveEntry, setPrefill } from '../state';
-import { toast } from '../toast';
-import { renderEntryList } from '../ui';
+import { app, saveEntry, setPrefill } from '../state';
+import { renderDayGroups } from '../ui';
 
 export function renderCategory(root: HTMLElement, id: string): void {
   const category = app.categories.find((item) => item.id === id);
@@ -14,9 +13,9 @@ export function renderCategory(root: HTMLElement, id: string): void {
   }
   const entries = app.entries.filter((entry) => entry.categoryId === category.id);
   const selects = category.fields.filter((field) => field.type === 'select');
-  const quick = category.fields.find((field) => field.quick && field.type === 'number');
   let query = '';
   let range: RangeFilter = 'all';
+  let fav = false;
   const filters: Record<string, string> = {};
   root.innerHTML = `<div class="cat-tools">
       <input data-testid="search" type="search" enterkeyhint="search" placeholder="さがす" autocomplete="off" aria-label="さがす" />
@@ -24,6 +23,7 @@ export function renderCategory(root: HTMLElement, id: string): void {
         ${(['all', 'week', 'month'] as const)
           .map((item) => `<button type="button" class="chip" data-range="${item}" aria-pressed="${item === 'all' ? 'true' : 'false'}">${item === 'all' ? 'すべて' : item === 'week' ? '今週' : '今月'}</button>`)
           .join('')}
+        <button type="button" class="chip" data-testid="category-favorites" data-pin aria-pressed="false" aria-label="お気に入り">★</button>
       </div>
       ${selects
         .map((field) => {
@@ -36,22 +36,17 @@ export function renderCategory(root: HTMLElement, id: string): void {
             .join('')}</div>`;
         })
         .join('')}
-      <div class="row-actions">
-        ${quick ? `<button type="button" class="btn" data-testid="quick-${esc(category.id)}">+1</button>` : ''}
-        <button type="button" class="btn" data-testid="add-entry">追加</button>
-        ${category.builtin === 'karaoke' ? '<button type="button" class="btn ghost" data-testid="open-want">歌いたい</button>' : ''}
-        <button type="button" class="btn ghost" data-testid="edit-category" data-edit>編集</button>
-      </div>
     </div>
     <div id="cat-list"></div>`;
   const list = root.querySelector<HTMLElement>('#cat-list')!;
   const input = root.querySelector<HTMLInputElement>('[data-testid="search"]')!;
   const draw = () => {
-    const matched = sortedEntries(
-      [category],
-      entries.filter((entry) => entryMatches(entry, category, query, filters, range)),
-    );
-    renderEntryList(list, matched, app.categories, '該当する記録はないよ');
+    const matched = entries.filter((entry) => {
+      if (fav && !entry.pinned) return false;
+      return entryMatches(entry, category, query, filters, range);
+    });
+    const narrowed = Boolean(query.trim() || range !== 'all' || fav || Object.values(filters).some(Boolean));
+    renderDayGroups(list, groupByDay([category], matched), app.categories, narrowed ? '該当する記録はないよ' : '記録はまだないよ');
   };
   input.addEventListener('input', () => {
     query = input.value;
@@ -78,15 +73,12 @@ export function renderCategory(root: HTMLElement, id: string): void {
       });
     });
   });
-  root.querySelector('[data-testid="add-entry"]')?.addEventListener('click', () => navigate(`/c/${category.id}/new`));
-  root.querySelector('[data-edit]')?.addEventListener('click', () => navigate(`/categories/${category.id}`));
-  root.querySelector('[data-testid="open-want"]')?.addEventListener('click', () => navigate('/want'));
-  root.querySelector(`[data-testid="quick-${CSS.escape(category.id)}"]`)?.addEventListener('click', () => {
-    void (async () => {
-      const result = await quickAdd(category.id);
-      if (result === 'form') navigate(`/c/${category.id}/new`);
-      else toast(category.secret ? '残したよ' : `${category.name}を残したよ`);
-    })();
+  root.querySelector<HTMLButtonElement>('[data-pin]')?.addEventListener('click', (event) => {
+    const button = event.currentTarget;
+    if (!(button instanceof HTMLButtonElement)) return;
+    fav = button.getAttribute('aria-pressed') !== 'true';
+    button.setAttribute('aria-pressed', fav ? 'true' : 'false');
+    draw();
   });
   draw();
 }

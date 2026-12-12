@@ -29,7 +29,7 @@ export function boardHtml(mode: BoardMode, categories: Category[]): string {
       seal: stampFor(category),
       tone: stampTone(category),
       name,
-      label: mode === 'write' ? `${name}をつける` : `${name}をみる`,
+      label: mode === 'write' ? `${name}を記す` : `${name}を見る`,
     });
   });
   tiles.push(
@@ -40,7 +40,7 @@ export function boardHtml(mode: BoardMode, categories: Category[]): string {
       seal: '帳',
       tone: 'ai',
       name: 'アカウント帳',
-      label: mode === 'write' ? 'アカウント帳をつける' : 'アカウント帳をみる',
+      label: mode === 'write' ? 'アカウント帳を記す' : 'アカウント帳を見る',
     }),
   );
   const empty = categories.length ? '' : '<p class="hint">カテゴリがまだないよ</p>';

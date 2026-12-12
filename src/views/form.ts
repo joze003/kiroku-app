@@ -1,10 +1,19 @@
 import { confirmDialog } from '../dialog';
+import { focusField } from '../entry-plan';
 import { esc, uid } from '../html';
 import { nowLocalDatetime, selectChoices, todayISO } from '../model';
 import { navigate } from '../router';
 import { app, deleteEntry, saveEntry, takePrefill } from '../state';
 import { toast } from '../toast';
 import type { Category, Entry, FieldDef, Value } from '../types';
+
+/** Left thumb reaches 記す. 続けて記す stays on the right, and only for a new entry. */
+export function entryActionsHtml(editing: boolean): string {
+  const again = editing
+    ? ''
+    : '<button type="button" class="btn ghost" data-testid="save-continue">続けて記す</button>';
+  return `<div class="entry-actions"><p class="pin-error" data-form-error></p><div class="entry-actions-row"><button type="submit" class="btn" data-testid="save-entry">記す</button>${again}</div></div>`;
+}
 
 export function renderForm(root: HTMLElement, mode: { categoryId?: string; entryId?: string }): void {
   const existing = mode.entryId ? app.entries.find((entry) => entry.id === mode.entryId) : undefined;
@@ -21,32 +30,34 @@ export function renderForm(root: HTMLElement, mode: { categoryId?: string; entry
       if (field.type === 'date' && !initial[field.id]) initial[field.id] = field.withTime ? nowLocalDatetime() : todayISO();
     }
   }
-  root.innerHTML = `<form class="entry-form slip" data-testid="entry-form">
+  const focusId = existing ? undefined : focusField(category, initial)?.id;
+  root.innerHTML = `<form class="entry-form record-form slip" data-testid="entry-form">
     ${existing?.authorName ? `<p class="hint" data-testid="entry-author">${esc(existing.authorName)} の記録</p>` : ''}
-    ${category.fields.map((field) => fieldBlock(field, initial[field.id], selectChoices(field, app.entries.filter((entry) => entry.categoryId === category.id)))).join('')}
+    ${category.fields.map((field) => fieldBlock(field, initial[field.id], selectChoices(field, app.entries.filter((entry) => entry.categoryId === category.id)), focusId === field.id)).join('')}
     <label class="checkline"><input type="checkbox" id="pin-entry" ${existing?.pinned ? 'checked' : ''}/> お気に入りにする</label>
-    <div class="form-actions"><button type="submit" class="btn block" data-testid="save-entry">記す</button></div>
     ${existing ? '<button type="button" class="text-btn danger-text" data-testid="delete-entry">この記録をけす</button>' : ''}
-    <p class="pin-error" data-form-error></p>
+    ${entryActionsHtml(!!existing)}
   </form>`;
   bind(root, category, existing ?? null);
+  if (!existing) focusEntry(root, category, initial);
 }
 
-function fieldBlock(field: FieldDef, value: Value | undefined, choices: string[]): string {
+function fieldBlock(field: FieldDef, value: Value | undefined, choices: string[], focus: boolean): string {
   const req = field.required ? '<i class="req">必須</i>' : '';
   const name = `<span>${esc(field.label)}${req}</span>`;
   const id = `fld-${field.id}`;
+  const auto = focus ? ' autofocus' : '';
   if (field.type === 'text' && (field.id === 'memo' || field.label === 'メモ')) {
-    return `<label class="field" for="${esc(id)}">${name}<textarea data-field="${esc(field.id)}" id="${esc(id)}" placeholder="${esc(field.placeholder || '')}">${esc(typeof value === 'string' ? value : '')}</textarea></label>`;
+    return `<label class="field" for="${esc(id)}">${name}<textarea data-field="${esc(field.id)}" id="${esc(id)}" placeholder="${esc(field.placeholder || '')}"${auto}>${esc(typeof value === 'string' ? value : '')}</textarea></label>`;
   }
   if (field.type === 'text') {
-    return `<label class="field" for="${esc(id)}">${name}<input data-field="${esc(field.id)}" id="${esc(id)}" value="${esc(typeof value === 'string' ? value : '')}" placeholder="${esc(field.placeholder || '')}" autocomplete="off" /></label>`;
+    return `<label class="field" for="${esc(id)}">${name}<input data-field="${esc(field.id)}" id="${esc(id)}" value="${esc(typeof value === 'string' ? value : '')}" placeholder="${esc(field.placeholder || '')}" autocomplete="off"${auto} /></label>`;
   }
   if (field.type === 'number') {
     const current = typeof value === 'number' ? String(value) : '';
     return `<label class="field" for="${esc(id)}">${name}<div class="stepper">
       <button type="button" data-step="-1" data-for="${esc(field.id)}" aria-label="減らす">−</button>
-      <input data-field="${esc(field.id)}" id="${esc(id)}" inputmode="decimal" value="${esc(current)}" />
+      <input data-field="${esc(field.id)}" id="${esc(id)}" inputmode="decimal" value="${esc(current)}"${auto} />
       <button type="button" data-step="1" data-for="${esc(field.id)}" aria-label="増やす">＋</button>
       ${field.unit ? `<span class="unit">${esc(field.unit)}</span>` : ''}
     </div></label>`;
@@ -77,6 +88,13 @@ function fieldBlock(field: FieldDef, value: Value | undefined, choices: string[]
   }
   const on = value === true;
   return `<div class="field"><button type="button" class="choice" data-field="${esc(field.id)}" aria-pressed="${on ? 'true' : 'false'}">${esc(field.label)}</button></div>`;
+}
+
+function focusEntry(root: HTMLElement, category: Category, values: Record<string, Value>): void {
+  const field = focusField(category, values);
+  if (!field) return;
+  const input = root.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#fld-${CSS.escape(field.id)}`);
+  input?.focus({ preventScroll: true });
 }
 
 function bind(root: HTMLElement, category: Category, existing: Entry | null): void {
@@ -119,7 +137,10 @@ function bind(root: HTMLElement, category: Category, existing: Entry | null): vo
   });
   root.querySelector('form')?.addEventListener('submit', (event) => {
     event.preventDefault();
-    void persist(root, category, existing);
+    void persist(root, category, existing, 'close');
+  });
+  root.querySelector('[data-testid="save-continue"]')?.addEventListener('click', () => {
+    void persist(root, category, existing, 'again');
   });
   root.querySelector('[data-testid="delete-entry"]')?.addEventListener('click', () => {
     if (!existing) return;
@@ -157,16 +178,18 @@ function readValues(root: HTMLElement, category: Category): Record<string, Value
   return values;
 }
 
-async function persist(root: HTMLElement, category: Category, existing: Entry | null): Promise<void> {
+async function persist(root: HTMLElement, category: Category, existing: Entry | null, mode: 'close' | 'again'): Promise<void> {
   const values = readValues(root, category);
   const missing = category.fields.find((field) => field.required && (values[field.id] === undefined || values[field.id] === ''));
   const error = root.querySelector('[data-form-error]');
   if (missing) {
     if (error) error.textContent = `${missing.label}を入れてね`;
+    const input = root.querySelector<HTMLElement>(`#fld-${CSS.escape(missing.id)}`);
+    input?.focus({ preventScroll: true });
     return;
   }
-  const button = root.querySelector<HTMLButtonElement>('[data-testid="save-entry"]');
-  if (button) button.disabled = true;
+  const buttons = [...root.querySelectorAll<HTMLButtonElement>('.entry-actions button')];
+  for (const button of buttons) button.disabled = true;
   const now = Date.now();
   const entry: Entry = {
     id: existing?.id ?? uid(),
@@ -179,11 +202,48 @@ async function persist(root: HTMLElement, category: Category, existing: Entry | 
   try {
     await saveEntry(entry, false);
     toast('残したよ');
-    navigate(`/c/${category.id}`);
+    if (mode === 'close') navigate(`/c/${category.id}`);
+    else resetForNext(root, category);
   } catch {
-    if (button) button.disabled = false;
+    for (const button of buttons) button.disabled = false;
     if (error) error.textContent = '残せなかった';
   }
+}
+
+function resetForNext(root: HTMLElement, category: Category): void {
+  const pin = root.querySelector<HTMLInputElement>('#pin-entry');
+  if (pin) pin.checked = false;
+  const error = root.querySelector('[data-form-error]');
+  if (error) error.textContent = '';
+  for (const button of root.querySelectorAll<HTMLButtonElement>('.entry-actions button')) button.disabled = false;
+  const now = new Date();
+  const values: Record<string, Value> = {};
+  for (const field of category.fields) {
+    if (field.type === 'select') {
+      root.querySelectorAll(`[data-select="${CSS.escape(field.id)}"] .choice`).forEach((item) => item.setAttribute('aria-pressed', 'false'));
+      continue;
+    }
+    if (field.type === 'checkbox') {
+      root.querySelector(`[data-field="${CSS.escape(field.id)}"]`)?.setAttribute('aria-pressed', 'false');
+      continue;
+    }
+    if (field.type === 'rating') {
+      const hidden = root.querySelector<HTMLInputElement>(`input[data-field="${CSS.escape(field.id)}"]`);
+      if (hidden) hidden.value = '';
+      root.querySelectorAll(`[data-rate][data-for="${CSS.escape(field.id)}"]`).forEach((star) => star.classList.remove('on'));
+      continue;
+    }
+    const input = root.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#fld-${CSS.escape(field.id)}`);
+    if (!input) continue;
+    if (field.type === 'date') {
+      const fresh = field.withTime ? nowLocalDatetime(now) : todayISO(now);
+      input.value = fresh;
+      values[field.id] = fresh;
+      continue;
+    }
+    input.value = '';
+  }
+  focusEntry(root, category, values);
 }
 
 async function remove(entry: Entry, categoryId: string): Promise<void> {
