@@ -1,5 +1,5 @@
 import { planQuickEntry, quickField } from '../entry-plan';
-import { esc, uid } from '../html';
+import { chevronSvg, esc, uid } from '../html';
 import { resolveQuickCategoryId } from '../quick-pref';
 import { navigate } from '../router';
 import { app, saveEntry, setPrefill } from '../state';
@@ -16,6 +16,7 @@ export function quickEntryHtml(categories: { id: string; name: string }[], selec
         <select data-testid="quick-category" aria-label="カテゴリ">
           ${categories.map((category) => `<option value="${esc(category.id)}" ${category.id === selected ? 'selected' : ''}>${esc(category.name)}</option>`).join('')}
         </select>
+        ${chevronSvg}
       </label>
     </div>
     <p class="pin-error" data-quick-error></p>

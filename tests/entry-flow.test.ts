@@ -28,6 +28,10 @@ describe('entry actions', () => {
     expect(html.indexOf('data-testid="quick-save"')).toBeLessThan(html.indexOf('data-testid="quick-input"'));
     expect(html.indexOf('data-testid="quick-input"')).toBeLessThan(html.indexOf('data-testid="quick-category"'));
     expect(html.indexOf('>記す<')).toBeLessThan(html.indexOf('<select'));
+    expect(html).toContain('stroke="currentColor"');
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).not.toContain('↕');
+    expect(html).not.toContain('▾');
   });
 
   it('shows only 記す while editing', () => {

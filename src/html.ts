@@ -1,3 +1,7 @@
+/** Down chevron for selects. Unicode arrows render as a blue emoji on iOS. */
+export const chevronSvg =
+  '<svg class="chevron" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M2.2 4.25 6 8.05 9.8 4.25" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
 export function esc(value: unknown): string {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => {
     switch (ch) {
