@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { monthKanji, stampFor, stampTone, warekiHeading, weekdayKanji } from '../src/present';
-import { ADDITIONAL_ICON_OPTIONS } from '../src/model';
+import { ADDITIONAL_ICON_OPTIONS, normalizeStamp } from '../src/model';
 
 describe('stampFor', () => {
   it('offers 20 additional named icon choices including 美 and 映像', () => {
@@ -26,12 +26,21 @@ describe('stampFor', () => {
 
   it('keeps a kanji the person already chose', () => {
     expect(stampFor({ icon: '酒', name: 'お酒' })).toBe('酒');
+    expect(stampFor({ icon: '🍺', name: 'お酒', stamp: '麦' })).toBe('麦');
+    expect(stampFor({ icon: '🍺', name: 'お酒', stamp: '麦' }, true)).toBe('麦');
   });
 
   it('paints alcohol vermilion and the rest indigo', () => {
     expect(stampTone({ icon: '🍺', name: 'お酒', builtin: 'alcohol' })).toBe('shu');
     expect(stampTone({ icon: '🎤', name: 'カラオケ' })).toBe('ai');
     expect(stampTone({ icon: '☕', name: 'コーヒー' })).toBe('ai');
+  });
+});
+
+describe('normalizeStamp', () => {
+  it('keeps only one trimmed character', () => {
+    expect(normalizeStamp(' 麦 ')).toBe('麦');
+    expect(normalizeStamp('二文字')).toBeUndefined();
   });
 });
 

@@ -21,11 +21,26 @@ test('saves from the quick list and opens the detail edit screen', async ({ page
   await row.getByRole('textbox').fill('ハイボール');
   await row.getByRole('button', { name: '記す' }).click();
   await expect(page.getByRole('heading', { name: '直す' })).toBeVisible();
-  await expect(page.locator('.bar')).toHaveCSS('position', 'static');
+  await expect(page.locator('.bar')).toHaveCSS('position', 'relative');
   await expect(page.locator('.screen > .bar')).toBeVisible();
   await expect(page.locator('.bar [data-back]')).toBeVisible();
+  const chrome = await page.locator('.bar').evaluate((element) => ({
+    bar: element.getBoundingClientRect().x,
+    back: element.querySelector('[data-back]')!.getBoundingClientRect().x,
+    topBand: getComputedStyle(document.querySelector('#app')!, '::before').content,
+  }));
+  expect(chrome.back).toBeGreaterThan(chrome.bar + 16);
+  expect(chrome.topBand).toBe('none');
   await expect(page.getByLabel('お酒の名前')).toHaveValue('ハイボール');
   const memo = page.getByLabel('メモ');
+  const memoPosition = await memo.evaluate((element) => {
+    const label = element.closest('label')!;
+    return {
+      labelBottom: label.querySelector('span')!.getBoundingClientRect().bottom,
+      inputTop: element.getBoundingClientRect().top,
+    };
+  });
+  expect(memoPosition.inputTop).toBeGreaterThanOrEqual(memoPosition.labelBottom);
   await memo.fill('行が増えるか確認\n'.repeat(6));
   expect(Number(await memo.evaluate((element) => getComputedStyle(element).height.replace('px', '')))).toBeGreaterThan(72);
 });
@@ -34,16 +49,24 @@ test('shows and saves a select field from the quick list', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('nav-settings').click();
   await page.getByRole('button', { name: 'カテゴリ編集' }).click();
+  await expect(page.locator('.quick-default')).toHaveCount(0);
   await page.getByRole('button', { name: 'カラオケを編集' }).click();
   const status = page.locator('.field-card[data-fid="status"]');
   await status.locator('[data-field-toggle]').click();
   await expect(status.locator('.opt-chip').first()).toContainText('歌った');
   await status.getByRole('button', { name: '歌いたいを上へ' }).click();
   await expect(status.locator('.opt-chip').first()).toContainText('歌いたい');
-  await expect(page.locator('.color-row')).toHaveCount(0);
+  await expect(page.locator('.color-row')).toBeVisible();
+  await page.getByLabel('印の文字（1文字）').fill('歌');
+  await page.getByRole('button', { name: '印の色 #E07A5F' }).click();
+  await expect(page.locator('.stamp-preview')).toHaveText('歌');
+  await expect(page.locator('.stamp-preview')).toHaveCSS('color', 'rgb(224, 122, 95)');
   await status.locator('[data-quick]').check();
   await page.getByTestId('save-category').click();
   await expect(page.getByRole('button', { name: 'カラオケを編集' })).toBeVisible();
+  const savedStamp = page.locator('.cat-line .c').nth(1);
+  await expect(savedStamp).toHaveText('歌');
+  await expect(savedStamp).toHaveCSS('color', 'rgb(224, 122, 95)');
   await page.evaluate(() => {
     location.hash = '#/';
   });
@@ -106,6 +129,7 @@ test('allows a date field to be entered from the quick list', async ({ page }) =
   const row = page.locator('[data-quick-row="cat_night"]');
   const dateInput = row.locator('input[type="date"]');
   await expect(dateInput).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
+  await expect(dateInput).toHaveCSS('text-align', 'center');
   const expectedDate = await dateInput.inputValue();
   await row.getByRole('button', { name: '記す' }).click();
   await expect(page.getByRole('heading', { name: '直す' })).toBeVisible();
@@ -119,8 +143,14 @@ test('deletes an entry after a left swipe and the existing confirmation dialog',
   await row.getByRole('button', { name: '記す' }).click();
   await expect(page.getByRole('heading', { name: '直す' })).toBeVisible();
   await page.getByTestId('save-entry').click();
-  const entry = page.locator('[data-entry]');
-  await expect(entry).toBeVisible();
+  await page.goto('/');
+  const secondRow = page.locator('[data-quick-row="cat_alcohol"]');
+  await secondRow.locator('input').fill('Swipe test 2');
+  await secondRow.getByRole('button', { name: '記す' }).click();
+  await expect(page.getByRole('heading', { name: '直す' })).toBeVisible();
+  await page.getByTestId('save-entry').click();
+  const entry = page.locator('[data-entry][aria-label="Swipe test"]');
+  await expect(page.locator('[data-entry]')).toHaveCount(2);
 
   const swipeToDelete = async () => {
     const box = await entry.boundingBox();
@@ -129,12 +159,16 @@ test('deletes an entry after a left swipe and the existing confirmation dialog',
     await page.mouse.move(box!.x + box!.width - 60, y);
     await page.mouse.down();
     await page.mouse.move(box!.x + 30, y, { steps: 5 });
+    await expect.poll(() => entry.evaluate((element) => getComputedStyle(element.closest('.swipe-row')!.querySelector('.entry-front')!).transform)).not.toBe('none');
     await page.mouse.up();
   };
   await swipeToDelete();
+  await expect(entry.locator('xpath=ancestor::li')).toHaveClass(/is-swiped/);
+  await entry.locator('xpath=ancestor::li').getByRole('button', { name: '記録を削除' }).click();
   await expect(page.getByRole('dialog')).toContainText('この記録をけす？');
   await page.getByTestId('delete-confirm').click();
   await expect(entry).toHaveCount(0);
+  await expect(page.locator('[data-entry]')).toHaveCount(1);
 });
 
 test('links a recorded URL in the entry list', async ({ page }) => {

@@ -1,6 +1,6 @@
 import { esc } from '../html';
 import { entryMatches, groupByDay, selectChoices, sortedEntries, type RangeFilter } from '../model';
-import { stampFor, stampTone } from '../present';
+import { stampFor, stampStyle, stampTone } from '../present';
 import { navigate } from '../router';
 import { app, saveEntry, setPrefill } from '../state';
 import { renderDayGroups } from '../ui';
@@ -106,7 +106,7 @@ export function renderWant(root: HTMLElement): void {
         return `<li class="ruled-row has-action">
           <button type="button" class="ruled-main" data-entry="${esc(entry.id)}">
             <span class="t"></span>
-            <span class="c ${stampTone(category)}">${esc(stampFor(category))}</span>
+            <span class="c ${stampTone(category)}"${stampStyle(category)}>${esc(stampFor(category))}</span>
             <span class="ti">${esc(song)}<span class="me">${esc(artist)}</span></span>
             <span class="v"></span>
           </button>

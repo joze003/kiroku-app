@@ -1,6 +1,8 @@
 export interface StampSource {
   icon: string;
   name: string;
+  stamp?: string;
+  color?: string;
   builtin?: string;
   secret?: boolean;
 }
@@ -84,8 +86,10 @@ function singleSeal(icon: string): string | null {
   return /[\u3040-\u30ff\u4e00-\u9fff々〆]/.test(chars[0]) ? chars[0] : null;
 }
 
-export function stampFor(category: StampSource): string {
-  if (typeof document !== 'undefined' && document.documentElement.dataset.theme === 'icons') return category.icon.trim() || '📝';
+export function stampFor(category: StampSource, forceSeal = false): string {
+  if (forceSeal && category.stamp) return category.stamp;
+  if (!forceSeal && typeof document !== 'undefined' && document.documentElement.dataset.theme === 'icons') return category.icon.trim() || '📝';
+  if (category.stamp) return category.stamp;
   const icon = category.icon.trim();
   if (EMOJI_STAMP[icon]) return EMOJI_STAMP[icon];
   const seal = singleSeal(icon);
@@ -95,8 +99,12 @@ export function stampFor(category: StampSource): string {
   return name || '記';
 }
 
-/** 酒 is vermilion; other seals are indigo. */
-export function stampTone(category: StampSource): 'shu' | 'ai' {
+export function stampStyle(category: StampSource): string {
+  return category.color && /^#[0-9a-fA-F]{6}$/.test(category.color) ? ` style="color:${category.color}"` : '';
+}
+
+export function stampTone(category: StampSource): 'shu' | 'ai' | 'custom' {
+  if (category.color) return 'custom';
   if (category.builtin === 'alcohol' || EMOJI_STAMP[category.icon.trim()] === '酒' || stampFor(category) === '酒') return 'shu';
   return 'ai';
 }

@@ -1,7 +1,7 @@
 import { quickField } from '../entry-plan';
 import { chevronSvg, esc, uid } from '../html';
 import { nowLocalDatetime, todayISO } from '../model';
-import { stampFor, stampTone } from '../present';
+import { stampFor, stampStyle, stampTone } from '../present';
 import { navigate } from '../router';
 import { app, reorderCategory, saveEntry } from '../state';
 import type { Category, Entry, Value } from '../types';
@@ -182,7 +182,7 @@ export function quickListRowHtml(category: Category, iconMode = false): string {
   const inputMode = field?.type === 'number' ? 'decimal' : 'text';
   const icon = iconMode
     ? `<span class="quick-list-icon" aria-hidden="true">${esc(category.icon)}</span>`
-    : `<span class="c ${stampTone(category)}">${esc(stampFor(category))}</span>`;
+    : `<span class="c ${stampTone(category)}"${stampStyle(category)}>${esc(stampFor(category))}</span>`;
   const entryControl = isSelect
     ? `<div class="quick-list-options">${(field.options ?? []).map((option) => `<button type="button" class="quick-list-option" data-select-option="${esc(option)}" aria-label="${esc(option)}" title="${esc(option)}" aria-pressed="false">${esc([...option].slice(0, 2).join(''))}</button>`).join('')}<input type="hidden" data-quick-selected /></div>`
     : `<input data-quick-input="${esc(category.id)}" type="${isDate ? (field.withTime ? 'datetime-local' : 'date') : 'text'}" value="${isDate ? esc(field.withTime ? nowLocalDatetime() : todayISO()) : ''}" aria-label="${esc(label)}" ${isDate ? '' : `placeholder="${esc(label)}" inputmode="${inputMode}"`} autocomplete="off" />`;

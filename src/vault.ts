@@ -1,10 +1,11 @@
 import { decryptJson, encryptJson } from './crypto';
-import { resolveCategorySharing } from './model';
+import { normalizeStamp, resolveCategorySharing } from './model';
 import type { Account, Category, Entry, FieldDef, StoredAccount, StoredCategory, StoredEntry } from './types';
 
 interface SecretCategoryPayload {
   name: string;
   icon: string;
+  stamp?: string;
   color: string;
   fields: FieldDef[];
   builtin?: string;
@@ -40,6 +41,7 @@ export function categoryToStored(cat: Category): StoredCategory {
     builtin: cat.builtin,
     name: cat.name,
     icon: cat.icon,
+    stamp: normalizeStamp(cat.stamp),
     color: cat.color,
     fields: cat.fields,
     sharing: resolveCategorySharing(cat),
@@ -51,6 +53,7 @@ export async function encryptCategory(cat: Category, key: CryptoKey): Promise<St
   const payload: SecretCategoryPayload = {
     name: cat.name,
     icon: cat.icon,
+    stamp: normalizeStamp(cat.stamp),
     color: cat.color,
     fields: cat.fields,
     builtin: cat.builtin,
@@ -73,6 +76,7 @@ export async function decryptCategory(stored: StoredCategory, key: CryptoKey | n
       id: stored.id,
       name: stored.name || 'カテゴリ',
       icon: stored.icon || '📝',
+      stamp: normalizeStamp(stored.stamp),
       color: stored.color || '#E07A5F',
       secret: false,
       builtin: stored.builtin,
@@ -88,6 +92,7 @@ export async function decryptCategory(stored: StoredCategory, key: CryptoKey | n
     id: stored.id,
     name: payload.name,
     icon: payload.icon,
+    stamp: normalizeStamp(payload.stamp),
     color: payload.color,
     secret: true,
     builtin: payload.builtin,

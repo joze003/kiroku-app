@@ -16,6 +16,7 @@ export interface Category {
   id: string;
   name: string;
   icon: string;
+  stamp?: string;
   color: string;
   secret: boolean;
   builtin?: string;
@@ -46,6 +47,7 @@ export interface StoredCategory {
   builtin?: string;
   name?: string;
   icon?: string;
+  stamp?: string;
   color?: string;
   fields?: FieldDef[];
   sharing?: 'shared' | 'private';

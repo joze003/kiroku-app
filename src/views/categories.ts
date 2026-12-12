@@ -1,10 +1,9 @@
 import { confirmDialog } from '../dialog';
 import { quickField } from '../entry-plan';
 import { chevronSvg, esc, uid } from '../html';
-import { COLORS, ICON_OPTIONS, isSharedCategory } from '../model';
-import { stampFor, stampTone } from '../present';
+import { COLORS, ICON_OPTIONS, isSharedCategory, normalizeStamp } from '../model';
+import { stampFor, stampStyle, stampTone } from '../present';
 import { navigate } from '../router';
-import { quickCategoryId, resolveQuickCategoryId, setQuickCategoryId } from '../quick-pref';
 import { app, deleteCategory, moveCategory, saveCategory, setShowSecrets } from '../state';
 import { toast } from '../toast';
 import type { Category, FieldDef, FieldType } from '../types';
@@ -26,7 +25,7 @@ export function categoryLineHtml(category: Category, index: number, total: numbe
   return `<div class="cat-line">
         <button type="button" class="card-main" data-id="${esc(category.id)}" data-edit="${esc(category.id)}" aria-label="${esc(category.name)}を編集">
           <span class="t"></span>
-          <span class="c ${stampTone(category)}">${esc(stampFor(category))}</span>
+          <span class="c ${stampTone(category)}"${stampStyle(category)}>${esc(stampFor(category))}</span>
           <span class="ti">${esc(category.name)}<span class="me">${category.secret ? 'シークレット' : `${category.fields.length}項目`} · ${isSharedCategory(category) ? '共有' : '自分だけ'}</span></span>
           <span class="chev" aria-hidden="true">›</span>
         </button>
@@ -63,28 +62,17 @@ export function moveOption(options: readonly string[], index: number, direction:
 
 export function renderCategories(root: HTMLElement): void {
   const rows = [...app.categories].sort((a, b) => a.sort - b.sort);
-  const selected = resolveQuickCategoryId(rows.map((category) => category.id));
-  const picker = rows.length
-    ? `<label class="quick-default" for="default-quick"><span>クイックの既定<small>クイック入力で、最初に選ばれる</small></span><span class="select-shell"><select id="default-quick" data-testid="default-quick-category">${rows
-        .map((category) => `<option value="${esc(category.id)}" ${category.id === selected ? 'selected' : ''}>${esc(category.name)}</option>`)
-        .join('')}</select>${chevronSvg}</span></label>`
-    : '';
   root.innerHTML = `${
     app.secretCategoryCount && !app.showSecrets
       ? `<button type="button" class="callout as-button" data-testid="reveal-secrets">シークレットのカテゴリが ${app.secretCategoryCount} 件あるよ。表示すると編集できる</button>`
       : ''
   }
-  ${picker}
   <div class="list">${rows.map((category, index) => categoryLineHtml(category, index, rows.length)).join('')}</div>
   <button type="button" class="btn block" data-testid="add-category">カテゴリを追加</button>`;
   root.querySelector('[data-testid="reveal-secrets"]')?.addEventListener('click', () => {
     void setShowSecrets(true);
   });
   root.querySelector('[data-testid="add-category"]')?.addEventListener('click', () => navigate('/categories/new'));
-  root.querySelector<HTMLSelectElement>('[data-testid="default-quick-category"]')?.addEventListener('change', (event) => {
-    const select = event.currentTarget;
-    if (select instanceof HTMLSelectElement) setQuickCategoryId(select.value);
-  });
   root.querySelectorAll<HTMLButtonElement>('[data-edit]').forEach((button) => {
     button.addEventListener('click', () => navigate(`/categories/${button.dataset.edit || ''}`));
   });
@@ -116,6 +104,7 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
         fields: [{ id: fieldId(), label: 'メモ', type: 'text', quick: true }],
         sharing: 'shared',
       };
+  if (!/^#[0-9a-fA-F]{6}$/.test(draft.color)) draft.color = COLORS[3] || '#81B29A';
   if (!draft.fields.some((field) => field.quick && ['text', 'number', 'select', 'date'].includes(field.type))) {
     const fallback = quickField(draft) ?? draft.fields.find((field) => ['text', 'number', 'select', 'date'].includes(field.type));
     if (fallback) fallback.quick = true;
@@ -132,6 +121,8 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
   };
   const read = () => {
     draft.name = root.querySelector<HTMLInputElement>('#cat-name')?.value.trim() ?? draft.name;
+    draft.stamp = normalizeStamp(root.querySelector<HTMLInputElement>('[data-stamp]')?.value);
+    draft.color = root.querySelector<HTMLButtonElement>('[data-color][aria-pressed="true"]')?.dataset.color ?? draft.color;
     draft.secret = !!root.querySelector<HTMLInputElement>('#cat-secret')?.checked;
     draft.sharing = root.querySelector<HTMLInputElement>('#cat-share')?.checked ? 'private' : 'shared';
     const previous = new Map(draft.fields.map((field) => [field.id, field]));
@@ -152,6 +143,24 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
       button.addEventListener('click', () => {
         read();
         draft.icon = button.dataset.icon || '📝';
+        paint();
+      });
+    });
+    const stampInput = root.querySelector<HTMLInputElement>('[data-stamp]');
+    const updateStamp = (isComposing = false) => {
+      const chars = [...stampInput!.value.trim()];
+      if (!isComposing && chars.length > 1) stampInput!.value = chars[0] ?? '';
+      const stamp = normalizeStamp(stampInput!.value);
+      draft.stamp = stamp;
+      const preview = root.querySelector<HTMLElement>('.stamp-preview');
+      if (preview) preview.textContent = stamp || stampFor(draft, true);
+    };
+    stampInput?.addEventListener('input', (event) => updateStamp(event instanceof InputEvent && event.isComposing));
+    stampInput?.addEventListener('compositionend', () => updateStamp());
+    root.querySelectorAll<HTMLButtonElement>('[data-color]').forEach((button) => {
+      button.addEventListener('click', () => {
+        read();
+        draft.color = button.dataset.color || draft.color;
         paint();
       });
     });
@@ -321,6 +330,7 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
       }
     }
     try {
+      draft.stamp = normalizeStamp(draft.stamp);
       await saveCategory({ ...draft, fields: draft.fields.map(persistableField) });
       toast('残したよ');
       navigate('/categories');
@@ -338,7 +348,6 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
     });
     if (!ok) return;
     await deleteCategory(draft.id);
-    if (quickCategoryId() === draft.id) setQuickCategoryId('');
     navigate('/categories');
   };
   paint();
@@ -398,11 +407,15 @@ export function persistableField(field: FieldDef): FieldDef {
 }
 
 function editorHtml(draft: Category, existing: boolean, openIds: ReadonlySet<string>): string {
+  const colorOptions = [...new Set([...COLORS, draft.color])];
   return `<label class="field" for="cat-name"><span>名前<i class="req">必須</i></span>
       <input id="cat-name" value="${esc(draft.name)}" maxlength="40" placeholder="コーヒー" />
     </label>
     <p class="hint">印</p>
-    <p class="stamp-preview" aria-hidden="true">${esc(stampFor(draft))}</p>
+    <p class="stamp-preview" aria-hidden="true" style="color:${esc(draft.color)}">${esc(stampFor(draft, true))}</p>
+    <label class="field stamp-input" for="cat-stamp"><span>印の文字</span><input id="cat-stamp" data-stamp maxlength="2" value="${esc(draft.stamp ?? stampFor(draft, true))}" aria-label="印の文字（1文字）" /></label>
+    <p class="hint">印の色</p>
+    <div class="color-row">${colorOptions.map((color) => `<button type="button" class="color-pick" data-color="${esc(color)}" aria-label="印の色 ${esc(color)}" aria-pressed="${draft.color === color ? 'true' : 'false'}" style="background-color:${esc(color)}"></button>`).join('')}</div>
     <p class="hint">アイコン</p>
     <div class="emoji-row">${ICON_OPTIONS.map((option) => `<button type="button" class="emoji-pick" data-icon="${esc(option.icon)}" aria-pressed="${draft.icon === option.icon ? 'true' : 'false'}" aria-label="${esc(option.name)}" title="${esc(option.name)}"><span class="emoji-mark">${option.icon}</span><span class="emoji-name">${esc(option.name)}</span></button>`).join('')}</div>
     <label class="switch-row"><span>シークレット<small>一覧や集計では、表示するまで隠して暗号化する</small></span><input type="checkbox" id="cat-secret" ${draft.secret ? 'checked' : ''} /></label>

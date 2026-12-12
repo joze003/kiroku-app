@@ -56,6 +56,19 @@ describe('category sharing defaults', () => {
     expect(opened.builtin).toBe('night');
   });
 
+  it('keeps a custom seal and color in plain and encrypted category storage', async () => {
+    const category = { ...alcohol(), stamp: '麦', color: '#C084FC' };
+    const plain = categoryToStored(category);
+    expect(plain.stamp).toBe('麦');
+    expect((await decryptCategory(plain, null)).stamp).toBe('麦');
+
+    const key = await importAesKey(crypto.getRandomValues(new Uint8Array(32)));
+    const encrypted = await encryptCategory({ ...category, secret: true }, key);
+    const opened = await decryptCategory(encrypted, key);
+    expect(opened.stamp).toBe('麦');
+    expect(opened.color).toBe('#C084FC');
+  });
+
   it('restores an old backup of untouched seeds as shared and keeps an explicit private category', async () => {
     const file: BackupPlain = {
       magic: 'hibi-note',

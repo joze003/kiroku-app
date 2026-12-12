@@ -154,6 +154,12 @@ export function pad(n: number): string {
   return String(n).padStart(2, '0');
 }
 
+export function normalizeStamp(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const chars = [...value.trim()];
+  return chars.length === 1 ? chars[0] : undefined;
+}
+
 export function todayISO(date = new Date()): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }

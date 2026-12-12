@@ -1,6 +1,6 @@
 import { sanitizeAccount } from './accounts';
 import { BackupFormatError, PassphraseError, openWithPassphrase, sealWithPassphrase } from './crypto';
-import { resolveCategorySharing } from './model';
+import { normalizeStamp, resolveCategorySharing } from './model';
 import type { Account, BackupPlain, Category, Entry, FieldDef, FieldType, Value } from './types';
 
 const FIELD_TYPES = new Set<FieldType>(['text', 'number', 'rating', 'date', 'select', 'checkbox']);
@@ -63,6 +63,7 @@ function normalizeCategory(raw: Partial<Category>, index: number): Category {
     id,
     name: String(raw.name ?? '').trim().slice(0, 40) || 'カテゴリ',
     icon: String(raw.icon ?? '📝').slice(0, 8) || '📝',
+    stamp: normalizeStamp(raw.stamp),
     color: typeof raw.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.color) ? raw.color : '#E07A5F',
     secret: !!raw.secret,
     builtin,

@@ -28,21 +28,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   height: 100dvh;
   background: var(--paper);
 }
-/* Solid band so iOS hides the status-bar scroll fade instead of laying it over 令和八年.
-   No transform: that makes iOS report a 0 safe-area inset. */
-#app::before {
-  content: "";
-  position: fixed;
-  z-index: 8;
-  top: 0;
-  left: 0;
-  right: 0;
-  width: min(480px, 100%);
-  margin-inline: auto;
-  height: max(16px, env(safe-area-inset-top, 0px));
-  background-color: var(--paper);
-  pointer-events: none;
-}
 .screen {
   height: 100%;
   display: flex;
@@ -129,13 +114,14 @@ p { margin: 0; }
 }
 .secret-btn[aria-pressed="true"] { color: var(--shu); border-bottom-color: var(--shu); background: none; }
 .bar {
+  position: relative;
   flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   min-height: 44px;
-  padding-bottom: 10px;
+  padding: 0 22px 10px;
   border-bottom: 1.5px solid var(--ink);
   background-color: var(--paper);
 }
@@ -230,6 +216,30 @@ p { margin: 0; }
   padding: 0;
   display: block;
 }
+.ruled-row.swipe-row { overflow: hidden; touch-action: pan-y; }
+.entry-front {
+  position: relative;
+  z-index: 1;
+  background: var(--paper);
+  transition: transform 180ms ease;
+  will-change: transform;
+}
+.swipe-row.is-swiping .entry-front { transition: none; }
+.swipe-delete {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  background: var(--shu);
+  color: var(--paper);
+  font-size: 13px;
+  font-weight: 700;
+  visibility: hidden;
+}
+.swipe-row.is-swiped .swipe-delete { visibility: visible; }
 .ruled-main, .card-main {
   display: grid;
   grid-template-columns: 44px 22px minmax(0, 1fr) auto;
@@ -521,7 +531,8 @@ body:has(.entry-actions) #toast { bottom: calc(80px + env(safe-area-inset-bottom
 .quick-list-icon { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; font-size: 22px; line-height: 1; }
 .quick-list-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 700; touch-action: none; user-select: none; }
 .quick-list-row input { width: 100%; min-width: 0; height: 36px; padding: 0 8px; border: 0; border-radius: 4px; background: var(--paper-2); color: var(--ink); font-size: 16px; }
-.quick-list-row input[type="date"], .quick-list-row input[type="datetime-local"] { min-width: 0; padding-inline: 4px; font-size: 16px; }
+.quick-list-row input[type="date"], .quick-list-row input[type="datetime-local"] { min-width: 0; padding-inline: 4px; font-size: 16px; text-align: center; }
+.quick-list-row input[type="date"]::-webkit-date-and-time-value, .quick-list-row input[type="datetime-local"]::-webkit-date-and-time-value { text-align: center; }
 .quick-list-row input:focus { outline: none; box-shadow: none; }
 .quick-list-row .btn { min-height: 32px; height: 32px; padding: 0 6px; }
 .quick-list-row .pin-error { grid-column: 1 / -1; margin: -2px 0 4px; }
@@ -532,19 +543,6 @@ body:has(.entry-actions) #toast { bottom: calc(80px + env(safe-area-inset-bottom
 .quick-list-option[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .quick-list-row.is-dragging { opacity: 0.55; }
 .quick-list-row.is-drop-target { outline: 2px solid var(--shu); outline-offset: -2px; }
-.quick-default {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  overflow: visible;
-  padding: 10px 0 14px;
-  margin: 4px 0 8px;
-  border-bottom: 1.5px solid var(--ink);
-  color: var(--ink);
-  font-weight: 500;
-}
-.quick-default small { display: block; font-weight: 400; color: var(--ink-2); font-size: 12px; }
 .select-shell {
   position: relative;
   display: flex;
@@ -558,26 +556,6 @@ body:has(.entry-actions) #toast { bottom: calc(80px + env(safe-area-inset-bottom
   overflow: visible;
 }
 .select-shell .chevron { right: 10px; color: var(--ink-2); }
-.quick-default select {
-  appearance: none;
-  -webkit-appearance: none;
-  display: block;
-  width: auto;
-  max-width: 100%;
-  min-width: 0;
-  height: auto;
-  min-height: 36px;
-  box-sizing: border-box;
-  background: transparent;
-  color: var(--ink);
-  border: 1px solid var(--ink-3);
-  border-radius: 999px;
-  /* Line-height stays below the box so the border is not clipped. */
-  line-height: 1.25;
-  padding: 6px 28px 6px 12px;
-  font-size: 15px;
-  font-weight: 500;
-}
 .row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
 .stack { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
 
@@ -609,8 +587,13 @@ body:has(.entry-actions) #toast { bottom: calc(80px + env(safe-area-inset-bottom
   color: var(--ink);
   font-family: var(--gothic);
 }
-.field textarea { min-height: 72px; resize: none; overflow: hidden; }
-.field:has(textarea), .field:has(.choices), .field:has(.stars), .field:has(.pass-tools) { align-items: start; padding-top: 14px; }
+.field textarea { min-height: 36px; resize: none; overflow: hidden; }
+.field:has(textarea) { grid-template-columns: minmax(0, 1fr); align-items: start; gap: 2px; padding: 8px 0; }
+.field:has(textarea) > span { padding-top: 0; }
+.field:has(textarea) textarea { padding: 4px 0 8px; line-height: 1.5; }
+.field:has(.choices), .field:has(.stars), .field:has(.pass-tools) { align-items: start; padding-top: 14px; }
+.field input[type="date"], .field input[type="datetime-local"] { text-align: center; }
+.field input[type="date"]::-webkit-date-and-time-value, .field input[type="datetime-local"]::-webkit-date-and-time-value { text-align: center; }
 .field input:focus, .field textarea:focus, .field select:focus, .field-card input:focus, .field-card select:focus, .cat-tools input:focus, .view-find input:focus {
   outline: none;
   box-shadow: none;
@@ -949,6 +932,7 @@ body:has(.entry-actions) #toast { bottom: calc(80px + env(safe-area-inset-bottom
 .emoji-pick[aria-pressed="true"], .color-pick[aria-pressed="true"] { outline: 1.5px solid var(--shu); outline-offset: 1px; }
 .color-row { margin-bottom: 8px; }
 .stamp-preview { font-family: var(--mincho); font-size: 32px; font-weight: 800; line-height: 1; margin: 0 0 8px; }
+.stamp-input { margin: 0 0 10px; }
 .quick-mark { padding: 2px 5px; border: 1px solid var(--ink-3); border-radius: 10px; font-family: var(--gothic); font-size: 10px; font-style: normal; }
 
 .menu { display: flex; flex-direction: column; gap: 0; margin-bottom: 12px; }

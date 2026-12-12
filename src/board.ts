@@ -1,5 +1,5 @@
 import { esc } from './html';
-import { stampFor, stampTone } from './present';
+import { stampFor, stampStyle, stampTone } from './present';
 import type { Category } from './types';
 
 export type BoardMode = 'write' | 'view';
@@ -12,9 +12,10 @@ export function accountHref(mode: BoardMode): string {
   return mode === 'write' ? '/accounts/new' : '/accounts';
 }
 
-function tile(mode: BoardMode, spec: { testId: string; href: string; back: string; seal: string; tone: string; name: string; label: string }): string {
+function tile(mode: BoardMode, spec: { testId: string; href: string; back: string; seal: string; tone: string; name: string; label: string; color?: string }): string {
   const mark = mode === 'write' ? '<span class="tile-mark" aria-hidden="true">+</span>' : '';
-  return `<button type="button" class="tile${mode === 'write' ? ' tile-write' : ''}" data-testid="${esc(spec.testId)}" data-board="${esc(spec.href)}" data-return="${esc(spec.back)}" aria-label="${esc(spec.label)}">${mark}<span class="seal ${spec.tone}">${esc(spec.seal)}</span><span class="tile-name">${esc(spec.name)}</span></button>`;
+  const sealStyle = stampStyle({ icon: '', name: '', color: spec.color });
+  return `<button type="button" class="tile${mode === 'write' ? ' tile-write' : ''}" data-testid="${esc(spec.testId)}" data-board="${esc(spec.href)}" data-return="${esc(spec.back)}" aria-label="${esc(spec.label)}">${mark}<span class="seal ${spec.tone}"${sealStyle}>${esc(spec.seal)}</span><span class="tile-name">${esc(spec.name)}</span></button>`;
 }
 
 /** Same order on both tabs: categories, then the account vault. View tiles carry no counts. */
@@ -28,6 +29,7 @@ export function boardHtml(mode: BoardMode, categories: Category[]): string {
       back,
       seal: stampFor(category),
       tone: stampTone(category),
+      color: category.color,
       name,
       label: mode === 'write' ? `${name}を記す` : `${name}を見る`,
     });

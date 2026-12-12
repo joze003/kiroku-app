@@ -1,6 +1,6 @@
 import { esc } from './html';
 import { formatDayHeading } from './model';
-import { stampFor, warekiHeading, weekdayKanji } from './present';
+import { stampFor, stampStyle, warekiHeading, weekdayKanji } from './present';
 import { TAB_LABELS, navigate, parseHash, returnPath, type Route, type TabName } from './router';
 import { app, concealAccounts, setShowSecrets } from './state';
 import { renderAccountForm, renderAccounts } from './views/accounts';
@@ -23,7 +23,7 @@ type HeaderAction = { href: string; label: string; testId?: string };
 
 type Header =
   | { kind: 'mast'; gearBack: string }
-  | { kind: 'title'; title: string; back?: string; action?: HeaderAction; gearBack?: string };
+  | { kind: 'title'; title: string; back?: string; action?: HeaderAction; gearBack?: string; stamp?: { text: string; color: string } };
 
 const TABS: { id: TabName; href: string; label: string }[] = [
   { id: 'home', href: '/', label: TAB_LABELS.home },
@@ -80,7 +80,8 @@ function headerHtml(header: Header): string {
   const back = header.back
     ? `<button type="button" class="back" data-back="${esc(header.back)}" aria-label="戻る">‹ 戻る</button>`
     : '<span class="back-spacer"></span>';
-  return `<header class="bar">${back}<h1>${esc(header.title)}</h1>${toolsHtml(header.gearBack, header.action)}</header>`;
+  const stamp = header.stamp ? `<span class="header-stamp"${stampStyle({ icon: '', name: '', color: header.stamp.color })}>${esc(header.stamp.text)}</span> ` : '';
+  return `<header class="bar">${back}<h1>${stamp}${esc(header.title)}</h1>${toolsHtml(header.gearBack, header.action)}</header>`;
 }
 
 function tabHtml(current: TabName): string {
@@ -137,16 +138,12 @@ function mount(root: HTMLElement, tab: TabName | null, header: Header, view: (bo
   }
 }
 
-function categoryTitle(id: string): string {
-  const category = app.categories.find((item) => item.id === id);
-  if (!category) return 'カテゴリ';
-  return `${stampFor(category)} ${category.name}`;
-}
-
 function categoryBrowseHeader(id: string): Header {
+  const category = app.categories.find((item) => item.id === id);
   return {
     kind: 'title',
-    title: categoryTitle(id),
+    title: category?.name ?? 'カテゴリ',
+    stamp: category ? { text: stampFor(category), color: category.color } : undefined,
     back: returnPath(`/c/${id}`, '/view'),
     action: { href: `/c/${id}/new`, label: '記録を追加', testId: 'add-entry' },
     gearBack: `/c/${id}`,

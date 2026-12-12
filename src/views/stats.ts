@@ -1,6 +1,6 @@
 import { esc } from '../html';
 import { computeStats } from '../model';
-import { stampFor, stampTone } from '../present';
+import { stampFor, stampStyle, stampTone } from '../present';
 import { navigate } from '../router';
 import { app } from '../state';
 
@@ -31,7 +31,7 @@ export function renderStats(root: HTMLElement): void {
         ? `<section class="section"><h2>カテゴリ</h2><div class="list">${stats.byCategory
             .map(
               (row) =>
-                `<div class="stat-row"><span><b class="c ${stampTone(row.category)}">${esc(stampFor(row.category))}</b>${esc(row.category.name)}</span><b>${row.count}<small>${esc(row.extra)}</small></b></div>`,
+                `<div class="stat-row"><span><b class="c ${stampTone(row.category)}"${stampStyle(row.category)}>${esc(stampFor(row.category))}</b>${esc(row.category.name)}</span><b>${row.count}<small>${esc(row.extra)}</small></b></div>`,
             )
             .join('')}</div></section>`
         : ''
