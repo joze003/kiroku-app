@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accountMatches, generatePassword, sanitizeAccount } from '../src/accounts';
+import { accountMatches, generatePassword, openableUrl, sanitizeAccount } from '../src/accounts';
 import { accountRestoreNote, openBackup } from '../src/backup';
 import { BackupFormatError, importAesKey, sealWithPassphrase } from '../src/crypto';
 import { parseHash } from '../src/router';
@@ -109,6 +109,11 @@ describe('account helpers', () => {
     expect(accountMatches(clean, 'watch.example')).toBe(false);
     expect(accountMatches(clean, '   ')).toBe(true);
     expect(sanitizeAccount({ service: '  ' }, 3)).toBeNull();
+    expect(clean.shared).toBe(false);
+    expect(sanitizeAccount({ ...account, shared: true }, 0)?.shared).toBe(true);
+    expect(openableUrl('https://watch.example/login')).toBe('https://watch.example/login');
+    expect(openableUrl('watch.example/login')).toBe('https://watch.example/login');
+    expect(openableUrl('javascript:alert(1)')).toBeNull();
 
     const passwords = new Set<string>();
     for (let i = 0; i < 20; i++) {

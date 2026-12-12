@@ -853,13 +853,27 @@ h2.lock-title {
   word-break: break-all;
 }
 .account-secret button,
-.account-actions button {
+.account-actions button,
+.account-actions a {
   flex: none;
   min-height: 32px;
   font-size: 12px;
   color: var(--ink-2);
   border-bottom: 1px solid var(--ink-3);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
 }
+.account-actions a { color: var(--shu); border-bottom-color: var(--shu); }
+.share-mark {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+  border-bottom: 1px solid var(--ink-3);
+}
+.share-mark.on { color: var(--ai); border-bottom-color: var(--ai); }
 .account-secret button[aria-pressed="true"] { color: var(--shu); border-bottom-color: var(--shu); }
 .account-actions { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 2px 0 0 30px; }
 

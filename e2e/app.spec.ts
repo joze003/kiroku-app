@@ -254,9 +254,10 @@ test('account vault crud, masking, copy, and encrypted backup', async ({ page, c
   await page.getByTestId('home-accounts').click();
   await expect(page.getByRole('heading', { name: 'アカウント帳' })).toBeVisible();
   await expect(page.getByText('まだないよ。サービスとログインを残せる')).toBeVisible();
-  await expect(page.getByText('ふたりで共有には出さない')).toBeVisible();
+  await expect(page.getByText('まだ家がないあいだは')).toBeVisible();
 
   await page.getByTestId('add-account').click();
+  await expect(page.getByTestId('account-share')).toBeChecked();
   await page.getByTestId('save-account').click();
   await expect(page.getByTestId('account-error')).toHaveText('サービスを入れてね');
   await page.getByTestId('account-service').fill('配信サービス');
@@ -275,6 +276,11 @@ test('account vault crud, masking, copy, and encrypted backup', async ({ page, c
   await expect(page.getByRole('button', { name: '配信サービスを直す' })).toBeVisible();
   await expect(page.getByText('stream@example.com')).toBeVisible();
   await expect(page.getByTestId('password-mask')).toHaveText('••••••••');
+  await expect(page.getByTestId('account-share-badge')).toHaveText('共有');
+  const opener = page.getByTestId('open-url');
+  await expect(opener).toHaveAttribute('href', 'https://watch.example/login');
+  await expect(opener).toHaveAttribute('target', '_blank');
+  await expect(opener).toHaveAttribute('rel', 'noopener noreferrer');
   expect(await page.content()).not.toContain('Secret@Pass9');
   expect(await page.content()).not.toContain('視聴メモABC');
   const stored = await dumpAccounts(page);
@@ -334,6 +340,8 @@ test('account vault crud, masking, copy, and encrypted backup', async ({ page, c
   expect(await dumpAccounts(page)).not.toContain('Bank#Key88');
 
   await page.getByRole('button', { name: '配信サービスを直す' }).click();
+  await expect(page.getByTestId('account-share')).toBeChecked();
+  await page.getByTestId('account-share').uncheck();
   await page.getByTestId('account-service').fill('配信メモ');
   await page.getByTestId('generate-password').click();
   await expect(page.getByTestId('account-password')).toHaveAttribute('type', 'text');
@@ -342,6 +350,7 @@ test('account vault crud, masking, copy, and encrypted backup', async ({ page, c
   expect(generated).not.toBe('Secret@Pass9');
   await page.getByTestId('save-account').click();
   await expect(page.getByRole('button', { name: '配信メモを直す' })).toBeVisible();
+  await expect(page.getByTestId('account-share-badge')).toHaveText('自分だけ');
   await expect(page.getByTestId('password-mask')).toHaveText('••••••••');
   expect(await page.content()).not.toContain(generated);
   await page.getByTestId('reveal-password').click();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mergeHousehold } from '../src/sync/merge';
 import type { RemotePlain, Tombstone } from '../src/sync/types';
-import type { Category, Entry } from '../src/types';
+import type { Account, Category, Entry } from '../src/types';
 
 function category(partial: Partial<Category> = {}): Category {
   return {
@@ -224,4 +224,88 @@ describe('sync merge', () => {
     expect(merged.deleteEntryIds).toEqual(['old']);
     expect(merged.push.some((op) => op.kind === 'category' && op.op === 'upsert')).toBe(true);
   });
+
+  it('pushes shared accounts, keeps private ones, and tombstones an unshare', () => {
+    const shared = login({ shared: true, updatedAt: 100 });
+    const mine = login({ id: 'acct_bank', service: '銀行', password: 'Bank#Key88', shared: false, updatedAt: 100 });
+    const outbound = mergeHousehold({
+      categories: [],
+      entries: [],
+      accounts: [shared, mine],
+      tombstones: [],
+      remote: [],
+    });
+    expect(outbound.push).toEqual([{ op: 'upsert', kind: 'account', id: 'acct_stream', updatedAt: 100 }]);
+    expect(outbound.accounts).toHaveLength(2);
+
+    const inbound = mergeHousehold({
+      categories: [],
+      entries: [],
+      accounts: [],
+      tombstones: [],
+      remote: [remoteLogin(shared, 100)],
+    });
+    expect(inbound.accounts[0]?.password).toBe('Secret@Pass9');
+    expect(inbound.accounts[0]?.shared).toBe(true);
+    expect(inbound.upsertAccountIds).toEqual(['acct_stream']);
+
+    const kept = mergeHousehold({
+      categories: [],
+      entries: [],
+      accounts: [login({ shared: false, updatedAt: 50, password: 'Local@Only' })],
+      tombstones: [],
+      remote: [remoteLogin(login({ password: 'Remote@New', updatedAt: 300 }), 300)],
+    });
+    expect(kept.accounts[0]?.password).toBe('Local@Only');
+    expect(kept.upsertAccountIds).toEqual([]);
+    expect(kept.push).toEqual([]);
+
+    const unshared = mergeHousehold({
+      categories: [],
+      entries: [],
+      accounts: [login({ shared: false, updatedAt: 200 })],
+      tombstones: [{ kind: 'account', id: 'acct_stream', categoryId: null, updatedAt: 200 }],
+      remote: [remoteLogin(shared, 100)],
+    });
+    expect(unshared.accounts[0]?.shared).toBe(false);
+    expect(unshared.deleteAccountIds).toEqual([]);
+    expect(unshared.push).toEqual([{ op: 'delete', kind: 'account', id: 'acct_stream', updatedAt: 200, categoryId: null }]);
+
+    const removed = mergeHousehold({
+      categories: [],
+      entries: [],
+      accounts: [shared],
+      tombstones: [],
+      remote: [remoteLogin(shared, 200, true)],
+    });
+    expect(removed.accounts).toEqual([]);
+    expect(removed.deleteAccountIds).toEqual(['acct_stream']);
+  });
 });
+
+function login(partial: Partial<Account> = {}): Account {
+  return {
+    id: 'acct_stream',
+    service: '配信サービス',
+    userId: 'stream@example.com',
+    password: 'Secret@Pass9',
+    url: 'https://watch.example/login',
+    note: '視聴メモABC',
+    createdAt: 100,
+    updatedAt: 100,
+    shared: true,
+    ...partial,
+  };
+}
+
+function remoteLogin(body: Account, updatedAt: number, deleted = false): RemotePlain {
+  return {
+    id: body.id,
+    kind: 'account',
+    categoryId: null,
+    updatedAt,
+    deleted,
+    authorId: 'server',
+    account: deleted ? undefined : { ...body, updatedAt, shared: true },
+  };
+}

@@ -4,6 +4,8 @@ import * as db from './db';
 import { uid } from './html';
 import { BUILTINS, nowLocalDatetime, templateKey, templateLabel, todayISO } from './model';
 import {
+  afterAccountDeleted,
+  afterAccountSaved,
   afterCategoryDeleted,
   afterCategorySaved,
   afterEntryDeleted,
@@ -548,20 +550,31 @@ export async function saveAccount(account: Account): Promise<void> {
   await withSyncLock(async () => {
     const key = requireKey();
     const existing = (await db.listAccounts()).find((row) => row.id === account.id);
-    const createdAt = existing ? (await decryptAccount(existing, key)).createdAt : account.createdAt;
-    const next: Account = { ...account, createdAt, updatedAt: Date.now() };
+    const previous = existing ? await decryptAccount(existing, key) : null;
+    const next: Account = {
+      ...account,
+      createdAt: previous?.createdAt ?? account.createdAt,
+      updatedAt: Date.now(),
+      shared: account.shared === true,
+    };
     await db.putAccount(await encryptAccount(next, key));
+    await afterAccountSaved(next, previous);
   });
+  void syncNow();
   await reload();
   emit();
 }
 
 export async function deleteAccount(id: string): Promise<void> {
   await withSyncLock(async () => {
-    requireKey();
+    const key = requireKey();
+    const existing = (await db.listAccounts()).find((row) => row.id === id);
+    const previous = existing ? await decryptAccount(existing, key) : null;
     revealedAccountIds.delete(id);
     await db.deleteAccount(id);
+    if (previous) await afterAccountDeleted(previous);
   });
+  void syncNow();
   await reload();
   emit();
 }

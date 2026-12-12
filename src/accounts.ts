@@ -62,5 +62,21 @@ export function sanitizeAccount(raw: unknown, index: number): Account | null {
     note: typeof row.note === 'string' ? row.note.trim().slice(0, 4000) : '',
     createdAt: typeof row.createdAt === 'number' && Number.isFinite(row.createdAt) ? row.createdAt : now,
     updatedAt: typeof row.updatedAt === 'number' && Number.isFinite(row.updatedAt) ? row.updatedAt : now,
+    shared: row.shared === true,
   };
+}
+
+/** http(s) only. A bare host gets https. Other schemes, including javascript:, are dropped. */
+export function openableUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed || /^\s*javascript:/i.test(trimmed)) return null;
+  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const url = new URL(withScheme);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    if (!url.hostname) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
 }

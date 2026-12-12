@@ -12,7 +12,7 @@ interface HouseholdRow {
 
 interface SyncRow {
   id: string;
-  kind: 'category' | 'entry';
+  kind: 'category' | 'entry' | 'account';
   updated_at: number;
   deleted_at: number | null;
   author_id: string;
@@ -151,7 +151,7 @@ export function createTransport(client: SupabaseClient, householdId: string): Sy
         raise(error);
         const rows = (data ?? []) as SyncRow[];
         for (const row of rows) {
-          if (row.kind !== 'category' && row.kind !== 'entry') continue;
+          if (row.kind !== 'category' && row.kind !== 'entry' && row.kind !== 'account') continue;
           all.push({
             id: row.id,
             kind: row.kind,

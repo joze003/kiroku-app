@@ -47,7 +47,7 @@ export function renderMenu(root: HTMLElement): void {
   <div class="callout">
     <p>記録は、まずこの端末に残る。ふたりで共有をオンにして、カテゴリを「共有」にしたものだけが、暗号化されて相手に届くよ。</p>
     <p>シークレットのカテゴリは、暗証番号から作った鍵で暗号化して保存する。表示するまで一覧や集計には出さない。</p>
-    <p>アカウント帳のログインは、同じ鍵で暗号化してこの端末に残す。バックアップには入る。ふたりで共有には出さない。</p>
+    <p>アカウント帳で「ふたりで同期する」をオンにしたログインは、合言葉の鍵で暗号化して相手に届く。オフのものはこの端末だけ。</p>
     <p data-persist>${app.persisted ? 'この端末に残す許可があるよ' : 'ホーム画面に追加すると消えにくいよ'}</p>
   </div>`;
   root.querySelectorAll<HTMLButtonElement>('[data-href]').forEach((button) => {

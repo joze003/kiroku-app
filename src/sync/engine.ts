@@ -1,4 +1,4 @@
-import type { Category, Entry, FieldDef, FieldType, Value } from '../types';
+import type { Account, Category, Entry, FieldDef, FieldType, Value } from '../types';
 import { openSyncPayload, sealSyncPayload } from './crypto';
 import { mergeHousehold } from './merge';
 import type { CipherRecord, MergeResult, PushOp, RemotePlain, SyncTransport, Tombstone } from './types';
@@ -12,6 +12,7 @@ export interface CycleInput {
   selfId: string;
   categories: Category[];
   entries: Entry[];
+  accounts?: Account[];
   tombstones: Tombstone[];
 }
 
@@ -50,6 +51,23 @@ function categoryFromPayload(value: Category, id: string, updatedAt: number): Ca
     fields,
     sharing: 'shared',
     updatedAt,
+  };
+}
+
+function accountFromPayload(value: Account, id: string, updatedAt: number): Account | null {
+  if (!value || typeof value !== 'object' || typeof value.service !== 'string') return null;
+  const service = value.service.trim().slice(0, 80);
+  if (!service) return null;
+  return {
+    id,
+    service,
+    userId: typeof value.userId === 'string' ? value.userId.trim().slice(0, 320) : '',
+    password: typeof value.password === 'string' ? value.password.slice(0, 1024) : '',
+    url: typeof value.url === 'string' ? value.url.trim().slice(0, 2000) : '',
+    note: typeof value.note === 'string' ? value.note.trim().slice(0, 4000) : '',
+    createdAt: typeof value.createdAt === 'number' && Number.isFinite(value.createdAt) ? value.createdAt : updatedAt,
+    updatedAt,
+    shared: true,
   };
 }
 
@@ -99,6 +117,13 @@ async function readRemote(row: CipherRecord, key: CryptoKey): Promise<RemotePlai
       if (!category) return null;
       return { id: row.id, kind: 'category', categoryId: null, updatedAt: row.updatedAt, deleted: false, authorId: row.authorId, category };
     }
+    if (payload.kind === 'account') {
+      if (!payload.account) return null;
+      const account = accountFromPayload(payload.account, row.id, row.updatedAt);
+      if (!account) return null;
+      return { id: row.id, kind: 'account', categoryId: null, updatedAt: row.updatedAt, deleted: false, authorId: row.authorId, account };
+    }
+    if (payload.kind !== 'entry') return null;
     const entry = entryFromPayload(payload.entry, row.id, row.updatedAt);
     if (!entry) return null;
     return {
@@ -134,6 +159,12 @@ async function encryptOp(op: PushOp, merged: MergeResult, key: CryptoKey, selfId
     const sealed = await sealSyncPayload({ v: 1, kind: 'category', category: { ...category, sharing: 'shared' } }, key);
     return { id: op.id, kind: 'category', updatedAt: op.updatedAt, deletedAt: null, authorId: selfId, iv: sealed.iv, ct: sealed.ct };
   }
+  if (op.kind === 'account') {
+    const account = merged.accounts.find((item) => item.id === op.id);
+    if (!account) throw new SyncError('missing', '共有するアカウントが見つからない');
+    const sealed = await sealSyncPayload({ v: 1, kind: 'account', account: { ...account, shared: true } }, key);
+    return { id: op.id, kind: 'account', updatedAt: op.updatedAt, deletedAt: null, authorId: selfId, iv: sealed.iv, ct: sealed.ct };
+  }
   const entry = merged.entries.find((item) => item.id === op.id);
   if (!entry) throw new SyncError('missing', '共有する記録が見つからない');
   const sealed = await sealSyncPayload({ v: 1, kind: 'entry', entry }, key);
@@ -166,6 +197,7 @@ export async function runSyncCycle(input: CycleInput): Promise<CycleResult> {
   const merged = mergeHousehold({
     categories: input.categories,
     entries: input.entries,
+    accounts: input.accounts ?? [],
     tombstones: input.tombstones,
     remote,
   });

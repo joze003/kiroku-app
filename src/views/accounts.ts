@@ -1,12 +1,24 @@
-import { accountMatches, generatePassword, sanitizeAccount } from '../accounts';
+import { accountMatches, generatePassword, openableUrl, sanitizeAccount } from '../accounts';
 import { confirmDialog } from '../dialog';
 import { esc, uid } from '../html';
 import { navigate } from '../router';
 import { app, concealAccounts, deleteAccount, isAccountRevealed, saveAccount, setAccountRevealed } from '../state';
+import { getSyncView } from '../sync/controller';
 import { toast } from '../toast';
 import type { Account } from '../types';
 
 const MASK = '••••••••';
+
+function vaultNote(): string {
+  const sync = getSyncView();
+  if (sync.householdId && sync.hasCoupleKey) {
+    return '「ふたりで同期する」をオンにしたログインは、合言葉の鍵で暗号化して相手に届く。オフのものはこの端末だけ。バックアップにも入る。';
+  }
+  if (sync.householdId) {
+    return '家には入っている。合言葉を入れると、オンにしたログインが相手に届く。オフのものはこの端末だけ。';
+  }
+  return '「ふたりで同期する」をオンにしたログインは、ふたりで共有の家ができると、合言葉の鍵で相手に届く。まだ家がないあいだは、この端末とバックアップに残る。';
+}
 
 export function renderAccounts(root: HTMLElement): void {
   let query = '';
@@ -16,7 +28,7 @@ export function renderAccounts(root: HTMLElement): void {
         <button type="button" class="btn" data-testid="add-account">追加</button>
       </div>
     </div>
-    <p class="hint">暗証番号の鍵で暗号化して、この端末にだけ残す。バックアップには入る。ふたりで共有には出さない。</p>
+    <p class="hint">${esc(vaultNote())}</p>
     <div id="account-list"></div>`;
   const list = root.querySelector<HTMLElement>('#account-list')!;
   const input = root.querySelector<HTMLInputElement>('[data-testid="account-search"]')!;
@@ -40,6 +52,10 @@ export function renderAccounts(root: HTMLElement): void {
 function rowHtml(account: Account): string {
   const open = isAccountRevealed(account.id) && !!account.password;
   const user = account.userId ? esc(account.userId) : '<span class="muted-id">IDなし</span>';
+  const href = openableUrl(account.url);
+  const jump = href
+    ? `<a data-testid="open-url" href="${esc(href)}" target="_blank" rel="noopener noreferrer">開く</a>`
+    : '';
   const secret = account.password
     ? `<span class="mask${open ? ' is-open' : ''}" data-testid="password-mask">${open ? esc(account.password) : MASK}</span>
        <button type="button" data-testid="reveal-password" data-reveal="${esc(account.id)}" aria-pressed="${open ? 'true' : 'false'}" aria-label="${open ? 'パスワードを隠す' : 'パスワードを表示'}">${open ? '隠す' : '表示'}</button>`
@@ -47,13 +63,14 @@ function rowHtml(account: Account): string {
   return `<li class="account-card" data-testid="account-card">
       <button type="button" class="account-open" data-open="${esc(account.id)}" aria-label="${esc(account.service)}を直す">
         <span class="c ai">鍵</span>
-        <span class="ti">${esc(account.service)}</span>
+        <span class="ti">${esc(account.service)} <span class="share-mark${account.shared ? ' on' : ''}" data-testid="account-share-badge">${account.shared ? '共有' : '自分だけ'}</span></span>
         <span class="me">${user}</span>
       </button>
       <div class="account-secret">${secret}</div>
       <div class="account-actions">
         <button type="button" data-testid="copy-user" data-copy="user" data-id="${esc(account.id)}">IDをコピー</button>
         <button type="button" data-testid="copy-password" data-copy="password" data-id="${esc(account.id)}">パスワードをコピー</button>
+        ${jump}
       </div>
     </li>`;
 }
@@ -127,6 +144,7 @@ export function renderAccountForm(root: HTMLElement, id: string | null): void {
       <label class="field" for="account-note"><span>メモ</span>
         <textarea id="account-note" data-testid="account-note" maxlength="4000" autocomplete="off">${esc(existing?.note ?? '')}</textarea>
       </label>
+      <label class="switch-row"><span>ふたりで同期する<small>オフのときは、この端末から出ない</small></span><input type="checkbox" data-testid="account-share" ${existing ? (existing.shared ? 'checked' : '') : 'checked'} /></label>
       <div class="form-actions"><button type="submit" class="btn block" data-testid="save-account">記す</button></div>
       ${existing ? '<button type="button" class="text-btn danger-text" data-testid="delete-account">このアカウントをけす</button>' : ''}
       <p class="pin-error" data-testid="account-error"></p>
@@ -178,6 +196,7 @@ async function persist(root: HTMLElement, existing: Account | null): Promise<voi
       note: root.querySelector<HTMLTextAreaElement>('[data-testid="account-note"]')?.value ?? '',
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
+      shared: root.querySelector<HTMLInputElement>('[data-testid="account-share"]')?.checked === true,
     },
     0,
   );

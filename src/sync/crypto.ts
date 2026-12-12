@@ -40,7 +40,7 @@ export async function sealSyncPayload(payload: SyncPayload, key: CryptoKey): Pro
 export async function openSyncPayload(iv: string, ct: string, key: CryptoKey): Promise<SyncPayload> {
   const value = await decryptJson<SyncPayload>(iv, ct, key);
   if (!value || typeof value !== 'object' || value.v !== 1) throw new SyncError('payload', '記録の形が読めなかった');
-  if (value.kind !== 'category' && value.kind !== 'entry' && value.kind !== 'tombstone') {
+  if (value.kind !== 'category' && value.kind !== 'entry' && value.kind !== 'account' && value.kind !== 'tombstone') {
     throw new SyncError('payload', '記録の形が読めなかった');
   }
   return value;

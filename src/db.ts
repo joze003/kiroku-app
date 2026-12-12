@@ -215,15 +215,18 @@ export async function replaceAll(
 export async function applySyncBatch(batch: {
   deleteEntryIds: string[];
   deleteCategoryIds: string[];
+  deleteAccountIds?: string[];
   putCategories: StoredCategory[];
   putEntries: StoredEntry[];
+  putAccounts?: StoredAccount[];
   tombstones: unknown;
   syncSettings?: unknown;
 }): Promise<void> {
   const db = await openDb();
-  const tx = db.transaction(['kv', 'categories', 'entries'], 'readwrite');
+  const tx = db.transaction(['kv', 'categories', 'entries', 'accounts'], 'readwrite');
   const entries = tx.objectStore('entries');
   const categories = tx.objectStore('categories');
+  const accounts = tx.objectStore('accounts');
   for (const id of batch.deleteEntryIds) entries.delete(id);
   for (const id of batch.deleteCategoryIds) {
     categories.delete(id);
@@ -235,8 +238,10 @@ export async function applySyncBatch(batch: {
       cursor.continue();
     };
   }
+  for (const id of batch.deleteAccountIds ?? []) accounts.delete(id);
   for (const category of batch.putCategories) categories.put(category);
   for (const entry of batch.putEntries) entries.put(entry);
+  for (const account of batch.putAccounts ?? []) accounts.put(account);
   tx.objectStore('kv').put(batch.tombstones, SYNC_TOMBSTONES_KEY);
   if (batch.syncSettings !== undefined) tx.objectStore('kv').put(batch.syncSettings, SYNC_SETTINGS_KEY);
   await transactionDone(tx);

@@ -77,6 +77,8 @@ export interface Account {
   note: string;
   createdAt: number;
   updatedAt: number;
+  /** Uploads ciphertext through couple sync. Absent on older rows means this device only. */
+  shared?: boolean;
 }
 
 /** Whole payload is inside `iv`/`ct`. IndexedDB keeps only the id. */

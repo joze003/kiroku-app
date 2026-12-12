@@ -162,6 +162,7 @@ interface AccountPayload {
   note: string;
   createdAt: number;
   updatedAt: number;
+  shared?: boolean;
 }
 
 export async function encryptAccount(account: Account, key: CryptoKey): Promise<StoredAccount> {
@@ -173,6 +174,7 @@ export async function encryptAccount(account: Account, key: CryptoKey): Promise<
     note: account.note,
     createdAt: account.createdAt,
     updatedAt: account.updatedAt,
+    shared: account.shared === true,
   };
   const sealed = await encryptJson(payload, key);
   return { id: account.id, iv: sealed.iv, ct: sealed.ct };
@@ -190,6 +192,7 @@ export async function decryptAccount(stored: StoredAccount, key: CryptoKey): Pro
     note: payload.note ?? '',
     createdAt: payload.createdAt,
     updatedAt: payload.updatedAt,
+    shared: payload.shared === true,
   };
 }
 
