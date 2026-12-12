@@ -223,3 +223,196 @@ test('pin lock, secret encryption, backup round-trip, and offline', async ({ pag
   await expect(page.getByText('ハイボール')).toHaveCount(3);
   await context.setOffline(false);
 });
+
+async function dumpAccounts(page: Page): Promise<string> {
+  return page.evaluate(async () => {
+    const request = indexedDB.open('hibi-note');
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      return await new Promise<string>((resolve, reject) => {
+        const tx = db.transaction('accounts', 'readonly');
+        const getAll = tx.objectStore('accounts').getAll();
+        getAll.onsuccess = () => resolve(JSON.stringify(getAll.result));
+        getAll.onerror = () => reject(getAll.error);
+      });
+    } finally {
+      db.close();
+    }
+  });
+}
+
+test('account vault crud, masking, copy, and encrypted backup', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/');
+  await expect(page.getByTestId('lock-title')).toHaveText('暗証番号をきめてね');
+  await submitPin(page, '135790');
+  await submitPin(page, '135790');
+  await expect(page.getByTestId('home-accounts')).toBeVisible();
+  await page.getByTestId('home-accounts').click();
+  await expect(page.getByRole('heading', { name: 'アカウント帳' })).toBeVisible();
+  await expect(page.getByText('まだないよ。サービスとログインを残せる')).toBeVisible();
+  await expect(page.getByText('ふたりで共有には出さない')).toBeVisible();
+
+  await page.getByTestId('add-account').click();
+  await page.getByTestId('save-account').click();
+  await expect(page.getByTestId('account-error')).toHaveText('サービスを入れてね');
+  await page.getByTestId('account-service').fill('配信サービス');
+  await page.getByTestId('account-user').fill('stream@example.com');
+  await page.getByTestId('account-password').fill('Secret@Pass9');
+  await page.getByTestId('account-url').fill('https://watch.example/login');
+  await page.getByTestId('account-note').fill('視聴メモABC');
+  await expect(page.getByTestId('account-password')).toHaveAttribute('type', 'password');
+  await page.getByTestId('toggle-password').click();
+  await expect(page.getByTestId('account-password')).toHaveAttribute('type', 'text');
+  await expect(page.getByTestId('account-password')).toHaveValue('Secret@Pass9');
+  await page.getByTestId('toggle-password').click();
+  await expect(page.getByTestId('account-password')).toHaveAttribute('type', 'password');
+  await page.getByTestId('save-account').click();
+
+  await expect(page.getByRole('button', { name: '配信サービスを直す' })).toBeVisible();
+  await expect(page.getByText('stream@example.com')).toBeVisible();
+  await expect(page.getByTestId('password-mask')).toHaveText('••••••••');
+  expect(await page.content()).not.toContain('Secret@Pass9');
+  expect(await page.content()).not.toContain('視聴メモABC');
+  const stored = await dumpAccounts(page);
+  expect(stored).not.toContain('Secret@Pass9');
+  expect(stored).not.toContain('stream@example.com');
+  expect(stored).not.toContain('配信サービス');
+  expect(stored).not.toContain('視聴メモABC');
+  expect(stored).not.toContain('watch.example');
+  const rows = JSON.parse(stored) as Record<string, unknown>[];
+  expect(Object.keys(rows[0] ?? {}).sort()).toEqual(['ct', 'id', 'iv']);
+
+  await page.getByTestId('reveal-password').click();
+  await expect(page.getByTestId('password-mask')).toHaveText('Secret@Pass9');
+  await page.getByTestId('reveal-password').click();
+  await expect(page.getByTestId('password-mask')).toHaveText('••••••••');
+  expect(await page.content()).not.toContain('Secret@Pass9');
+
+  await page.getByTestId('copy-user').click();
+  await expect(page.getByText('ユーザーIDをコピーしたよ')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('stream@example.com');
+  await page.getByTestId('copy-password').click();
+  await expect(page.getByText('パスワードをコピーしたよ')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Secret@Pass9');
+  expect(await page.content()).not.toContain('Secret@Pass9');
+
+  await page.getByTestId('reveal-password').click();
+  await page.getByRole('button', { name: '配信サービスを直す' }).click();
+  await expect(page.getByTestId('account-password')).toHaveAttribute('type', 'password');
+  await page.getByRole('button', { name: '戻る' }).click();
+  await expect(page.getByTestId('password-mask')).toHaveText('••••••••');
+  expect(await page.content()).not.toContain('Secret@Pass9');
+
+  await page.getByTestId('add-account').click();
+  await page.getByTestId('account-service').fill('銀行');
+  await page.getByTestId('account-user').fill('00998877');
+  await page.getByTestId('account-password').fill('Bank#Key88');
+  await page.getByTestId('save-account').click();
+  await page.getByTestId('account-search').fill('0099');
+  await expect(page.getByRole('button', { name: '銀行を直す' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '配信サービスを直す' })).toHaveCount(0);
+  await page.getByTestId('account-search').fill('配信');
+  await expect(page.getByRole('button', { name: '配信サービスを直す' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '銀行を直す' })).toHaveCount(0);
+  await page.getByTestId('account-search').fill('Secret@Pass9');
+  await expect(page.getByText('該当するアカウントはないよ')).toBeVisible();
+  await page.getByTestId('account-search').fill('Bank#Key88');
+  await expect(page.getByText('該当するアカウントはないよ')).toBeVisible();
+  await page.getByTestId('account-search').fill('zzzzzz');
+  await expect(page.getByText('該当するアカウントはないよ')).toBeVisible();
+  await page.getByTestId('account-search').fill('stream@');
+  await expect(page.getByRole('button', { name: '配信サービスを直す' })).toBeVisible();
+  await page.getByTestId('account-search').fill('');
+  await page.getByRole('button', { name: '銀行を直す' }).click();
+  await page.getByTestId('delete-account').click();
+  await page.getByTestId('confirm-delete-account').click();
+  await expect(page.getByRole('button', { name: '銀行を直す' })).toHaveCount(0);
+  expect(await dumpAccounts(page)).not.toContain('Bank#Key88');
+
+  await page.getByRole('button', { name: '配信サービスを直す' }).click();
+  await page.getByTestId('account-service').fill('配信メモ');
+  await page.getByTestId('generate-password').click();
+  await expect(page.getByTestId('account-password')).toHaveAttribute('type', 'text');
+  const generated = await page.getByTestId('account-password').inputValue();
+  expect(generated).toHaveLength(16);
+  expect(generated).not.toBe('Secret@Pass9');
+  await page.getByTestId('save-account').click();
+  await expect(page.getByRole('button', { name: '配信メモを直す' })).toBeVisible();
+  await expect(page.getByTestId('password-mask')).toHaveText('••••••••');
+  expect(await page.content()).not.toContain(generated);
+  await page.getByTestId('reveal-password').click();
+  await expect(page.getByTestId('password-mask')).toHaveText(generated);
+  await page.getByTestId('reveal-password').click();
+
+  await page.getByRole('button', { name: '戻る' }).click();
+  await page.getByRole('button', { name: 'ロックと暗証番号' }).click();
+  await page.getByTestId('change-pin').click();
+  await submitPin(page, '135790');
+  await submitPin(page, '246810');
+  await submitPin(page, '246810');
+  await expect(page.getByText('暗証番号を変えたよ')).toBeVisible();
+  await page.getByRole('button', { name: '戻る' }).click();
+  await page.getByRole('button', { name: 'アカウント帳' }).click();
+  await page.getByTestId('reveal-password').click();
+  await expect(page.getByTestId('password-mask')).toHaveText(generated);
+  const afterPin = await dumpAccounts(page);
+  expect(afterPin).not.toContain(generated);
+  expect(afterPin).not.toContain('stream@example.com');
+  expect(afterPin).not.toContain('配信メモ');
+  await page.getByTestId('reveal-password').click();
+
+  await page.getByRole('button', { name: '戻る' }).click();
+  await page.getByRole('button', { name: 'バックアップ' }).click();
+  await page.getByTestId('export-pass').fill('vault-phrase');
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByTestId('export-btn').click();
+  const download = await downloadPromise;
+  const filePath = await download.path();
+  expect(filePath).toBeTruthy();
+  const raw = fs.readFileSync(filePath!, 'utf8');
+  expect(raw).toContain('hibi-note-backup');
+  expect(raw).not.toContain(generated);
+  expect(raw).not.toContain('stream@example.com');
+  expect(raw).not.toContain('配信メモ');
+  expect(raw).not.toContain('視聴メモABC');
+
+  await page.getByRole('button', { name: '戻る' }).click();
+  await page.getByRole('button', { name: 'アカウント帳' }).click();
+  await page.getByRole('button', { name: '配信メモを直す' }).click();
+  await page.getByTestId('delete-account').click();
+  await page.getByTestId('confirm-delete-account').click();
+  await expect(page.getByText('まだないよ。サービスとログインを残せる')).toBeVisible();
+
+  await page.getByRole('button', { name: '戻る' }).click();
+  await page.getByRole('button', { name: 'バックアップ' }).click();
+  await page.getByTestId('import-pass').fill('vault-phrase');
+  await page.getByTestId('import-file').setInputFiles(filePath!);
+  await page.getByTestId('import-go').click();
+  await page.getByTestId('import-confirm').click();
+  await expect(page.getByText('もどしたよ')).toBeVisible();
+  await page.getByTestId('home-accounts').click();
+  await expect(page.getByRole('button', { name: '配信メモを直す' })).toBeVisible();
+  await expect(page.getByTestId('password-mask')).toHaveText('••••••••');
+  expect(await page.content()).not.toContain(generated);
+  const restored = await dumpAccounts(page);
+  expect(restored).not.toContain(generated);
+  expect(restored).not.toContain('視聴メモABC');
+  await page.getByTestId('reveal-password').click();
+  await expect(page.getByTestId('password-mask')).toHaveText(generated);
+  await page.getByRole('button', { name: '配信メモを直す' }).click();
+  await expect(page.getByTestId('account-note')).toHaveValue('視聴メモABC');
+  await expect(page.getByTestId('account-user')).toHaveValue('stream@example.com');
+  await page.getByRole('button', { name: '戻る' }).click();
+
+  await page.getByTestId('reveal-password').click();
+  await page.getByTestId('lock-now').click();
+  await expect(page.getByTestId('lock-title')).toHaveText('暗証番号をいれてね');
+  expect(await page.content()).not.toContain(generated);
+  await submitPin(page, '246810');
+  await expect(page.getByTestId('password-mask')).toHaveText('••••••••');
+  expect(await page.content()).not.toContain(generated);
+});

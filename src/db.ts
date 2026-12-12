@@ -1,8 +1,8 @@
 import { SYNC_SETTINGS_KEY, SYNC_TOMBSTONES_KEY } from './sync/types';
-import type { Lockout, Settings, StoredCategory, StoredEntry } from './types';
+import type { Lockout, Settings, StoredAccount, StoredCategory, StoredEntry } from './types';
 
 const DB_NAME = 'hibi-note';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let opening: Promise<IDBDatabase> | null = null;
 
@@ -18,6 +18,7 @@ function openDb(): Promise<IDBDatabase> {
         const store = db.createObjectStore('entries', { keyPath: 'id' });
         store.createIndex('byCategory', 'categoryId');
       }
+      if (!db.objectStoreNames.contains('accounts')) db.createObjectStore('accounts', { keyPath: 'id' });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => {
@@ -70,7 +71,7 @@ export async function setLockout(lockout: Lockout): Promise<void> {
   await kvSet('lockout', lockout);
 }
 
-async function getAll<T>(name: 'categories' | 'entries'): Promise<T[]> {
+async function getAll<T>(name: 'categories' | 'entries' | 'accounts'): Promise<T[]> {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(name, 'readonly');
@@ -86,6 +87,10 @@ export function listCategories(): Promise<StoredCategory[]> {
 
 export function listEntries(): Promise<StoredEntry[]> {
   return getAll<StoredEntry>('entries');
+}
+
+export function listAccounts(): Promise<StoredAccount[]> {
+  return getAll<StoredAccount>('accounts');
 }
 
 export async function getCategory(id: string): Promise<StoredCategory | undefined> {
@@ -148,6 +153,20 @@ export async function putCategoryAndEntries(category: StoredCategory, entries: S
   await transactionDone(tx);
 }
 
+export async function putAccount(account: StoredAccount): Promise<void> {
+  const db = await openDb();
+  const tx = db.transaction('accounts', 'readwrite');
+  tx.objectStore('accounts').put(account);
+  await transactionDone(tx);
+}
+
+export async function deleteAccount(id: string): Promise<void> {
+  const db = await openDb();
+  const tx = db.transaction('accounts', 'readwrite');
+  tx.objectStore('accounts').delete(id);
+  await transactionDone(tx);
+}
+
 export async function deleteEntry(id: string): Promise<void> {
   const db = await openDb();
   const tx = db.transaction('entries', 'readwrite');
@@ -173,18 +192,22 @@ export async function replaceAll(
   settings: Settings,
   categories: StoredCategory[],
   entries: StoredEntry[],
+  accounts: StoredAccount[],
   extra: Record<string, unknown> = {},
 ): Promise<void> {
   const db = await openDb();
-  const tx = db.transaction(['kv', 'categories', 'entries'], 'readwrite');
+  const tx = db.transaction(['kv', 'categories', 'entries', 'accounts'], 'readwrite');
   tx.objectStore('kv').put(settings, 'settings');
   tx.objectStore('kv').put({ fails: 0, until: 0 }, 'lockout');
   const categoryStore = tx.objectStore('categories');
   const entryStore = tx.objectStore('entries');
+  const accountStore = tx.objectStore('accounts');
   categoryStore.clear();
   entryStore.clear();
+  accountStore.clear();
   for (const category of categories) categoryStore.put(category);
   for (const entry of entries) entryStore.put(entry);
+  for (const account of accounts) accountStore.put(account);
   for (const [key, value] of Object.entries(extra)) tx.objectStore('kv').put(value, key);
   await transactionDone(tx);
 }

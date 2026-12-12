@@ -1,4 +1,4 @@
-import { explainBackupError } from '../backup';
+import { accountRestoreNote, explainBackupError } from '../backup';
 import { confirmDialog } from '../dialog';
 import { commitImport, exportBackup, readBackup } from '../state';
 import { toast } from '../toast';
@@ -10,7 +10,7 @@ function stamp(date = new Date()): string {
 }
 
 export function renderBackup(root: HTMLElement): void {
-  root.innerHTML = `<div class="callout">シークレットも含めて、あいことばでひとつのファイルにするよ。画面には中身を出さない。あいことばはアプリが覚えないから、わすれないでね。</div>
+  root.innerHTML = `<div class="callout">シークレットとアカウント帳も含めて、あいことばでひとつのファイルにするよ。画面には中身を出さない。あいことばはアプリが覚えないから、わすれないでね。</div>
     <section class="section">
       <h2>書き出す</h2>
       <label class="field" for="export-pass"><span>あいことば</span>
@@ -90,7 +90,7 @@ async function onImport(root: HTMLElement, error: Element | null): Promise<void>
     const data = await readBackup(await file.text(), pass);
     const ok = await confirmDialog({
       title: 'バックアップで置き換える？',
-      body: `カテゴリ ${data.categories.length}、記録 ${data.entries.length}件。いまの記録は消えるよ。`,
+      body: `カテゴリ ${data.categories.length}、記録 ${data.entries.length}件。いまの記録は消えるよ。${accountRestoreNote(data.accounts, true)}`,
       ok: '置き換える',
       danger: true,
       okTestId: 'import-confirm',

@@ -41,6 +41,14 @@ export function renderHome(root: HTMLElement): void {
       <h2>つける<small>押すとすぐ記録</small></h2>
       <div class="stamps">${app.categories.map(quickButton).join('') || '<p class="hint">カテゴリがまだないよ</p>'}</div>
     </section>
+    <section class="section">
+      <h2>帳<small>ログイン</small></h2>
+      <button type="button" class="menu-item" data-testid="home-accounts">
+        <span class="mi-icon">鍵</span>
+        <span>アカウント帳</span>
+        <span class="chev">›</span>
+      </button>
+    </section>
     ${
       templates.length
         ? `<section class="section"><h2>もう一度</h2><div class="chips">${templates
@@ -81,6 +89,7 @@ export function renderHome(root: HTMLElement): void {
   root.querySelectorAll<HTMLButtonElement>('[data-open]').forEach((button) => {
     button.addEventListener('click', () => navigate(`/c/${button.dataset.open || ''}`));
   });
+  root.querySelector('[data-testid="home-accounts"]')?.addEventListener('click', () => navigate('/accounts'));
   root.querySelectorAll<HTMLButtonElement>('[data-template]').forEach((button) => {
     button.addEventListener('click', () => {
       const id = button.dataset.template;
