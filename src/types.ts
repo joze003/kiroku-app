@@ -90,9 +90,15 @@ export interface StoredAccount {
 
 export interface Settings {
   v: 1;
-  saltB64: string;
-  verifierB64: string;
-  iterations: number;
+  /**
+   * Legacy PIN vault. Absent once the notebook opens without a PIN.
+   * A present `localKeyB64` means migration already finished.
+   */
+  saltB64?: string;
+  verifierB64?: string;
+  iterations?: number;
+  /** Raw AES-256 key for this device, base64. The phone lock is what keeps it private. */
+  localKeyB64?: string;
   idleMs: number;
   hideLockMs: number;
   seeded: boolean;

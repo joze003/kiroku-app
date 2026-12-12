@@ -1,8 +1,8 @@
 import { openBackup, sealBackup } from './backup';
-import { KDF_ITERATIONS, b64ToBytes, bufToB64, pinMaterial, timingSafeEqual } from './crypto';
 import * as db from './db';
 import { uid } from './html';
 import { BUILTINS, nowLocalDatetime, templateKey, templateLabel, todayISO } from './model';
+import { createDeviceKey, deviceKeyFromB64, isLegacyPinSettings, isOpenSettings, migrateVault } from './open-vault';
 import {
   afterAccountDeleted,
   afterAccountSaved,
@@ -14,17 +14,14 @@ import {
   clearTombstones,
   forgetSync,
   loadSyncSettings,
-  pauseSync,
-  rewrapForNewPin,
   syncNow,
   unlockSync,
   withSyncLock,
 } from './sync/controller';
+import { SYNC_SETTINGS_KEY } from './sync/types';
 import { toast } from './toast';
 import type { Account, BackupPlain, Category, Entry, Settings, StoredCategory, Value } from './types';
 import { categoryToStored, decryptAccount, decryptCategory, decryptEntry, encryptAccount, encryptCategory, encryptEntry, entryToStored, materialize, sealAccounts } from './vault';
-
-export type LockMode = 'create' | 'confirm' | 'unlock' | 'restore' | 'restore-pin' | 'restore-confirm';
 
 export const app = {
   booted: false,
@@ -38,15 +35,13 @@ export const app = {
   accounts: [] as Account[],
   secretCategoryCount: 0,
   secretEntryCount: 0,
-  pauseLock: false,
   flash: '',
   persisted: false,
 };
 
-export const lockUi = {
-  mode: 'create' as LockMode,
+/** One-time screen for a device that still has PIN-sealed records. */
+export const migrateUi = {
   pin: '',
-  firstPin: '',
   error: '',
   waitUntil: 0,
   busy: false,
@@ -54,10 +49,7 @@ export const lockUi = {
 
 const listeners = new Set<() => void>();
 const revealedAccountIds = new Set<string>();
-let pendingBackup: BackupPlain | null = null;
 let prefill: { categoryId: string; values: Record<string, Value> } | null = null;
-let idleTimer = 0;
-let hideTimer = 0;
 
 export function subscribe(listener: () => void): void {
   listeners.add(listener);
@@ -65,10 +57,6 @@ export function subscribe(listener: () => void): void {
 
 export function emit(): void {
   for (const listener of listeners) listener();
-}
-
-export function holdBackup(data: BackupPlain | null): void {
-  pendingBackup = data;
 }
 
 export function isAccountRevealed(id: string): boolean {
@@ -102,11 +90,18 @@ function requireKey(): CryptoKey {
 
 export async function boot(): Promise<void> {
   try {
-    app.settings = await db.getSettings();
+    const settings = await db.getSettings();
     await loadSyncSettings();
-    const lockout = await db.getLockout();
-    lockUi.waitUntil = lockout.until;
-    lockUi.mode = app.settings ? 'unlock' : 'create';
+    if (!settings) {
+      await startFresh();
+    } else if (isOpenSettings(settings)) {
+      await openExisting(settings);
+    } else {
+      app.settings = settings;
+      app.unlocked = false;
+      const lockout = await db.getLockout();
+      migrateUi.waitUntil = lockout.until;
+    }
     app.dbError = false;
   } catch (error) {
     console.error(error);
@@ -151,15 +146,7 @@ export async function reload(): Promise<void> {
   app.accounts = accounts;
 }
 
-async function seedAndStore(settings: Settings, key: CryptoKey, backup: BackupPlain | null): Promise<void> {
-  if (backup) {
-    settings.idleMs = backup.prefs.idleMs;
-    settings.hideLockMs = backup.prefs.hideLockMs;
-    const stored = await materialize(backup.categories, backup.entries, key);
-    const accounts = backup.accounts !== undefined ? await sealAccounts(backup.accounts, key) : [];
-    await db.replaceAll(settings, stored.categories, stored.entries, accounts);
-    return;
-  }
+async function seedBuiltins(settings: Settings, key: CryptoKey): Promise<void> {
   const categories: StoredCategory[] = [];
   for (const builtin of BUILTINS) {
     categories.push(builtin.secret ? await encryptCategory(structuredClone(builtin), key) : categoryToStored(structuredClone(builtin)));
@@ -167,172 +154,118 @@ async function seedAndStore(settings: Settings, key: CryptoKey, backup: BackupPl
   await db.replaceAll(settings, categories, [], []);
 }
 
-export async function setup(pin: string, expectBackup = false): Promise<void> {
-  if (!/^\d{4,8}$/.test(pin)) throw new Error('pin');
-  const backup = pendingBackup;
-  pendingBackup = null;
-  if (expectBackup && !backup) {
-    lockUi.busy = false;
-    lockUi.mode = app.settings ? 'unlock' : 'create';
-    lockUi.error = 'バックアップの読み込みが切れたよ。もう一度ためしてね';
-    emit();
-    return;
-  }
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const { key, verifierB64 } = await pinMaterial(pin, salt, KDF_ITERATIONS);
-  const settings: Settings = {
-    v: 1,
-    saltB64: bufToB64(salt),
-    verifierB64,
-    iterations: KDF_ITERATIONS,
-    idleMs: 60_000,
-    hideLockMs: 0,
-    seeded: true,
-  };
-  await seedAndStore(settings, key, backup);
+async function enterApp(settings: Settings, key: CryptoKey): Promise<void> {
   app.settings = settings;
   app.key = key;
   app.unlocked = true;
   app.showSecrets = false;
-  lockUi.pin = '';
-  lockUi.firstPin = '';
-  lockUi.error = '';
-  lockUi.mode = 'unlock';
+  migrateUi.pin = '';
+  migrateUi.error = '';
+  migrateUi.busy = false;
+  migrateUi.waitUntil = 0;
   try {
     await reload();
   } catch (error) {
     console.error(error);
   }
   await unlockSync(key);
-  resetIdle();
   void rememberPersist();
   emit();
 }
 
-export async function unlock(pin: string): Promise<'ok' | 'bad' | 'wait'> {
-  if (!/^\d{4,8}$/.test(pin)) return 'bad';
-  const settings = app.settings;
-  if (!settings) return 'bad';
-  if (lockUi.waitUntil > Date.now()) return 'wait';
-  const salt = b64ToBytes(settings.saltB64);
-  const { key, verifierB64 } = await pinMaterial(pin, salt, settings.iterations);
-  const stored = b64ToBytes(settings.verifierB64);
-  const got = b64ToBytes(verifierB64);
-  if (!timingSafeEqual(stored, got)) {
-    const lockout = await db.getLockout();
-    lockout.fails += 1;
-    if (lockout.fails >= 5 && lockout.fails % 5 === 0) {
-      const steps = [30, 60, 120, 300];
-      const index = Math.min(steps.length - 1, Math.floor(lockout.fails / 5) - 1);
-      lockout.until = Date.now() + steps[index]! * 1000;
-      lockUi.waitUntil = lockout.until;
-    }
-    await db.setLockout(lockout);
-    return 'bad';
+async function startFresh(): Promise<void> {
+  const created = await createDeviceKey();
+  const settings: Settings = {
+    v: 1,
+    localKeyB64: created.localKeyB64,
+    idleMs: 60_000,
+    hideLockMs: 0,
+    seeded: true,
+  };
+  await seedBuiltins(settings, created.key);
+  await enterApp(settings, created.key);
+}
+
+async function openExisting(settings: Settings): Promise<void> {
+  if (!settings.localKeyB64) throw new Error('key');
+  const key = await deviceKeyFromB64(settings.localKeyB64);
+  await enterApp(settings, key);
+}
+
+function wrappedFromSync(value: unknown): { iv: string; ct: string } | null {
+  if (!value || typeof value !== 'object') return null;
+  const row = value as { wrappedKeyIv?: unknown; wrappedKeyCt?: unknown };
+  if (typeof row.wrappedKeyIv !== 'string' || typeof row.wrappedKeyCt !== 'string') return null;
+  if (!row.wrappedKeyIv || !row.wrappedKeyCt) return null;
+  return { iv: row.wrappedKeyIv, ct: row.wrappedKeyCt };
+}
+
+async function noteFailedPin(): Promise<void> {
+  const lockout = await db.getLockout();
+  lockout.fails += 1;
+  if (lockout.fails >= 5 && lockout.fails % 5 === 0) {
+    const steps = [30, 60, 120, 300];
+    const index = Math.min(steps.length - 1, Math.floor(lockout.fails / 5) - 1);
+    lockout.until = Date.now() + steps[index]! * 1000;
+    migrateUi.waitUntil = lockout.until;
   }
-  await db.setLockout({ fails: 0, until: 0 });
-  lockUi.waitUntil = 0;
-  app.key = key;
-  app.unlocked = true;
-  app.showSecrets = false;
-  lockUi.pin = '';
-  lockUi.error = '';
-  await reload();
-  await unlockSync(key);
-  resetIdle();
-  void rememberPersist();
-  emit();
+  await db.setLockout(lockout);
+}
+
+export async function migrateFromPin(pin: string): Promise<'ok' | 'bad' | 'wait' | 'error'> {
+  const settings = app.settings;
+  if (!settings || !isLegacyPinSettings(settings)) return 'bad';
+  if (migrateUi.waitUntil > Date.now()) return 'wait';
+  if (!/^\d{4,8}$/.test(pin)) return 'bad';
+  const [categories, entries, accounts, syncRaw] = await Promise.all([
+    db.listCategories(),
+    db.listEntries(),
+    db.listAccounts(),
+    db.kvGet<unknown>(SYNC_SETTINGS_KEY),
+  ]);
+  let migrated;
+  try {
+    migrated = await migrateVault({
+      pin,
+      settings,
+      categories,
+      entries,
+      accounts,
+      wrapped: wrappedFromSync(syncRaw),
+    });
+  } catch (error) {
+    console.error(error);
+    return 'error';
+  }
+  if (migrated === 'bad') {
+    await noteFailedPin();
+    return migrateUi.waitUntil > Date.now() ? 'wait' : 'bad';
+  }
+  const extra: Record<string, unknown> = {};
+  if (migrated.touchSync && syncRaw && typeof syncRaw === 'object') {
+    extra[SYNC_SETTINGS_KEY] = {
+      ...(syncRaw as Record<string, unknown>),
+      wrappedKeyIv: migrated.wrapped?.iv ?? null,
+      wrappedKeyCt: migrated.wrapped?.ct ?? null,
+    };
+  }
+  await withSyncLock(async () => {
+    await db.replaceAll(migrated.settings, migrated.categories, migrated.entries, migrated.accounts, extra);
+  });
+  await enterApp(migrated.settings, migrated.key);
   return 'ok';
 }
 
-export function lock(): void {
-  pauseSync();
-  window.clearTimeout(idleTimer);
-  window.clearTimeout(hideTimer);
-  app.unlocked = false;
-  app.key = null;
-  app.showSecrets = false;
-  app.categories = [];
-  app.entries = [];
-  app.accounts = [];
-  concealAccounts();
-  pendingBackup = null;
-  prefill = null;
-  lockUi.mode = app.settings ? 'unlock' : 'create';
-  lockUi.pin = '';
-  lockUi.firstPin = '';
-  lockUi.busy = false;
-  if (!lockUi.error) lockUi.error = '';
-  emit();
-}
-
-export function resetIdle(): void {
-  window.clearTimeout(idleTimer);
-  if (!app.unlocked || !app.settings) return;
-  const wait = app.settings.idleMs;
-  idleTimer = window.setTimeout(() => {
-    if (app.pauseLock) resetIdle();
-    else lock();
-  }, wait);
-}
-
 export function bindGuards(): void {
-  const bump = () => {
-    if (app.unlocked) resetIdle();
-  };
-  window.addEventListener('pointerdown', bump, { passive: true });
-  window.addEventListener('keydown', bump, { passive: true });
-  document.addEventListener(
-    'click',
-    (event) => {
-      const target = event.target;
-      if (target instanceof Element && target.closest('input[type="file"], label.file-btn')) app.pauseLock = true;
-    },
-    true,
-  );
-  window.addEventListener('focus', () => {
-    window.setTimeout(() => {
-      app.pauseLock = false;
-    }, 400);
-  });
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'hidden') {
-      window.clearTimeout(hideTimer);
-      if (app.unlocked) resetIdle();
-      return;
-    }
-    if (!app.unlocked) {
-      lockUi.pin = '';
-      lockUi.firstPin = '';
-      lockUi.busy = false;
-      pendingBackup = null;
-      if (lockUi.mode === 'confirm') lockUi.mode = 'create';
-      if (lockUi.mode === 'restore' || lockUi.mode === 'restore-pin' || lockUi.mode === 'restore-confirm') {
-        lockUi.mode = app.settings ? 'unlock' : 'create';
-        lockUi.error = 'バックアップは最初からやりなおしてね';
-      }
-      emit();
-      return;
-    }
-    if (app.pauseLock) return;
-    const wait = app.settings?.hideLockMs ?? 0;
-    window.clearTimeout(hideTimer);
-    if (wait <= 0) lock();
-    else {
-      hideTimer = window.setTimeout(() => {
-        if (document.visibilityState === 'hidden' && !app.pauseLock) lock();
-      }, wait);
-    }
-  });
   window.setInterval(() => {
-    if (app.unlocked || !lockUi.waitUntil) return;
+    if (app.unlocked || !migrateUi.waitUntil) return;
     const node = document.querySelector('[data-testid="pin-error"]');
-    if (lockUi.waitUntil > Date.now()) {
-      if (node) node.textContent = waitText(lockUi.waitUntil);
+    if (migrateUi.waitUntil > Date.now()) {
+      if (node) node.textContent = waitText(migrateUi.waitUntil);
       return;
     }
-    lockUi.waitUntil = 0;
-    lockUi.error = '';
+    migrateUi.waitUntil = 0;
+    migrateUi.error = '';
     emit();
   }, 500);
 }
@@ -631,49 +564,6 @@ export async function commitImport(data: BackupPlain): Promise<void> {
   emit();
 }
 
-export async function changePin(current: string, next: string): Promise<'ok' | 'bad'> {
-  const settings = app.settings;
-  const oldKey = app.key;
-  if (!settings || !oldKey) return 'bad';
-  const salt = b64ToBytes(settings.saltB64);
-  const check = await pinMaterial(current, salt, settings.iterations);
-  const same = timingSafeEqual(b64ToBytes(check.verifierB64), b64ToBytes(settings.verifierB64));
-  if (!same) return 'bad';
-  if (!/^\d{4,8}$/.test(next)) return 'bad';
-  return withSyncLock(async () => {
-    const newSalt = crypto.getRandomValues(new Uint8Array(16));
-    const created = await pinMaterial(next, newSalt, KDF_ITERATIONS);
-    const [storedCategories, storedEntries] = await Promise.all([db.listCategories(), db.listEntries()]);
-    const plainCategories: Category[] = [];
-    for (const stored of storedCategories) plainCategories.push(await decryptCategory(stored, stored.secret ? oldKey : null));
-    const plainEntries: Entry[] = [];
-    for (const stored of storedEntries) plainEntries.push(await decryptEntry(stored, stored.secret ? oldKey : null));
-    const materialized = await materialize(plainCategories, plainEntries, created.key);
-    const sealedAccounts = await sealAccounts(await plainAccounts(oldKey), created.key);
-    const updated: Settings = {
-      ...settings,
-      saltB64: bufToB64(newSalt),
-      verifierB64: created.verifierB64,
-      iterations: KDF_ITERATIONS,
-    };
-    const extra = (await rewrapForNewPin(oldKey, created.key)) ?? {};
-    await db.replaceAll(updated, materialized.categories, materialized.entries, sealedAccounts, extra);
-    app.settings = updated;
-    app.key = created.key;
-    await reload();
-    emit();
-    return 'ok' as const;
-  });
-}
-
-export async function updatePrefs(partial: Pick<Settings, 'idleMs' | 'hideLockMs'>): Promise<void> {
-  if (!app.settings) return;
-  app.settings = { ...app.settings, ...partial };
-  await db.kvSet('settings', app.settings);
-  resetIdle();
-  emit();
-}
-
 export async function wipeAll(): Promise<void> {
   await withSyncLock(async () => {
     await forgetSync();
@@ -689,15 +579,19 @@ export async function wipeAll(): Promise<void> {
   concealAccounts();
   app.secretCategoryCount = 0;
   app.secretEntryCount = 0;
-  pendingBackup = null;
   prefill = null;
-  lockUi.mode = 'create';
-  lockUi.pin = '';
-  lockUi.firstPin = '';
-  lockUi.error = '';
-  lockUi.busy = false;
-  lockUi.waitUntil = 0;
-  emit();
+  migrateUi.pin = '';
+  migrateUi.error = '';
+  migrateUi.busy = false;
+  migrateUi.waitUntil = 0;
+  try {
+    await startFresh();
+  } catch (error) {
+    console.error(error);
+    app.dbError = true;
+    emit();
+    throw error;
+  }
 }
 
 bindSyncRefresh(async () => {

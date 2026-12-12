@@ -1,208 +1,97 @@
-import { accountRestoreNote, explainBackupError } from '../backup';
 import { confirmDialog } from '../dialog';
 import { esc } from '../html';
-import { app, holdBackup, lockUi, readBackup, setup, unlock, waitText } from '../state';
-import { bindPinPad, pinPadHtml } from '../ui';
+import { migrateFromPin, migrateUi, waitText, wipeAll } from '../state';
 import { toast } from '../toast';
+import { bindPinPad, pinPadHtml } from '../ui';
 
-function titleForMode(): string {
-  switch (lockUi.mode) {
-    case 'create':
-      return '暗証番号をきめてね';
-    case 'confirm':
-    case 'restore-confirm':
-      return 'もう一度いれてね';
-    case 'restore':
-      return 'バックアップからもどす';
-    case 'restore-pin':
-      return 'あたらしい暗証番号';
-    default:
-      return '暗証番号をいれてね';
-  }
-}
-
-function hintForMode(): string {
-  if (lockUi.mode === 'create' || lockUi.mode === 'restore-pin') return '4〜8けた。6けた以上が安心だよ';
-  if (lockUi.mode === 'restore') return 'あいことばは8文字以上。暗証番号とは別が安心';
-  if (lockUi.mode === 'confirm' || lockUi.mode === 'restore-confirm') return '同じ番号をもう一度';
-  return 'この端末の中だけ';
-}
-
-function okLabel(): string {
-  if (lockUi.busy) return 'ひらいてる…';
-  if (lockUi.mode === 'create' || lockUi.mode === 'restore-pin') return 'つぎへ';
-  if (lockUi.mode === 'restore-confirm') return 'もどす';
-  if (lockUi.mode === 'confirm') return 'はじめる';
-  return '開く';
-}
-
-export function renderLock(root: HTMLElement): void {
-  const waiting = lockUi.waitUntil > Date.now();
-  const error = waiting ? waitText(lockUi.waitUntil) : lockUi.error;
-  const dotCount = Math.max(4, lockUi.pin.length);
-  root.innerHTML = `<div class="screen lock-screen">
+export function renderMigrate(root: HTMLElement): void {
+  const waiting = migrateUi.waitUntil > Date.now();
+  const error = waiting ? waitText(migrateUi.waitUntil) : migrateUi.error;
+  const dotCount = Math.max(4, migrateUi.pin.length);
+  const disabled = migrateUi.busy || waiting || migrateUi.pin.length < 4;
+  root.innerHTML = `<div class="screen lock-screen" data-testid="migrate-screen">
     <p class="spine">ひぴノート<small>この端末の中だけ</small></p>
     <div class="lock-inner">
-      ${lockUi.mode === 'restore' ? restoreHtml(error) : pinHtml(error, dotCount, waiting)}
+      <div class="lock-copy migrate-copy">
+        <h2 class="lock-title" data-testid="migrate-title">むかしの暗証番号</h2>
+        <p class="lede">この端末には、暗証番号で守った記録が残っているよ。一度だけ番号を入れると、これからは暗証番号なしで開ける。スマホのロックを使ってね。</p>
+        <button type="button" class="text-btn danger-text lock-reset" data-testid="migrate-reset" ${migrateUi.busy ? 'disabled' : ''}>暗証番号を忘れた・初期化してはじめる</button>
+      </div>
+      <p class="pin-error" data-testid="pin-error" role="status">${esc(error)}</p>
+      <div class="dots ${error ? 'shake' : ''}" data-testid="pin-dots">${Array.from({ length: dotCount }, (_, index) => `<i class="${index < migrateUi.pin.length ? 'on' : ''}"></i>`).join('')}</div>
+      ${pinPadHtml(`<button type="button" class="key key-ok" data-testid="pin-ok" ${disabled ? 'disabled' : ''}>${migrateUi.busy ? 'ひらいてる…' : 'ひらく'}</button>`)}
     </div>
   </div>`;
-  if (lockUi.mode === 'restore') bindRestore(root);
-  else bindPin(root, waiting);
-}
-
-function pinHtml(error: string, dotCount: number, waiting: boolean): string {
-  const disabled = lockUi.busy || waiting || lockUi.pin.length < 4;
-  const showRestore = lockUi.mode === 'create' || lockUi.mode === 'unlock';
-  return `<div class="lock-copy">
-      <h2 class="lock-title" data-testid="lock-title">${esc(titleForMode())}</h2>
-      <p class="hint">${esc(hintForMode())}</p>
-    </div>
-    <p class="pin-error" data-testid="pin-error" role="status">${esc(error)}</p>
-    <div class="dots ${error ? 'shake' : ''}" data-testid="pin-dots">${Array.from({ length: dotCount }, (_, index) => `<i class="${index < lockUi.pin.length ? 'on' : ''}"></i>`).join('')}</div>
-    ${pinPadHtml(`<button type="button" class="key key-ok" data-testid="pin-ok" ${disabled ? 'disabled' : ''}>${esc(okLabel())}</button>`)}
-    ${showRestore ? '<button type="button" class="lockfoot" data-testid="restore-open">バックアップからもどす</button>' : ''}`;
-}
-
-function restoreHtml(error: string): string {
-  return `<h2 class="lock-title" data-testid="lock-title">${esc(titleForMode())}</h2>
-    <p class="hint">${esc(hintForMode())}</p>
-    <p class="pin-error" data-testid="pin-error" role="status">${esc(error)}</p>
-    <label class="field" for="restore-pass"><span>あいことば</span>
-      <input id="restore-pass" data-testid="restore-pass" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" />
-    </label>
-    <label class="btn ghost block file-btn">ファイルを選ぶ
-      <input class="file-input" data-testid="restore-file" type="file" accept="application/json,.json" />
-    </label>
-    <p class="file-name" data-file-name>まだ選んでないよ</p>
-    <button type="button" class="btn block" data-testid="restore-go">読み込む</button>
-    <button type="button" class="text-btn" data-testid="restore-back">もどる</button>`;
+  bindPin(root, waiting);
+  root.querySelector('[data-testid="migrate-reset"]')?.addEventListener('click', () => {
+    void resetDevice(root);
+  });
 }
 
 function bindPin(root: HTMLElement, waiting: boolean): void {
   const push = (digit: string) => {
-    if (lockUi.busy || waiting || lockUi.pin.length >= 8) return;
-    lockUi.pin += digit;
-    lockUi.error = '';
-    renderLock(root);
+    if (migrateUi.busy || waiting || migrateUi.pin.length >= 8) return;
+    migrateUi.pin += digit;
+    migrateUi.error = '';
+    renderMigrate(root);
   };
   bindPinPad(root, {
     digit: push,
     del: () => {
-      if (lockUi.busy) return;
-      lockUi.pin = lockUi.pin.slice(0, -1);
-      renderLock(root);
+      if (migrateUi.busy) return;
+      migrateUi.pin = migrateUi.pin.slice(0, -1);
+      renderMigrate(root);
     },
   });
   root.querySelector('[data-testid="pin-ok"]')?.addEventListener('click', () => {
     void submitPin(root);
   });
-  root.querySelector('[data-testid="restore-open"]')?.addEventListener('click', () => {
-    lockUi.mode = 'restore';
-    lockUi.pin = '';
-    lockUi.error = '';
-    renderLock(root);
-  });
 }
 
 async function submitPin(root: HTMLElement): Promise<void> {
-  if (lockUi.busy || lockUi.pin.length < 4) return;
-  const pin = lockUi.pin;
-  if (lockUi.mode === 'create' || lockUi.mode === 'restore-pin') {
-    lockUi.firstPin = pin;
-    lockUi.pin = '';
-    lockUi.error = '';
-    lockUi.mode = lockUi.mode === 'create' ? 'confirm' : 'restore-confirm';
-    renderLock(root);
-    return;
-  }
-  if (pin !== lockUi.firstPin && (lockUi.mode === 'confirm' || lockUi.mode === 'restore-confirm')) {
-    lockUi.error = 'あれ、一致しないよ';
-    lockUi.pin = '';
-    lockUi.firstPin = '';
-    lockUi.mode = lockUi.mode === 'confirm' ? 'create' : 'restore-pin';
-    renderLock(root);
-    return;
-  }
-  lockUi.busy = true;
-  lockUi.error = '';
-  renderLock(root);
+  if (migrateUi.busy || migrateUi.pin.length < 4) return;
+  const pin = migrateUi.pin;
+  migrateUi.busy = true;
+  migrateUi.error = '';
+  renderMigrate(root);
   try {
-    if (lockUi.mode === 'unlock') {
-      const result = await unlock(pin);
-      if (result === 'ok') return;
-      lockUi.busy = false;
-      lockUi.pin = '';
-      lockUi.error = result === 'wait' ? waitText(lockUi.waitUntil) : 'あれ、ちがうみたい';
-      renderLock(root);
+    const result = await migrateFromPin(pin);
+    if (result === 'ok') {
+      toast('暗証番号なしで開けるようにしたよ');
       return;
     }
-    const restoring = lockUi.mode === 'restore-confirm';
-    const starting = lockUi.mode === 'confirm';
-    await setup(pin, restoring);
-    if (!app.unlocked) return;
-    toast(restoring ? 'バックアップからもどしたよ' : starting ? 'さあ、残していこう' : 'おかえり');
+    migrateUi.busy = false;
+    migrateUi.pin = '';
+    migrateUi.error =
+      result === 'wait' ? waitText(migrateUi.waitUntil) : result === 'error' ? '記録をひらけなかった。もう一度ためすか、初期化してね' : 'あれ、ちがうみたい';
+    renderMigrate(root);
   } catch {
-    if (app.unlocked) return;
-    lockUi.busy = false;
-    lockUi.pin = '';
-    lockUi.error = 'うまくいかなかった。もう一度ためしてね';
-    renderLock(root);
+    migrateUi.busy = false;
+    migrateUi.pin = '';
+    migrateUi.error = 'うまくいかなかった。もう一度ためしてね';
+    renderMigrate(root);
   }
 }
 
-function bindRestore(root: HTMLElement): void {
-  const file = root.querySelector<HTMLInputElement>('[data-testid="restore-file"]');
-  file?.addEventListener('change', () => {
-    const name = root.querySelector('[data-file-name]');
-    if (name) name.textContent = file.files?.[0]?.name || 'まだ選んでないよ';
+async function resetDevice(root: HTMLElement): Promise<void> {
+  if (migrateUi.busy) return;
+  const ok = await confirmDialog({
+    title: 'この端末の記録をけす？',
+    body: '暗証番号で守っていた記録も、アカウント帳も、この端末から消えるよ。バックアップのファイルがあれば、メニューからあとでもどせる。',
+    ok: 'けしてはじめる',
+    danger: true,
+    okTestId: 'migrate-reset-confirm',
   });
-  root.querySelector('[data-testid="restore-back"]')?.addEventListener('click', () => {
-    lockUi.mode = app.settings ? 'unlock' : 'create';
-    lockUi.error = '';
-    renderLock(root);
-  });
-  root.querySelector('[data-testid="restore-go"]')?.addEventListener('click', () => {
-    void loadRestore(root);
-  });
-}
-
-async function loadRestore(root: HTMLElement): Promise<void> {
-  const pass = root.querySelector<HTMLInputElement>('[data-testid="restore-pass"]')?.value ?? '';
-  const file = root.querySelector<HTMLInputElement>('[data-testid="restore-file"]')?.files?.[0];
-  const button = root.querySelector<HTMLButtonElement>('[data-testid="restore-go"]');
-  if (!file) {
-    lockUi.error = 'ファイルを選んでね';
-    renderLock(root);
-    return;
-  }
-  if (button) {
-    button.disabled = true;
-    button.textContent = 'ひらいてる…';
-  }
+  if (!ok) return;
+  migrateUi.busy = true;
+  migrateUi.error = '';
+  renderMigrate(root);
   try {
-    const text = await file.text();
-    const data = await readBackup(text, pass);
-    if (app.settings) {
-      const ok = await confirmDialog({
-        title: 'いまの記録を置き換える？',
-        body: `カテゴリ ${data.categories.length}、記録 ${data.entries.length}件になるよ。${accountRestoreNote(data.accounts, false)}`,
-        ok: '置き換える',
-        danger: true,
-        okTestId: 'import-confirm',
-      });
-      if (!ok) {
-        renderLock(root);
-        return;
-      }
-    }
-    holdBackup(data);
-    lockUi.mode = 'restore-pin';
-    lockUi.pin = '';
-    lockUi.firstPin = '';
-    lockUi.error = '';
-    renderLock(root);
-  } catch (error) {
-    lockUi.error = explainBackupError(error);
-    renderLock(root);
+    await wipeAll();
+    toast('はじめからにしたよ');
+  } catch {
+    migrateUi.busy = false;
+    migrateUi.error = '初期化できなかった。もう一度ためしてね';
+    renderMigrate(root);
   }
 }

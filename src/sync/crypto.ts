@@ -46,12 +46,12 @@ export async function openSyncPayload(iv: string, ct: string, key: CryptoKey): P
   return value;
 }
 
-export async function wrapRawKey(raw: Uint8Array, pinKey: CryptoKey): Promise<{ iv: string; ct: string }> {
-  return encryptJson(bufToB64(raw), pinKey);
+export async function wrapRawKey(raw: Uint8Array, key: CryptoKey): Promise<{ iv: string; ct: string }> {
+  return encryptJson(bufToB64(raw), key);
 }
 
-export async function unwrapRawKey(iv: string, ct: string, pinKey: CryptoKey): Promise<CryptoKey> {
-  const encoded = await decryptJson<string>(iv, ct, pinKey);
+export async function unwrapRawKey(iv: string, ct: string, key: CryptoKey): Promise<CryptoKey> {
+  const encoded = await decryptJson<string>(iv, ct, key);
   if (typeof encoded !== 'string' || !encoded) throw new SyncError('wrap', '合言葉の鍵をひらけなかった');
   const raw = b64ToBytes(encoded);
   try {

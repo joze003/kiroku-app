@@ -1,4 +1,4 @@
-import { KDF_ITERATIONS, b64ToBytes, bufToB64, decryptJson, encryptJson } from '../crypto';
+import { KDF_ITERATIONS, b64ToBytes, bufToB64 } from '../crypto';
 import * as db from '../db';
 import type { Account, Category, Entry } from '../types';
 import { categoryToStored, decryptAccount, decryptCategory, decryptEntry, encryptAccount, encryptCategory, encryptEntry, entryToStored } from '../vault';
@@ -32,7 +32,7 @@ import {
 } from './types';
 
 let settings: SyncSettings | null = null;
-let pinKey: CryptoKey | null = null;
+let vaultKey: CryptoKey | null = null;
 let coupleKey: CryptoKey | null = null;
 let lastError: string | null = null;
 let members: HouseholdMember[] = [];
@@ -216,8 +216,8 @@ export function assignAuthor(entry: Entry, category: Category): Entry {
 }
 
 async function loadPlain(): Promise<{ categories: Category[]; entries: Entry[]; accounts: Account[] }> {
-  const key = pinKey;
-  if (!key) throw new SyncError('locked', 'ロックを開いてからにしてね');
+  const key = vaultKey;
+  if (!key) throw new SyncError('locked', 'まだ準備中だよ');
   const storedCategories = await db.listCategories();
   const storedEntries = await db.listEntries();
   const storedAccounts = await db.listAccounts();
@@ -231,7 +231,7 @@ async function loadPlain(): Promise<{ categories: Category[]; entries: Entry[]; 
 }
 
 export async function stampUnownedShared(): Promise<void> {
-  if (!pinKey || !settings?.userId) return;
+  if (!vaultKey || !settings?.userId) return;
   const { categories, entries } = await loadPlain();
   const byId = new Map(categories.map((category) => [category.id, category]));
   for (const entry of entries) {
@@ -240,12 +240,12 @@ export async function stampUnownedShared(): Promise<void> {
     entry.authorId = settings.userId;
     entry.authorName = settings.displayName || 'なまえ';
     entry.updatedAt = Date.now();
-    await db.putEntry(category.secret ? await encryptEntry(entry, pinKey) : entryToStored(entry));
+    await db.putEntry(category.secret ? await encryptEntry(entry, vaultKey) : entryToStored(entry));
   }
 }
 
 async function persistCycle(result: CycleResult, nextSettings: SyncSettings): Promise<void> {
-  const key = pinKey;
+  const key = vaultKey;
   if (!key) return;
   const putCategories = [];
   for (const id of result.upsertCategoryIds) {
@@ -282,7 +282,7 @@ async function persistCycle(result: CycleResult, nextSettings: SyncSettings): Pr
 }
 
 async function cycle(): Promise<void> {
-  if (!pinKey || !coupleKey || !settings?.householdId || !settings.userId || !settings.supabaseUrl || !settings.supabaseAnonKey) return;
+  if (!vaultKey || !coupleKey || !settings?.householdId || !settings.userId || !settings.supabaseUrl || !settings.supabaseAnonKey) return;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     notifyStatus();
     return;
@@ -330,7 +330,7 @@ export function syncNow(): Promise<void> {
 }
 
 export async function unlockSync(key: CryptoKey): Promise<void> {
-  pinKey = key;
+  vaultKey = key;
   await loadSyncSettings();
   if (settings?.wrappedKeyIv && settings.wrappedKeyCt) {
     try {
@@ -356,29 +356,6 @@ export async function unlockSync(key: CryptoKey): Promise<void> {
   void syncNow();
 }
 
-export function pauseSync(): void {
-  pinKey = null;
-  coupleKey = null;
-  disarm();
-  notifyStatus();
-}
-
-export async function rewrapForNewPin(oldKey: CryptoKey, newKey: CryptoKey): Promise<Record<string, unknown> | null> {
-  pinKey = newKey;
-  if (!settings?.wrappedKeyIv || !settings.wrappedKeyCt) return null;
-  try {
-    const encoded = await decryptJson<string>(settings.wrappedKeyIv, settings.wrappedKeyCt, oldKey);
-    const wrapped = await encryptJson(encoded, newKey);
-    settings = { ...settings, wrappedKeyIv: wrapped.iv, wrappedKeyCt: wrapped.ct };
-    return { [SYNC_SETTINGS_KEY]: settings };
-  } catch (error) {
-    console.error(error);
-    settings = { ...settings, wrappedKeyIv: null, wrappedKeyCt: null };
-    coupleKey = null;
-    return { [SYNC_SETTINGS_KEY]: settings };
-  }
-}
-
 export async function clearTombstones(): Promise<void> {
   tombstones.clear();
   await db.kvSet(SYNC_TOMBSTONES_KEY, []);
@@ -388,7 +365,7 @@ export async function forgetSync(): Promise<void> {
   const current = settings;
   disarm();
   coupleKey = null;
-  pinKey = null;
+  vaultKey = null;
   tombstones.clear();
   members = [];
   settings = null;
@@ -477,7 +454,7 @@ export async function refreshSession(): Promise<string | null> {
 }
 
 async function requireReadyClient(): Promise<{ client: ReturnType<typeof clientFor>; userId: string }> {
-  if (!pinKey) throw new SyncError('locked', 'ロックを開いてからにしてね');
+  if (!vaultKey) throw new SyncError('locked', 'まだ準備中だよ');
   const current = requireSettings();
   const client = clientFor(current.supabaseUrl, current.supabaseAnonKey);
   const userId = await sessionUserId(client);
@@ -513,8 +490,8 @@ export async function createHome(displayName: string, passphrase: string): Promi
           code = makeInviteCode();
         }
       }
-      if (!created || !pinKey) throw new SyncError('household', '家をつくれなかった');
-      const wrapped = await wrapRawKey(derived.raw, pinKey);
+      if (!created || !vaultKey) throw new SyncError('household', '家をつくれなかった');
+      const wrapped = await wrapRawKey(derived.raw, vaultKey);
       settings = {
         ...(settings ?? emptySettings()),
         displayName: name,
@@ -566,8 +543,8 @@ export async function joinHome(code: string, displayName: string, passphrase: st
     const derived = await coupleKeyFromPassphrase(passphrase, b64ToBytes(row.kdf_salt), row.kdf_iterations);
     try {
       const ok = await keyCheckMatches(row.key_check_iv, row.key_check_ct, derived.key);
-      if (!ok || !pinKey) throw new SyncError('passphrase', '合言葉が違うみたい');
-      const wrapped = await wrapRawKey(derived.raw, pinKey);
+      if (!ok || !vaultKey) throw new SyncError('passphrase', '合言葉が違うみたい');
+      const wrapped = await wrapRawKey(derived.raw, vaultKey);
       settings = { ...settings, wrappedKeyIv: wrapped.iv, wrappedKeyCt: wrapped.ct };
       coupleKey = derived.key;
       await saveSettings();
@@ -583,14 +560,14 @@ export async function joinHome(code: string, displayName: string, passphrase: st
 
 export async function retryPassphrase(passphrase: string): Promise<void> {
   await withSyncLock(async () => {
-    if (!pinKey || !settings?.kdfSaltB64 || !settings.kdfIterations || !settings.keyCheckIv || !settings.keyCheckCt) {
+    if (!vaultKey || !settings?.kdfSaltB64 || !settings.kdfIterations || !settings.keyCheckIv || !settings.keyCheckCt) {
       throw new SyncError('household', '先に招待コードで参加してね');
     }
     const derived = await coupleKeyFromPassphrase(passphrase, b64ToBytes(settings.kdfSaltB64), settings.kdfIterations);
     try {
       const matches = await keyCheckMatches(settings.keyCheckIv, settings.keyCheckCt, derived.key);
       if (!matches) throw new SyncError('passphrase', '合言葉が違うみたい');
-      const wrapped = await wrapRawKey(derived.raw, pinKey);
+      const wrapped = await wrapRawKey(derived.raw, vaultKey);
       settings = { ...settings, wrappedKeyIv: wrapped.iv, wrappedKeyCt: wrapped.ct };
       coupleKey = derived.key;
       await saveSettings();
