@@ -41,7 +41,7 @@ export function renderLock(root: HTMLElement): void {
   const error = waiting ? waitText(lockUi.waitUntil) : lockUi.error;
   const dotCount = Math.max(4, lockUi.pin.length);
   root.innerHTML = `<div class="screen lock-screen">
-    <p class="spine">ひびノート<small>この端末の中だけ</small></p>
+    <p class="spine">ひぴノート<small>この端末の中だけ</small></p>
     <div class="lock-inner">
       ${lockUi.mode === 'restore' ? restoreHtml(error) : pinHtml(error, dotCount, waiting)}
     </div>
