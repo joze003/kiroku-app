@@ -62,7 +62,7 @@ function toolButton(className: string, action: HeaderAction, inner: string, fall
 }
 
 function toolsHtml(gearBack: string | undefined, action?: HeaderAction, edit?: HeaderAction): string {
-  const editBtn = edit ? toolButton('header-edit', edit, '直', 'header-edit') : '';
+  const editBtn = edit ? toolButton('header-edit', edit, '編集', 'header-edit') : '';
   const add = action ? toolButton('header-add', action, '+', 'header-add') : '';
   const inner = `${editBtn}${add}${secretHtml()}${gearHtml(gearBack)}`;
   return inner ? `<div class="tools">${inner}</div>` : '';
@@ -213,7 +213,7 @@ export function render(): void {
           title: categoryTitle(route.id),
           back: returnPath(`/c/${route.id}`, '/view'),
           action: { href: `/c/${route.id}/new`, label: '記録を追加', testId: 'add-entry' },
-          edit: { href: `/categories/${route.id}`, label: 'カテゴリを直す', testId: 'edit-category' },
+          edit: { href: `/categories/${route.id}`, label: 'カテゴリを編集', testId: 'edit-category' },
           gearBack: `/c/${route.id}`,
         }, (body) => renderCategory(body, route.id));
         break;

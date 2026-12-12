@@ -280,7 +280,20 @@ p { margin: 0; }
 }
 .cat-line .card-main { padding-right: 0; flex: 1; grid-template-columns: 22px minmax(0, 1fr); }
 .cat-line .t { display: none; }
-.cat-line .icon-btn { border-bottom: 0; min-width: 32px; min-height: 36px; font-size: 16px; }
+.cat-line .icon-btn { border-bottom: 0; min-width: 36px; min-height: 44px; font-size: 16px; }
+.cat-line .cat-edit {
+  flex: none;
+  width: auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 6px;
+  border-bottom: 0;
+  background: none;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
 
 .tabbar {
   display: grid;
@@ -354,19 +367,23 @@ p { margin: 0; }
   padding: 10px 0 calc(6px + env(safe-area-inset-bottom));
   background: linear-gradient(transparent, var(--paper) 24%);
 }
-.record-form { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+.record-form { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
 .entry-actions {
   position: fixed;
   z-index: 30;
-  left: 50%;
+  left: 0;
+  right: 0;
   bottom: 0;
-  transform: translateX(-50%);
+  margin-inline: auto;
   width: min(480px, 100%);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 6px 22px calc(8px + env(safe-area-inset-bottom));
+  /* No transform here: it makes iOS report a 0 safe-area inset and clips the buttons. */
+  padding: 8px 22px 12px;
+  padding: 8px 22px calc(12px + constant(safe-area-inset-bottom));
+  padding: 8px 22px calc(12px + env(safe-area-inset-bottom, 0px));
   background: var(--paper);
   border-top: 1.5px solid var(--ink);
 }
@@ -374,7 +391,7 @@ p { margin: 0; }
 .entry-actions-row .btn { flex: 1; min-width: 0; min-height: 40px; padding: 0 10px; white-space: nowrap; }
 .entry-actions .pin-error { margin: 0; }
 .entry-actions .pin-error:empty { display: none; min-height: 0; }
-body:has(.entry-actions) #toast { bottom: calc(72px + env(safe-area-inset-bottom)); }
+body:has(.entry-actions) #toast { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
 .quick-slot { min-width: 0; }
 .quick-entry { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 12px; }
 .quick-entry-row {
@@ -422,52 +439,85 @@ body:has(.entry-actions) #toast { bottom: calc(72px + env(safe-area-inset-bottom
   background-image: none;
   cursor: pointer;
 }
-.quick-cat::after {
-  content: "↕";
+.chevron {
   position: absolute;
   right: 0;
   top: 50%;
+  width: 12px;
+  height: 12px;
   transform: translateY(-50%);
-  pointer-events: none;
   color: var(--ink-3);
-  font-size: 13px;
-  line-height: 1;
-  letter-spacing: 0;
+  pointer-events: none;
 }
-.quick-entry input::placeholder { color: var(--ink-3); font-weight: 400; }
-.quick-entry input:focus, .quick-entry select:focus { outline: none; box-shadow: none; }
 .quick-entry .btn {
   flex: none;
   align-self: center;
-  height: 38px;
-  min-height: 38px;
+  height: 40px;
+  min-height: 40px;
   margin: 0;
-  padding: 0 12px;
+  padding: 0 14px;
+  border: 1px solid var(--shu);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--shu);
   font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.12em;
 }
+.quick-entry .btn:active { background: color-mix(in srgb, var(--shu) 14%, transparent); }
+.quick-entry .btn:disabled {
+  background: transparent;
+  color: var(--ink-3);
+  border-color: var(--rule);
+}
+.quick-entry input::placeholder { color: var(--ink-3); font-weight: 400; }
+.quick-entry input:focus, .quick-entry select:focus { outline: none; box-shadow: none; }
 .quick-entry .pin-error:empty { display: none; }
 .quick-default {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 4px 0 12px;
-  margin-bottom: 8px;
+  overflow: visible;
+  padding: 10px 0 14px;
+  margin: 4px 0 8px;
   border-bottom: 1.5px solid var(--ink);
   color: var(--ink);
   font-weight: 500;
 }
 .quick-default small { display: block; font-weight: 400; color: var(--ink-2); font-size: 12px; }
-.quick-default select {
-  max-width: 48%;
+.select-shell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  width: fit-content;
+  max-width: 54%;
   min-width: 0;
+  /* Room around the radius so a parent rule or scrollport cannot slice the border. */
+  padding: 3px 0;
+  overflow: visible;
+}
+.select-shell .chevron { right: 10px; color: var(--ink-2); }
+.quick-default select {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 36px;
+  box-sizing: border-box;
   background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--ink);
-  padding: 8px 0;
-  font-size: 16px;
+  color: var(--ink);
+  border: 1px solid var(--ink-3);
+  border-radius: 999px;
+  /* Line-height stays below the box so the border is not clipped. */
+  line-height: 1.25;
+  padding: 6px 28px 6px 12px;
+  font-size: 15px;
+  font-weight: 500;
 }
 .row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
 .stack { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
@@ -630,12 +680,16 @@ body:has(.entry-actions) #toast { bottom: calc(72px + env(safe-area-inset-bottom
   color: var(--ink);
 }
 .tools .header-edit {
-  min-width: 28px;
-  color: var(--ink-3);
-  font-family: var(--mincho);
-  font-weight: 700;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 2px 1px;
+  color: var(--ink-2);
+  font-family: var(--gothic);
+  font-weight: 500;
   font-size: 13px;
-  letter-spacing: 0;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--ink-3);
 }
 .tools .header-add {
   color: var(--shu);
@@ -945,9 +999,11 @@ h2.lock-title {
 .boot, .center-msg { min-height: 50dvh; display: grid; place-items: center; text-align: center; color: var(--ink-2); }
 #toast {
   position: fixed;
-  left: 50%;
-  bottom: calc(78px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin-inline: auto;
+  bottom: calc(78px + env(safe-area-inset-bottom, 0px));
   background: var(--ink);
   color: var(--paper);
   border-radius: 3px;

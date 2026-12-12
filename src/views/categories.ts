@@ -1,5 +1,5 @@
 import { confirmDialog } from '../dialog';
-import { esc, uid } from '../html';
+import { chevronSvg, esc, uid } from '../html';
 import { COLORS, ICONS, isSharedCategory, splitOptions } from '../model';
 import { stampFor, stampTone } from '../present';
 import { navigate } from '../router';
@@ -21,9 +21,9 @@ export function renderCategories(root: HTMLElement): void {
   const rows = [...app.categories].sort((a, b) => a.sort - b.sort);
   const selected = resolveQuickCategoryId(rows.map((category) => category.id));
   const picker = rows.length
-    ? `<label class="quick-default" for="default-quick"><span>クイックの既定<small>クイック入力で、最初に選ばれる</small></span><select id="default-quick" data-testid="default-quick-category">${rows
+    ? `<label class="quick-default" for="default-quick"><span>クイックの既定<small>クイック入力で、最初に選ばれる</small></span><span class="select-shell"><select id="default-quick" data-testid="default-quick-category">${rows
         .map((category) => `<option value="${esc(category.id)}" ${category.id === selected ? 'selected' : ''}>${esc(category.name)}</option>`)
-        .join('')}</select></label>`
+        .join('')}</select>${chevronSvg}</span></label>`
     : '';
   root.innerHTML = `${
     app.secretCategoryCount && !app.showSecrets
@@ -39,6 +39,7 @@ export function renderCategories(root: HTMLElement): void {
           <span class="c ${stampTone(category)}">${esc(stampFor(category))}</span>
           <span class="ti">${esc(category.name)}<span class="me">${category.secret ? 'シークレット' : `${category.fields.length}項目`} · ${isSharedCategory(category) ? '共有' : '自分だけ'}</span></span>
         </button>
+        <button type="button" class="cat-edit" data-edit="${esc(category.id)}" aria-label="${esc(category.name)}を編集">編集</button>
         <button type="button" class="icon-btn" data-move="-1" data-id="${esc(category.id)}" aria-label="上へ" ${index === 0 ? 'disabled' : ''}>↑</button>
         <button type="button" class="icon-btn" data-move="1" data-id="${esc(category.id)}" aria-label="下へ" ${index === rows.length - 1 ? 'disabled' : ''}>↓</button>
       </div>`,
@@ -55,6 +56,9 @@ export function renderCategories(root: HTMLElement): void {
   });
   root.querySelectorAll<HTMLButtonElement>('.card-main').forEach((button) => {
     button.addEventListener('click', () => navigate(`/c/${button.dataset.id || ''}`));
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-edit]').forEach((button) => {
+    button.addEventListener('click', () => navigate(`/categories/${button.dataset.edit || ''}`));
   });
   root.querySelectorAll<HTMLButtonElement>('[data-move]').forEach((button) => {
     button.addEventListener('click', () => {
