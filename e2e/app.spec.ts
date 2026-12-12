@@ -89,6 +89,7 @@ test('opens without a PIN, keeps secrets encrypted, and restores a backup offlin
   await page.getByRole('button', { name: 'カテゴリ' }).click();
   await page.getByTestId('add-category').click();
   await page.locator('#cat-name').fill('コーヒー');
+  await page.locator('[data-field-toggle]').click();
   await page.locator('[data-label]').fill('ドリンク');
   await page.getByTestId('save-category').click();
   await page.getByRole('button', { name: 'コーヒー' }).click();

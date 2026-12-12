@@ -1,6 +1,6 @@
 import { confirmDialog } from '../dialog';
 import { chevronSvg, esc, uid } from '../html';
-import { COLORS, ICONS, isSharedCategory, splitOptions } from '../model';
+import { COLORS, ICONS, isSharedCategory } from '../model';
 import { stampFor, stampTone } from '../present';
 import { navigate } from '../router';
 import { quickCategoryId, resolveQuickCategoryId, setQuickCategoryId } from '../quick-pref';
@@ -16,6 +16,26 @@ const TYPES: { id: FieldType; label: string }[] = [
   { id: 'select', label: '選択' },
   { id: 'checkbox', label: 'チェック' },
 ];
+
+const OPTION_LIMIT = 24;
+
+export function fieldTypeBadge(field: Pick<FieldDef, 'type' | 'unit'>): string {
+  const label = TYPES.find((type) => type.id === field.type)?.label ?? 'テキスト';
+  const unit = field.type === 'number' ? field.unit?.trim().slice(0, 8) : '';
+  return unit ? `${label}（${unit}）` : label;
+}
+
+/** Append one trimmed option. Empty and duplicate values are left unchanged. */
+export function appendOption(options: readonly string[], raw: string): string[] | null {
+  const trimmed = raw.trim().slice(0, 40);
+  if (!trimmed || options.includes(trimmed) || options.length >= OPTION_LIMIT) return null;
+  return [...options, trimmed];
+}
+
+export function removeOption(options: readonly string[], index: number): string[] {
+  if (index < 0 || index >= options.length) return [...options];
+  return options.filter((_, optionIndex) => optionIndex !== index);
+}
 
 export function renderCategories(root: HTMLElement): void {
   const rows = [...app.categories].sort((a, b) => a.sort - b.sort);
@@ -87,9 +107,15 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
         fields: [{ id: fieldId(), label: 'メモ', type: 'text' }],
         sharing: 'shared',
       };
-  const paint = () => {
-    root.innerHTML = editorHtml(draft, !!existing);
+  const expanded = new Set<string>();
+  const paint = (focus?: { id: string; target: 'label' | 'option' }) => {
+    root.innerHTML = editorHtml(draft, !!existing, expanded);
     bind();
+    if (!focus) return;
+    const card = root.querySelector<HTMLElement>(cardSelector(focus.id));
+    const input = card?.querySelector<HTMLInputElement>(focus.target === 'label' ? '[data-label]' : '[data-option-draft]');
+    card?.scrollIntoView({ block: 'center' });
+    input?.focus();
   };
   const read = () => {
     draft.name = root.querySelector<HTMLInputElement>('#cat-name')?.value.trim() ?? draft.name;
@@ -97,28 +123,12 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
     draft.sharing = root.querySelector<HTMLInputElement>('#cat-share')?.checked ? 'private' : 'shared';
     const previous = new Map(draft.fields.map((field) => [field.id, field]));
     const next: FieldDef[] = [];
-    root.querySelectorAll<HTMLElement>('[data-fid]').forEach((row) => {
-      const fid = row.dataset.fid || fieldId();
-      const type = (row.querySelector<HTMLSelectElement>('[data-type]')?.value || 'text') as FieldType;
-      const label = row.querySelector<HTMLInputElement>('[data-label]')?.value.trim() || '';
-      const field: FieldDef = { id: fid, label, type };
-      const old = previous.get(fid);
-      if (old?.placeholder) field.placeholder = old.placeholder;
-      if (row.querySelector<HTMLInputElement>('[data-required]')?.checked) field.required = true;
-      if (type === 'number') {
-        const unit = row.querySelector<HTMLInputElement>('[data-unit]')?.value.trim() || '';
-        if (unit) field.unit = unit.slice(0, 8);
-        if (row.querySelector<HTMLInputElement>('[data-quick]')?.checked) field.quick = true;
-      }
-      if (type === 'date' && row.querySelector<HTMLInputElement>('[data-time]')?.checked) field.withTime = true;
-      if (type === 'select') {
-        field.options = splitOptions(row.querySelector<HTMLInputElement>('[data-options]')?.value || '');
-      }
-      next.push(field);
+    root.querySelectorAll<HTMLElement>('.field-card[data-fid]').forEach((row) => {
+      next.push(readField(row, previous.get(row.dataset.fid || '')));
     });
     let seenQuick = false;
     for (const field of next) {
-      if (!field.quick) continue;
+      if (field.type !== 'number' || !field.quick) continue;
       if (seenQuick) field.quick = false;
       seenQuick = true;
     }
@@ -139,36 +149,74 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
         paint();
       });
     });
+    root.querySelectorAll<HTMLButtonElement>('[data-field-toggle]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const id = button.closest<HTMLElement>('.field-card')?.dataset.fid;
+        if (!id) return;
+        read();
+        if (expanded.has(id)) expanded.delete(id);
+        else expanded.add(id);
+        paint();
+      });
+    });
     root.querySelectorAll<HTMLSelectElement>('[data-type]').forEach((select) => {
       select.addEventListener('change', () => {
-        const row = select.closest<HTMLElement>('[data-fid]');
-        if (!row) return;
-        const type = select.value;
-        const options = row.querySelector<HTMLElement>('[data-options-wrap]');
-        const unit = row.querySelector<HTMLElement>('[data-unit-wrap]');
-        const quick = row.querySelector<HTMLElement>('[data-quick-wrap]');
-        const time = row.querySelector<HTMLElement>('[data-time-wrap]');
-        if (options) options.hidden = type !== 'select';
-        if (unit) unit.hidden = type !== 'number';
-        if (quick) quick.hidden = type !== 'number';
-        if (time) time.hidden = type !== 'date';
+        const id = select.closest<HTMLElement>('.field-card')?.dataset.fid;
+        read();
+        if (id) expanded.add(id);
+        paint();
       });
     });
     root.querySelector('[data-testid="add-field"]')?.addEventListener('click', () => {
       read();
-      draft.fields.push({ id: fieldId(), label: '', type: 'text' });
-      paint();
+      const id = fieldId();
+      draft.fields.push({ id, label: '', type: 'text' });
+      expanded.add(id);
+      paint({ id, target: 'label' });
+    });
+    root.querySelectorAll<HTMLButtonElement>('[data-add-option]').forEach((button) => {
+      button.addEventListener('click', () => {
+        addOption(button.closest<HTMLElement>('.field-card'));
+      });
+    });
+    root.querySelectorAll<HTMLInputElement>('[data-option-draft]').forEach((input) => {
+      input.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' || event.isComposing) return;
+        event.preventDefault();
+        addOption(input.closest<HTMLElement>('.field-card'));
+      });
+    });
+    root.querySelectorAll<HTMLButtonElement>('[data-remove-option]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const card = button.closest<HTMLElement>('.field-card');
+        const id = card?.dataset.fid;
+        const index = Number(button.dataset.removeOption);
+        if (!id || !Number.isInteger(index)) return;
+        read();
+        const field = draft.fields.find((item) => item.id === id);
+        if (!field?.options) return;
+        field.options = removeOption(field.options, index);
+        expanded.add(id);
+        paint({ id, target: 'option' });
+      });
     });
     root.querySelectorAll<HTMLButtonElement>('[data-remove-field]').forEach((button) => {
       button.addEventListener('click', () => {
         read();
-        draft.fields = draft.fields.filter((field) => field.id !== button.dataset.removeField);
-        if (!draft.fields.length) draft.fields.push({ id: fieldId(), label: 'メモ', type: 'text' });
+        const id = button.dataset.removeField;
+        draft.fields = draft.fields.filter((field) => field.id !== id);
+        if (id) expanded.delete(id);
+        if (!draft.fields.length) {
+          const replacement = fieldId();
+          draft.fields.push({ id: replacement, label: 'メモ', type: 'text' });
+          expanded.add(replacement);
+        }
         paint();
       });
     });
     root.querySelectorAll<HTMLButtonElement>('[data-field-move]').forEach((button) => {
-      button.addEventListener('click', () => {
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
         read();
         const index = draft.fields.findIndex((field) => field.id === button.dataset.fid);
         const direction = Number(button.dataset.fieldMove);
@@ -183,9 +231,25 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
     root.querySelector('[data-testid="save-category"]')?.addEventListener('click', () => {
       void persist();
     });
+    root.querySelector('[data-testid="cancel-category"]')?.addEventListener('click', () => {
+      navigate('/categories');
+    });
     root.querySelector('[data-testid="delete-category"]')?.addEventListener('click', () => {
       void remove();
     });
+  };
+  const addOption = (card: HTMLElement | null) => {
+    const id = card?.dataset.fid;
+    const raw = card?.querySelector<HTMLInputElement>('[data-option-draft]')?.value ?? '';
+    if (!id) return;
+    read();
+    const field = draft.fields.find((item) => item.id === id);
+    if (!field || field.type !== 'select') return;
+    const next = appendOption(field.options ?? [], raw);
+    if (!next) return;
+    field.options = next;
+    expanded.add(id);
+    paint({ id, target: 'option' });
   };
   const persist = async () => {
     read();
@@ -224,7 +288,7 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
       }
     }
     try {
-      await saveCategory(draft);
+      await saveCategory({ ...draft, fields: draft.fields.map(persistableField) });
       toast('残したよ');
       navigate('/categories');
     } catch {
@@ -251,7 +315,51 @@ function fieldId(): string {
   return `f_${uid().replace(/-/g, '').slice(0, 10)}`;
 }
 
-function editorHtml(draft: Category, existing: boolean): string {
+function cardSelector(id: string): string {
+  const escaped = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(id) : id;
+  return `.field-card[data-fid="${escaped}"]`;
+}
+
+function readField(row: HTMLElement, old: FieldDef | undefined): FieldDef {
+  const typeSelect = row.querySelector<HTMLSelectElement>('[data-type]');
+  const type = (typeSelect?.value || old?.type || 'text') as FieldType;
+  const labelInput = row.querySelector<HTMLInputElement>('[data-label]');
+  const label = labelInput ? labelInput.value.trim() : (old?.label ?? '');
+  const field: FieldDef = { id: row.dataset.fid || fieldId(), label, type };
+  const placeholderInput = row.querySelector<HTMLInputElement>('[data-placeholder]');
+  const placeholder = (placeholderInput ? placeholderInput.value : (old?.placeholder ?? '')).trim().slice(0, 40);
+  if (placeholder) field.placeholder = placeholder;
+  const requiredInput = row.querySelector<HTMLInputElement>('[data-required]');
+  if (requiredInput ? requiredInput.checked : !!old?.required) field.required = true;
+  const unitInput = row.querySelector<HTMLInputElement>('[data-unit]');
+  const unit = (unitInput ? unitInput.value : (old?.unit ?? '')).trim().slice(0, 8);
+  if (unit) field.unit = unit;
+  if (old?.quick) field.quick = true;
+  const timeInput = row.querySelector<HTMLInputElement>('[data-time]');
+  if (timeInput ? timeInput.checked : !!old?.withTime) field.withTime = true;
+  if (old?.options) field.options = [...old.options];
+  return field;
+}
+
+/** Drop editor-only leftovers so a saved category matches its field type. `quick` stays on number fields. */
+export function persistableField(field: FieldDef): FieldDef {
+  const next: FieldDef = { id: field.id, label: field.label, type: field.type };
+  const placeholder = field.placeholder?.trim().slice(0, 40);
+  if (placeholder) next.placeholder = placeholder;
+  if (field.required) next.required = true;
+  if (field.type === 'number') {
+    const unit = field.unit?.trim().slice(0, 8);
+    if (unit) next.unit = unit;
+    if (field.quick) next.quick = true;
+  }
+  if (field.type === 'date' && field.withTime) next.withTime = true;
+  if (field.type === 'select') {
+    next.options = (field.options ?? []).map((option) => option.trim().slice(0, 40)).filter(Boolean).slice(0, 24);
+  }
+  return next;
+}
+
+function editorHtml(draft: Category, existing: boolean, openIds: ReadonlySet<string>): string {
   return `<label class="field" for="cat-name"><span>名前<i class="req">必須</i></span>
       <input id="cat-name" value="${esc(draft.name)}" maxlength="40" placeholder="コーヒー" />
     </label>
@@ -264,29 +372,72 @@ function editorHtml(draft: Category, existing: boolean): string {
     <label class="switch-row"><span>シークレット<small>一覧や集計では、表示するまで隠して暗号化する</small></span><input type="checkbox" id="cat-secret" ${draft.secret ? 'checked' : ''} /></label>
     <label class="switch-row"><span>自分だけにする（ふたりで共有しない）<small>オフのままなら、ふたりで共有する。オンにすると、この端末から出ない</small></span><input type="checkbox" id="cat-share" data-testid="cat-share" ${draft.sharing === 'private' ? 'checked' : ''} /></label>
     <h2>項目</h2>
-    ${draft.fields.map((field, index) => fieldEditor(field, index, draft.fields.length)).join('')}
-    <button type="button" class="btn ghost block" data-testid="add-field">項目を追加</button>
-    <div class="form-actions"><button type="button" class="btn block" data-testid="save-category">記す</button></div>
+    ${draft.fields.map((field, index) => fieldCardHtml(field, index, draft.fields.length, openIds.has(field.id))).join('')}
+    <button type="button" class="btn ghost block field-add" data-testid="add-field">＋ 項目を追加</button>
     ${existing ? '<button type="button" class="text-btn danger-text" data-testid="delete-category">このカテゴリをけす</button>' : ''}
-    <p class="pin-error" data-form-error></p>`;
+    ${categorySaveBarHtml()}`;
 }
 
-function fieldEditor(field: FieldDef, index: number, total: number): string {
-  return `<div class="field-edit" data-fid="${esc(field.id)}">
-    <div class="field-edit-top">
-      <input data-label value="${esc(field.label)}" placeholder="項目名" maxlength="40" aria-label="項目名" />
-      <select data-type aria-label="種類">${TYPES.map((type) => `<option value="${type.id}" ${type.id === field.type ? 'selected' : ''}>${type.label}</option>`).join('')}</select>
+export function categorySaveBarHtml(): string {
+  return `<div class="cat-savebar">
+    <p class="pin-error" data-form-error></p>
+    <div class="cat-savebar-row">
+      <button type="button" class="btn" data-testid="save-category">保存</button>
+      <button type="button" class="btn ghost" data-testid="cancel-category">キャンセル</button>
     </div>
-    <div data-options-wrap ${field.type === 'select' ? '' : 'hidden'}><input data-options value="${esc((field.options || []).join('、'))}" placeholder="選択肢を、で区切る" aria-label="選択肢" /></div>
-    <div class="field-flags">
-      <label><input type="checkbox" data-required ${field.required ? 'checked' : ''} /> 必須</label>
-      <label data-unit-wrap ${field.type === 'number' ? '' : 'hidden'}>単位 <input data-unit value="${esc(field.unit || '')}" maxlength="8" /></label>
-      <label data-quick-wrap ${field.type === 'number' ? '' : 'hidden'}><input type="checkbox" data-quick ${field.quick ? 'checked' : ''} /> ＋1</label>
-      <label data-time-wrap ${field.type === 'date' ? '' : 'hidden'}><input type="checkbox" data-time ${field.withTime ? 'checked' : ''} /> 時間も</label>
-      <span class="spacer"></span>
+  </div>`;
+}
+
+export function fieldCardHtml(field: FieldDef, index: number, total: number, open: boolean): string {
+  const named = field.label.trim();
+  const options = field.options ?? [];
+  const chips = options
+    .map(
+      (option, optionIndex) =>
+        `<span class="opt-chip"><span>${esc(option)}</span><button type="button" data-remove-option="${optionIndex}" aria-label="${esc(option)}を消す">×</button></span>`,
+    )
+    .join('');
+  const body = open
+    ? `<div class="field-card-body">
+        <label class="field-line">項目名
+          <input data-label value="${esc(field.label)}" placeholder="項目名" maxlength="40" aria-label="項目名" />
+        </label>
+        <label class="field-line">種類
+          <span class="select-shell type-shell"><select data-type aria-label="種類">${TYPES.map((type) => `<option value="${type.id}" ${type.id === field.type ? 'selected' : ''}>${type.label}</option>`).join('')}</select>${chevronSvg}</span>
+        </label>
+        ${field.type === 'number' ? `<label class="field-line">単位<input data-unit value="${esc(field.unit || '')}" maxlength="8" placeholder="杯" aria-label="単位" /></label>` : ''}
+        ${field.type === 'date' ? `<label class="field-check"><input type="checkbox" data-time ${field.withTime ? 'checked' : ''} /> 時間も</label>` : ''}
+        ${
+          field.type === 'select'
+            ? `<div class="field-line">選択肢
+                <div class="opt-chips">${chips}</div>
+                <div class="opt-add">
+                  <input data-option-draft type="text" maxlength="40" placeholder="新しい選択肢…" aria-label="新しい選択肢" enterkeyhint="done" />
+                  <button type="button" class="btn tiny" data-add-option>追加</button>
+                </div>
+              </div>`
+            : ''
+        }
+        <label class="field-line">入力例（任意）
+          <input data-placeholder value="${esc(field.placeholder || '')}" maxlength="40" placeholder="入力例（任意）" aria-label="入力例（任意）" />
+        </label>
+        <div class="field-card-foot">
+          <label class="field-check"><input type="checkbox" data-required ${field.required ? 'checked' : ''} /> 必須項目にする</label>
+          <button type="button" class="text-btn" data-remove-field="${esc(field.id)}">この項目を削除</button>
+        </div>
+      </div>`
+    : '';
+  return `<div class="field-card${open ? ' is-open' : ''}" data-fid="${esc(field.id)}">
+    <div class="field-card-head">
+      <button type="button" class="field-card-toggle" data-field-toggle aria-expanded="${open ? 'true' : 'false'}">
+        <span class="field-card-name${named ? '' : ' is-empty'}">${esc(named || '項目名')}</span>
+        ${field.required ? '<i class="req">必須</i>' : ''}
+        <span class="type-badge">${esc(fieldTypeBadge(field))}</span>
+        <span class="field-chev" aria-hidden="true">${open ? '▴' : '▾'}</span>
+      </button>
       <button type="button" class="icon-btn" data-field-move="-1" data-fid="${esc(field.id)}" aria-label="上へ" ${index === 0 ? 'disabled' : ''}>↑</button>
       <button type="button" class="icon-btn" data-field-move="1" data-fid="${esc(field.id)}" aria-label="下へ" ${index === total - 1 ? 'disabled' : ''}>↓</button>
-      <button type="button" class="text-btn" data-remove-field="${esc(field.id)}">けす</button>
     </div>
+    ${body}
   </div>`;
 }

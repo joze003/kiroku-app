@@ -1,5 +1,5 @@
 import { esc } from './html';
-import { computeStats, dayKey, formatDayHeading, occurredAt, todayISO } from './model';
+import { formatDayHeading } from './model';
 import { stampFor, warekiHeading, weekdayKanji } from './present';
 import { TAB_LABELS, navigate, parseHash, returnPath, type Route, type TabName } from './router';
 import { app, concealAccounts, setShowSecrets } from './state';
@@ -22,7 +22,7 @@ import { renderTimeline } from './views/timeline';
 type HeaderAction = { href: string; label: string; testId?: string };
 
 type Header =
-  | { kind: 'mast'; tally: boolean; gearBack: string }
+  | { kind: 'mast'; gearBack: string }
   | { kind: 'title'; title: string; back?: string; action?: HeaderAction; edit?: HeaderAction; gearBack?: string };
 
 const TABS: { id: TabName; href: string; label: string }[] = [
@@ -68,28 +68,16 @@ function toolsHtml(gearBack: string | undefined, action?: HeaderAction, edit?: H
   return inner ? `<div class="tools">${inner}</div>` : '';
 }
 
-function dateMast(tally: boolean, gearBack: string): string {
+function dateMast(gearBack: string): string {
   const now = new Date();
-  const tallyHtml = tally ? tallyLine(now) : '';
   return `<header class="mast">
       <div class="date"><div class="m">${esc(warekiHeading(now))}</div><div class="d-row"><span class="d">${now.getDate()}</span><span class="w">${esc(weekdayKanji(now))}</span></div></div>
       ${toolsHtml(gearBack)}
-    </header>
-    ${tallyHtml}`;
-}
-
-function tallyLine(now: Date): string {
-  const stats = computeStats(app.categories, app.entries);
-  const today = todayISO(now);
-  const todayCount = app.entries.filter((entry) => {
-    const category = app.categories.find((item) => item.id === entry.categoryId);
-    return category ? dayKey(occurredAt(entry, category)) === today : false;
-  }).length;
-  return `<p class="tally"><span>きょう ${todayCount}件</span><span>今週 ${stats.weekCount}件 ・ 今月 ${stats.monthCount}件</span></p>`;
+    </header>`;
 }
 
 function headerHtml(header: Header): string {
-  if (header.kind === 'mast') return dateMast(header.tally, header.gearBack);
+  if (header.kind === 'mast') return dateMast(header.gearBack);
   const back = header.back
     ? `<button type="button" class="back" data-back="${esc(header.back)}" aria-label="戻る">‹ 戻る</button>`
     : '<span class="back-spacer"></span>';
@@ -182,10 +170,10 @@ export function render(): void {
     }
     switch (route.name) {
       case 'home':
-        mount(root, 'home', { kind: 'mast', tally: true, gearBack: '/' }, renderHome);
+        mount(root, 'home', { kind: 'mast', gearBack: '/' }, renderHome);
         break;
       case 'view':
-        mount(root, 'view', { kind: 'mast', tally: false, gearBack: '/view' }, renderBrowse);
+        mount(root, 'view', { kind: 'mast', gearBack: '/view' }, renderBrowse);
         break;
       case 'timeline':
         mount(root, 'view', {
@@ -267,7 +255,7 @@ export function render(): void {
         mount(root, null, { kind: 'title', title: '帳を直す', back: '/accounts' }, (body) => renderAccountForm(body, route.id));
         break;
       default:
-        mount(root, 'home', { kind: 'mast', tally: true, gearBack: '/' }, renderHome);
+        mount(root, 'home', { kind: 'mast', gearBack: '/' }, renderHome);
     }
   } catch (error) {
     console.error(error);
