@@ -40,6 +40,24 @@ export function memberLine(face: HouseholdFace): string {
   return `メンバー ${count}人 · ${names.join('、')} と共有中`;
 }
 
+export type SignedInSyncPhase = 'ready' | 'passphrase' | 'join' | 'choose';
+
+/**
+ * Once a household id is known — including one just read from the server —
+ * never offer 「家をつくる」. A missing couple key means reconnect with the passphrase.
+ */
+export function phaseWhenSignedIn(input: {
+  householdId: string | null;
+  hasCoupleKey: boolean;
+  openedWithInvite: boolean;
+}): SignedInSyncPhase {
+  const id = input.householdId?.trim() ?? '';
+  if (id && input.hasCoupleKey) return 'ready';
+  if (id) return 'passphrase';
+  if (input.openedWithInvite) return 'join';
+  return 'choose';
+}
+
 /** Short id, full id, and the current invite code, so a paste can be compared exactly. */
 export function householdCopyText(face: HouseholdFace): string | null {
   const id = face.householdId?.trim() ?? '';

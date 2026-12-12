@@ -4,6 +4,7 @@ import {
   householdCopyText,
   memberLine,
   menuHouseholdStatus,
+  phaseWhenSignedIn,
   shortHouseholdId,
   type HouseholdFace,
 } from '../src/sync/household-label';
@@ -78,5 +79,19 @@ describe('household identity', () => {
         }),
       ),
     ).toBe('メンバー 3人 · はなこ、じろう と共有中');
+  });
+});
+
+describe('signed-in sync phase', () => {
+  it('reconnects an existing household instead of offering to create one', () => {
+    expect(phaseWhenSignedIn({ householdId: home, hasCoupleKey: false, openedWithInvite: false })).toBe('passphrase');
+    expect(phaseWhenSignedIn({ householdId: home, hasCoupleKey: false, openedWithInvite: true })).toBe('passphrase');
+    expect(phaseWhenSignedIn({ householdId: `  ${home}  `, hasCoupleKey: true, openedWithInvite: false })).toBe('ready');
+  });
+
+  it('offers create or join only when the server has no household for this account', () => {
+    expect(phaseWhenSignedIn({ householdId: null, hasCoupleKey: false, openedWithInvite: false })).toBe('choose');
+    expect(phaseWhenSignedIn({ householdId: '   ', hasCoupleKey: false, openedWithInvite: false })).toBe('choose');
+    expect(phaseWhenSignedIn({ householdId: null, hasCoupleKey: false, openedWithInvite: true })).toBe('join');
   });
 });

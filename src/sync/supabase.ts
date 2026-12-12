@@ -83,6 +83,57 @@ export async function sessionUserId(client: SupabaseClient): Promise<string | nu
   return identity?.id ?? null;
 }
 
+export interface OwnHousehold {
+  id: string;
+  inviteCode: string;
+  kdfSalt: string;
+  kdfIterations: number;
+  keyCheckIv: string;
+  keyCheckCt: string;
+  members: HouseholdMember[];
+}
+
+/**
+ * The signed-in user's household, if `household_members` / `households` RLS can see it.
+ * A fresh device has no local household id, but membership is still visible because
+ * `is_member` is true for that user's own row.
+ */
+export async function fetchOwnHousehold(client: SupabaseClient): Promise<OwnHousehold | null> {
+  const { data, error } = await client.from('household_members').select('household_id, user_id, display_name');
+  raise(error);
+  const memberships = (data ?? []) as { household_id?: string; user_id?: string; display_name?: string }[];
+  const householdId = memberships.find((row) => row.household_id)?.household_id;
+  if (!householdId) return null;
+  const { data: homes, error: homeError } = await client
+    .from('households')
+    .select('id, invite_code, kdf_salt, kdf_iterations, key_check_iv, key_check_ct')
+    .eq('id', householdId)
+    .limit(1);
+  raise(homeError);
+  const home = ((homes ?? []) as {
+    id?: string;
+    invite_code?: string;
+    kdf_salt?: string;
+    kdf_iterations?: number;
+    key_check_iv?: string;
+    key_check_ct?: string;
+  }[])[0];
+  const iterations = Number(home?.kdf_iterations);
+  if (!home?.id || !home.kdf_salt || !home.key_check_iv || !home.key_check_ct || !Number.isFinite(iterations)) return null;
+  const members = memberships
+    .filter((row) => row.household_id === home.id && row.user_id)
+    .map((row) => ({ userId: row.user_id as string, displayName: row.display_name ?? '' }));
+  return {
+    id: home.id,
+    inviteCode: home.invite_code?.trim() ?? '',
+    kdfSalt: home.kdf_salt,
+    kdfIterations: iterations,
+    keyCheckIv: home.key_check_iv,
+    keyCheckCt: home.key_check_ct,
+    members,
+  };
+}
+
 /** Invite code currently stored for this household. Members can read it under existing RLS. */
 export async function readHouseholdInvite(client: SupabaseClient, householdId: string): Promise<string | null> {
   const { data, error } = await client.from('households').select('invite_code').eq('id', householdId).limit(1);

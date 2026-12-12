@@ -1,7 +1,7 @@
 import { esc } from './html';
 import { computeStats, dayKey, formatDayHeading, occurredAt, todayISO } from './model';
-import { monthKanji, stampFor, warekiHeading, weekdayKanji } from './present';
-import { navigate, parseHash, type Route, type TabName } from './router';
+import { stampFor, warekiHeading, weekdayKanji } from './present';
+import { navigate, parseHash, returnPath, type Route, type TabName } from './router';
 import { app, concealAccounts, setShowSecrets } from './state';
 import { renderAccountForm, renderAccounts } from './views/accounts';
 import { renderBackup } from './views/backup-view';
@@ -9,6 +9,7 @@ import { renderCalendar, renderDay } from './views/calendar';
 import { renderCategories, renderCategoryEdit } from './views/categories';
 import { renderCategory, renderWant } from './views/category';
 import { renderForm } from './views/form';
+import { renderBrowse } from './views/browse';
 import { renderHome } from './views/home';
 import { renderInstall } from './views/install';
 import { renderMigrate } from './views/lock';
@@ -18,15 +19,18 @@ import { renderSync } from './views/sync-view';
 import { renderStats } from './views/stats';
 import { renderTimeline } from './views/timeline';
 
-type Header = { kind: 'home' } | { kind: 'stats' } | { kind: 'title'; title: string; back?: string };
+type HeaderAction = { href: string; label: string };
+
+type Header =
+  | { kind: 'mast'; tally: boolean; gearBack: string }
+  | { kind: 'title'; title: string; back?: string; action?: HeaderAction; gearBack?: string };
 
 const TABS: { id: TabName; href: string; label: string }[] = [
-  { id: 'home', href: '/', label: 'きょう' },
-  { id: 'timeline', href: '/timeline', label: '記録' },
-  { id: 'calendar', href: '/calendar', label: '暦' },
-  { id: 'stats', href: '/stats', label: '集計' },
-  { id: 'menu', href: '/menu', label: 'その他' },
+  { id: 'home', href: '/', label: 'つける' },
+  { id: 'view', href: '/view', label: 'みる' },
 ];
+
+const GEAR = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.2 7.2 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.58.22-1.13.53-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.4.31.6.22l2.39-.96c.5.41 1.05.72 1.63.94l.36 2.54c.05.24.26.42.5.42h3.84c.24 0 .45-.18.5-.42l.36-2.54c.58-.22 1.13-.53 1.63-.94l2.39.96c.22.09.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>`;
 
 function resolve(route: Route): Route {
   if (route.name === 'category' && !app.categories.some((category) => category.id === route.id)) return { name: 'home' };
@@ -43,41 +47,50 @@ function fallbackPath(route: Route): string {
   return '/';
 }
 
-function toolsHtml(): string {
-  if (app.secretCategoryCount <= 0) return '';
-  return `<div class="tools"><button type="button" class="secret-btn" data-testid="secret-toggle" aria-pressed="${app.showSecrets ? 'true' : 'false'}">${app.showSecrets ? '表示中' : '伏せる'}</button></div>`;
+function gearHtml(back: string | undefined): string {
+  if (!back) return '';
+  return `<button type="button" class="gear" data-testid="nav-settings" data-href="/menu" data-return="${esc(back)}" aria-label="設定">${GEAR}</button>`;
 }
 
-function homeMast(): string {
+function secretHtml(): string {
+  if (app.secretCategoryCount <= 0) return '';
+  return `<button type="button" class="secret-btn" data-testid="secret-toggle" aria-pressed="${app.showSecrets ? 'true' : 'false'}">${app.showSecrets ? '表示中' : '伏せる'}</button>`;
+}
+
+function toolsHtml(gearBack: string | undefined, action?: HeaderAction): string {
+  const add = action
+    ? `<button type="button" class="header-add" data-testid="header-add" data-href="${esc(action.href)}" aria-label="${esc(action.label)}">+</button>`
+    : '';
+  const inner = `${add}${secretHtml()}${gearHtml(gearBack)}`;
+  return inner ? `<div class="tools">${inner}</div>` : '';
+}
+
+function dateMast(tally: boolean, gearBack: string): string {
   const now = new Date();
+  const tallyHtml = tally ? tallyLine(now) : '';
+  return `<header class="mast">
+      <div class="date"><div class="m">${esc(warekiHeading(now))}</div><div class="d-row"><span class="d">${now.getDate()}</span><span class="w">${esc(weekdayKanji(now))}</span></div></div>
+      ${toolsHtml(gearBack)}
+    </header>
+    ${tallyHtml}`;
+}
+
+function tallyLine(now: Date): string {
   const stats = computeStats(app.categories, app.entries);
   const today = todayISO(now);
   const todayCount = app.entries.filter((entry) => {
     const category = app.categories.find((item) => item.id === entry.categoryId);
     return category ? dayKey(occurredAt(entry, category)) === today : false;
   }).length;
-  return `<header class="mast">
-      <div class="date"><div class="m">${esc(warekiHeading(now))}</div><div class="d-row"><span class="d">${now.getDate()}</span><span class="w">${esc(weekdayKanji(now))}</span></div></div>
-      ${toolsHtml()}
-    </header>
-    <p class="tally"><span>きょう ${todayCount}件</span><span>今週 ${stats.weekCount}件 ・ 今月 ${stats.monthCount}件</span></p>`;
-}
-
-function statsMast(): string {
-  const now = new Date();
-  return `<header class="mast">
-      <div class="date"><div class="m">集計</div><div class="d-row"><span class="d month-name">${esc(monthKanji(now))}</span></div></div>
-      ${toolsHtml()}
-    </header>`;
+  return `<p class="tally"><span>きょう ${todayCount}件</span><span>今週 ${stats.weekCount}件 ・ 今月 ${stats.monthCount}件</span></p>`;
 }
 
 function headerHtml(header: Header): string {
-  if (header.kind === 'home') return homeMast();
-  if (header.kind === 'stats') return statsMast();
+  if (header.kind === 'mast') return dateMast(header.tally, header.gearBack);
   const back = header.back
     ? `<button type="button" class="back" data-back="${esc(header.back)}" aria-label="戻る">‹ 戻る</button>`
     : '<span class="back-spacer"></span>';
-  return `<header class="bar">${back}<h1>${esc(header.title)}</h1>${toolsHtml()}</header>`;
+  return `<header class="bar">${back}<h1>${esc(header.title)}</h1>${toolsHtml(header.gearBack, header.action)}</header>`;
 }
 
 function tabHtml(current: TabName): string {
@@ -92,7 +105,7 @@ function bindChrome(root: HTMLElement): void {
     void setShowSecrets(!app.showSecrets);
   });
   root.querySelectorAll<HTMLButtonElement>('[data-href]').forEach((button) => {
-    button.addEventListener('click', () => navigate(button.dataset.href || '/'));
+    button.addEventListener('click', () => navigate(button.dataset.href || '/', button.dataset.return));
   });
   root.querySelector<HTMLButtonElement>('[data-back]')?.addEventListener('click', (event) => {
     const button = event.currentTarget;
@@ -166,28 +179,37 @@ export function render(): void {
     }
     switch (route.name) {
       case 'home':
-        mount(root, 'home', { kind: 'home' }, renderHome);
+        mount(root, 'home', { kind: 'mast', tally: true, gearBack: '/' }, renderHome);
+        break;
+      case 'view':
+        mount(root, 'view', { kind: 'mast', tally: false, gearBack: '/view' }, renderBrowse);
         break;
       case 'timeline':
-        mount(root, 'timeline', { kind: 'title', title: '記録' }, renderTimeline);
+        mount(root, 'view', { kind: 'title', title: 'すべての記録', back: returnPath('/timeline', '/view'), gearBack: '/timeline' }, renderTimeline);
         break;
       case 'calendar':
-        mount(root, 'calendar', { kind: 'title', title: '暦' }, renderCalendar);
+        mount(root, null, { kind: 'title', title: '暦', back: '/' }, renderCalendar);
         break;
       case 'day':
         mount(root, null, { kind: 'title', title: formatDayHeading(dateFromIso(route.iso)), back: '/calendar' }, (body) => renderDay(body, route.iso));
         break;
       case 'stats':
-        mount(root, 'stats', { kind: 'stats' }, renderStats);
+        mount(root, null, { kind: 'title', title: '集計', back: '/' }, renderStats);
         break;
       case 'menu':
-        mount(root, 'menu', { kind: 'title', title: 'その他' }, renderMenu);
+        mount(root, null, { kind: 'title', title: '設定', back: returnPath('/menu', '/') }, renderMenu);
         break;
       case 'category':
-        mount(root, null, { kind: 'title', title: categoryTitle(route.id), back: '/' }, (body) => renderCategory(body, route.id));
+        mount(root, 'view', {
+          kind: 'title',
+          title: categoryTitle(route.id),
+          back: returnPath(`/c/${route.id}`, '/view'),
+          action: { href: `/c/${route.id}/new`, label: '記録を追加' },
+          gearBack: `/c/${route.id}`,
+        }, (body) => renderCategory(body, route.id));
         break;
       case 'entry-new':
-        mount(root, null, { kind: 'title', title: newEntryTitle(route.categoryId), back: `/c/${route.categoryId}` }, (body) =>
+        mount(root, null, { kind: 'title', title: newEntryTitle(route.categoryId), back: returnPath(`/c/${route.categoryId}/new`, `/c/${route.categoryId}`) }, (body) =>
           renderForm(body, { categoryId: route.categoryId }),
         );
         break;
@@ -221,16 +243,22 @@ export function render(): void {
         mount(root, null, { kind: 'title', title: '招待をうける', back: '/menu' }, (body) => renderSync(body, route.code));
         break;
       case 'accounts':
-        mount(root, null, { kind: 'title', title: 'アカウント帳', back: '/menu' }, renderAccounts);
+        mount(root, 'view', {
+          kind: 'title',
+          title: 'アカウント帳',
+          back: returnPath('/accounts', '/view'),
+          action: { href: '/accounts/new', label: 'アカウントを追加' },
+          gearBack: '/accounts',
+        }, renderAccounts);
         break;
       case 'account-new':
-        mount(root, null, { kind: 'title', title: '帳を追加', back: '/accounts' }, (body) => renderAccountForm(body, null));
+        mount(root, null, { kind: 'title', title: '帳を追加', back: returnPath('/accounts/new', '/accounts') }, (body) => renderAccountForm(body, null));
         break;
       case 'account-edit':
         mount(root, null, { kind: 'title', title: '帳を直す', back: '/accounts' }, (body) => renderAccountForm(body, route.id));
         break;
       default:
-        mount(root, 'home', { kind: 'home' }, renderHome);
+        mount(root, 'home', { kind: 'mast', tally: true, gearBack: '/' }, renderHome);
     }
   } catch (error) {
     console.error(error);

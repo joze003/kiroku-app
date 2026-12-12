@@ -55,7 +55,7 @@ export function renderMenu(root: HTMLElement): void {
     <p data-persist>${app.persisted ? 'この端末に残す許可があるよ' : 'ホーム画面に追加すると消えにくいよ'}</p>
   </div>`;
   root.querySelectorAll<HTMLButtonElement>('[data-href]').forEach((button) => {
-    button.addEventListener('click', () => navigate(button.dataset.href || '/'));
+    button.addEventListener('click', () => navigate(button.dataset.href || '/', '/menu'));
   });
   root.querySelector('[data-testid="secret-toggle-menu"]')?.addEventListener('click', () => {
     void setShowSecrets(!app.showSecrets);
