@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { monthKanji, stampFor, stampTone, warekiHeading, weekdayKanji } from '../src/present';
+import { ADDITIONAL_ICON_OPTIONS } from '../src/model';
 
 describe('stampFor', () => {
+  it('offers 20 additional named icon choices including 美 and 映像', () => {
+    expect(ADDITIONAL_ICON_OPTIONS).toHaveLength(20);
+    expect(ADDITIONAL_ICON_OPTIONS).toContainEqual({ icon: '🎨', name: '美' });
+    expect(ADDITIONAL_ICON_OPTIONS).toContainEqual({ icon: '🎬', name: '映像' });
+  });
+
   it('maps the built-in emoji to seals', () => {
     expect(stampFor({ icon: '🍺', name: 'お酒', builtin: 'alcohol' })).toBe('酒');
     expect(stampFor({ icon: '🎤', name: 'カラオケ', builtin: 'karaoke' })).toBe('歌');
     expect(stampFor({ icon: '📅', name: 'イベント', builtin: 'event' })).toBe('催');
     expect(stampFor({ icon: '🌙', name: '夜の記録', builtin: 'night', secret: true })).toBe('夜');
+    expect(stampFor({ icon: '🎨', name: '美' })).toBe('美');
+    expect(stampFor({ icon: '🎬', name: '映像' })).toBe('映');
   });
 
   it('falls back to the first character of the name', () => {

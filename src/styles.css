@@ -868,6 +868,26 @@ body:has(.entry-actions) #toast { bottom: calc(80px + env(safe-area-inset-bottom
   border: 1px solid var(--rule);
   font-size: 18px;
 }
+.emoji-pick {
+  width: 54px;
+  height: 54px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 2px;
+}
+.emoji-mark { line-height: 1; }
+.emoji-name {
+  max-width: 50px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--gothic);
+  font-size: 9px;
+  line-height: 1.1;
+}
 .emoji-pick[aria-pressed="true"], .color-pick[aria-pressed="true"] { outline: 1.5px solid var(--shu); outline-offset: 1px; }
 .color-row { margin-bottom: 8px; }
 .stamp-preview { font-family: var(--mincho); font-size: 32px; font-weight: 800; line-height: 1; margin: 0 0 8px; }

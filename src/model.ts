@@ -2,7 +2,56 @@ import type { Category, Entry, FieldDef, Value } from './types';
 
 export const COLORS = ['#E07A5F', '#F4A261', '#E5989B', '#81B29A', '#7C9CBF', '#C084FC', '#D4A373', '#6D6875'];
 
-export const ICONS = ['🍺', '🍷', '🎤', '🎵', '📅', '🌸', '🌙', '☕', '🍰', '🍜', '📚', '✈️', '🎮', '🏃', '💤', '⭐', '📝', '🐾', '💼', '🎁', '🍵', '📷'];
+const BASE_ICON_OPTIONS: { icon: string; name: string }[] = [
+  { icon: '🍺', name: 'お酒' },
+  { icon: '🍷', name: 'ワイン' },
+  { icon: '🎤', name: 'カラオケ' },
+  { icon: '🎵', name: '音楽' },
+  { icon: '📅', name: 'イベント' },
+  { icon: '🌸', name: '花' },
+  { icon: '🌙', name: '夜' },
+  { icon: '☕', name: 'コーヒー' },
+  { icon: '🍰', name: 'お菓子' },
+  { icon: '🍜', name: '麺' },
+  { icon: '📚', name: '読書' },
+  { icon: '✈️', name: '旅行' },
+  { icon: '🎮', name: 'ゲーム' },
+  { icon: '🏃', name: '運動' },
+  { icon: '💤', name: '睡眠' },
+  { icon: '⭐', name: '星' },
+  { icon: '📝', name: 'メモ' },
+  { icon: '🐾', name: 'ペット' },
+  { icon: '💼', name: '仕事' },
+  { icon: '🎁', name: '贈り物' },
+  { icon: '🍵', name: 'お茶' },
+  { icon: '📷', name: '写真' },
+];
+
+export const ADDITIONAL_ICON_OPTIONS: { icon: string; name: string }[] = [
+  { icon: '🎨', name: '美' },
+  { icon: '🎬', name: '映像' },
+  { icon: '🍳', name: '料理' },
+  { icon: '🚶', name: '散歩' },
+  { icon: '🧳', name: '旅' },
+  { icon: '🛍️', name: '買い物' },
+  { icon: '🧹', name: '掃除' },
+  { icon: '📖', name: '読書' },
+  { icon: '✏️', name: '勉強' },
+  { icon: '💻', name: '仕事' },
+  { icon: '🩺', name: '健康' },
+  { icon: '💄', name: 'おしゃれ' },
+  { icon: '🧸', name: '子ども' },
+  { icon: '🌱', name: '植物' },
+  { icon: '🎣', name: '釣り' },
+  { icon: '🚗', name: '車' },
+  { icon: '🛠️', name: '趣味' },
+  { icon: '🎲', name: '娯楽' },
+  { icon: '🌍', name: '世界' },
+  { icon: '⏰', name: '時間' },
+];
+
+export const ICON_OPTIONS = [...BASE_ICON_OPTIONS, ...ADDITIONAL_ICON_OPTIONS];
+export const ICONS = ICON_OPTIONS.map((option) => option.icon);
 
 export const BUILTINS: Category[] = [
   {

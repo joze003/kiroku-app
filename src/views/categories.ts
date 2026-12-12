@@ -1,6 +1,6 @@
 import { confirmDialog } from '../dialog';
 import { chevronSvg, esc, uid } from '../html';
-import { COLORS, ICONS, isSharedCategory } from '../model';
+import { COLORS, ICON_OPTIONS, isSharedCategory } from '../model';
 import { stampFor, stampTone } from '../present';
 import { navigate } from '../router';
 import { quickCategoryId, resolveQuickCategoryId, setQuickCategoryId } from '../quick-pref';
@@ -366,7 +366,7 @@ function editorHtml(draft: Category, existing: boolean, openIds: ReadonlySet<str
     <p class="hint">印</p>
     <p class="stamp-preview" aria-hidden="true">${esc(stampFor(draft))}</p>
     <p class="hint">アイコン</p>
-    <div class="emoji-row">${ICONS.map((icon) => `<button type="button" class="emoji-pick" data-icon="${esc(icon)}" aria-pressed="${draft.icon === icon ? 'true' : 'false'}">${icon}</button>`).join('')}</div>
+    <div class="emoji-row">${ICON_OPTIONS.map((option) => `<button type="button" class="emoji-pick" data-icon="${esc(option.icon)}" aria-pressed="${draft.icon === option.icon ? 'true' : 'false'}" aria-label="${esc(option.name)}" title="${esc(option.name)}"><span class="emoji-mark">${option.icon}</span><span class="emoji-name">${esc(option.name)}</span></button>`).join('')}</div>
     <p class="hint">色</p>
     <div class="color-row">${COLORS.map((color) => `<button type="button" class="color-pick" data-color="${color}" style="background:${color}" aria-pressed="${draft.color === color ? 'true' : 'false'}" aria-label="色"></button>`).join('')}</div>
     <label class="switch-row"><span>シークレット<small>一覧や集計では、表示するまで隠して暗号化する</small></span><input type="checkbox" id="cat-secret" ${draft.secret ? 'checked' : ''} /></label>
