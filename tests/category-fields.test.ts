@@ -49,16 +49,25 @@ describe('field cards', () => {
     expect(html).not.toContain('、');
   });
 
-  it('omits a blank placeholder and keeps quick only on number fields', () => {
+  it('omits a blank placeholder and keeps quick settings by field type', () => {
     expect(persistableField({ ...amount, placeholder: '   ' }).placeholder).toBeUndefined();
     expect(persistableField(amount).quick).toBe(true);
     expect(persistableField(amount).unit).toBe('杯');
     const switched = persistableField({ ...amount, type: 'text' });
-    expect(switched.quick).toBeUndefined();
+    expect(switched.quick).toBe(true);
     expect(switched.unit).toBeUndefined();
     expect(persistableField({ ...kind, placeholder: '' }).placeholder).toBeUndefined();
     expect(persistableField(kind).options).toEqual(['ビール', 'ワイン']);
     expect(persistableField(kind).placeholder).toBe('種類');
+  });
+
+  it('allows a text field to be selected for quick entry', () => {
+    expect(persistableField({ id: 'place', label: '場所', type: 'text', quick: true })).toEqual({
+      id: 'place',
+      label: '場所',
+      type: 'text',
+      quick: true,
+    });
   });
 });
 

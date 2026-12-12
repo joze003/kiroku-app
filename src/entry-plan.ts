@@ -30,6 +30,8 @@ export function focusField(category: Category, filled?: Record<string, Value>): 
  * A required text or number wins. Otherwise the first free-text field, then a number.
  */
 export function quickField(category: Category): FieldDef | undefined {
+  const selected = category.fields.find((field) => field.quick && (field.type === 'text' || field.type === 'number'));
+  if (selected) return selected;
   const requiredFill = category.fields.find((field) => field.required && isTextLike(field));
   if (requiredFill) return requiredFill;
   const blocking = category.fields.some((field) => field.required && field.type !== 'date');

@@ -64,7 +64,7 @@ export const BUILTINS: Category[] = [
     sharing: 'shared',
     sort: 10,
     fields: [
-      { id: 'name', label: 'お酒の名前', type: 'text', required: true, placeholder: 'ハイボール' },
+      { id: 'name', label: 'お酒の名前', type: 'text', required: true, quick: true, placeholder: 'ハイボール' },
       {
         id: 'type',
         label: '種類',
@@ -87,7 +87,7 @@ export const BUILTINS: Category[] = [
     sharing: 'shared',
     sort: 20,
     fields: [
-      { id: 'song', label: '曲名', type: 'text', required: true, placeholder: '曲名' },
+      { id: 'song', label: '曲名', type: 'text', required: true, quick: true, placeholder: '曲名' },
       { id: 'artist', label: 'アーティスト', type: 'text', placeholder: '歌手名' },
       { id: 'status', label: '状態', type: 'select', options: ['歌った', '歌いたい'] },
       { id: 'score', label: '点数', type: 'number', unit: '点' },
@@ -104,7 +104,7 @@ export const BUILTINS: Category[] = [
     sharing: 'shared',
     sort: 30,
     fields: [
-      { id: 'title', label: 'タイトル', type: 'text', required: true, placeholder: '同窓会' },
+      { id: 'title', label: 'タイトル', type: 'text', required: true, quick: true, placeholder: '同窓会' },
       { id: 'at', label: '日時', type: 'date', withTime: true },
       { id: 'people', label: 'だれと', type: 'text', placeholder: 'なまえ' },
       { id: 'memo', label: 'メモ', type: 'text' },

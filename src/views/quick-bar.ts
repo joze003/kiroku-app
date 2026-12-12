@@ -1,10 +1,10 @@
-import { planQuickEntry, quickField } from '../entry-plan';
+import { quickField } from '../entry-plan';
 import { chevronSvg, esc, uid } from '../html';
-import { resolveQuickCategoryId } from '../quick-pref';
+import { nowLocalDatetime, todayISO } from '../model';
+import { stampFor, stampTone } from '../present';
 import { navigate } from '../router';
-import { app, saveEntry, setPrefill } from '../state';
-import { toast } from '../toast';
-import type { Category, Entry } from '../types';
+import { app, moveCategory, saveEntry } from '../state';
+import type { Category, Entry, Value } from '../types';
 
 /** 記す sits on the left for the thumb. The line and category follow it. */
 export function quickEntryHtml(categories: { id: string; name: string }[], selected: string): string {
@@ -23,56 +23,61 @@ export function quickEntryHtml(categories: { id: string; name: string }[], selec
   </form>`;
 }
 
-export function mountQuickEntry(host: HTMLElement, preferredId?: string): void {
+export function mountQuickEntry(host: HTMLElement): void {
   const categories = app.categories;
   if (!categories.length) {
     host.replaceChildren();
     return;
   }
-  const ids = categories.map((category) => category.id);
-  const selected = preferredId && ids.includes(preferredId) ? preferredId : resolveQuickCategoryId(ids);
-  host.innerHTML = quickEntryHtml(categories, selected);
-  const form = host.querySelector('form');
-  const select = host.querySelector<HTMLSelectElement>('[data-testid="quick-category"]');
-  const input = host.querySelector<HTMLInputElement>('[data-testid="quick-input"]');
-  const error = host.querySelector('[data-quick-error]');
-  const button = host.querySelector<HTMLButtonElement>('[data-testid="quick-save"]');
-  if (!form || !select || !input || !button) return;
-  const line = input;
-  const saveButton = button;
-  const paint = () => {
-    const category = categories.find((item) => item.id === select.value);
-    const field = category ? quickField(category) : undefined;
-    line.placeholder = field?.label || 'メモ';
-    line.setAttribute('aria-label', field?.label || '記録');
-    line.inputMode = field?.type === 'number' ? 'decimal' : 'text';
-  };
-  select.addEventListener('change', () => {
-    if (error) error.textContent = '';
-    paint();
-  });
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const category = categories.find((item) => item.id === select.value);
-    if (!category) return;
-    void submit(category);
-  });
-  paint();
+  host.innerHTML = `<div class="quick-list">${categories.map((category, index) => quickListRowHtml(category, index, categories.length)).join('')}</div>`;
 
-  async function submit(category: Category): Promise<void> {
-    const plan = planQuickEntry(category, line.value);
-    if (plan.action === 'invalid') {
-      if (error) error.textContent = plan.message;
-      line.focus();
+  host.querySelectorAll<HTMLFormElement>('[data-quick-row]').forEach((form) => {
+    const categoryId = form.dataset.quickRow || '';
+    const category = categories.find((item) => item.id === categoryId);
+    if (!category) return;
+    const input = form.querySelector<HTMLInputElement>('input');
+    const error = form.querySelector<HTMLElement>('[data-quick-error]');
+    const button = form.querySelector<HTMLButtonElement>('[data-quick-save]');
+    form.addEventListener('submit', (event) => {
+    event.preventDefault();
+      void submit(category, input, error, button);
+    });
+  });
+  host.querySelectorAll<HTMLButtonElement>('[data-quick-move]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const id = button.dataset.quickMoveId;
+      const direction = Number(button.dataset.quickMove);
+      if (id && (direction === -1 || direction === 1)) void moveCategory(id, direction);
+    });
+  });
+
+  async function submit(category: Category, input: HTMLInputElement | null, error: HTMLElement | null, saveButton: HTMLButtonElement | null): Promise<void> {
+    if (!input) return;
+    const field = quickField(category);
+    const raw = input.value.trim();
+    if (!raw) {
+      if (error) error.textContent = '書いてね';
+      input.focus();
       return;
     }
-    if (plan.action === 'form') {
-      setPrefill(category.id, plan.values);
-      toast('続きを書いてね');
-      navigate(`/c/${category.id}/new`, location.hash.replace(/^#/, '') || '/');
+    const values: Record<string, Value> = {};
+    if (field?.type === 'number') {
+      if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)) {
+        if (error) error.textContent = '数字を入れてね';
+        input.focus();
+        return;
+      }
+      values[field.id] = Number(raw);
+    } else if (field) {
+      values[field.id] = raw;
+    } else {
+      if (error) error.textContent = '一覧で入力する項目を選んでね';
       return;
     }
-    saveButton.disabled = true;
+    for (const dateField of category.fields) {
+      if (dateField.type === 'date') values[dateField.id] = dateField.withTime ? nowLocalDatetime() : todayISO();
+    }
+    if (saveButton) saveButton.disabled = true;
     const now = Date.now();
     const entry: Entry = {
       id: uid(),
@@ -80,14 +85,29 @@ export function mountQuickEntry(host: HTMLElement, preferredId?: string): void {
       createdAt: now,
       updatedAt: now,
       pinned: false,
-      values: plan.values,
+      values,
     };
     try {
-      await saveEntry(entry);
-      toast('残したよ');
+      await saveEntry(entry, false);
+      navigate(`/e/${entry.id}`);
     } catch {
-      saveButton.disabled = false;
+      if (saveButton) saveButton.disabled = false;
       if (error) error.textContent = '残せなかった';
     }
   }
+}
+
+export function quickListRowHtml(category: Category, index: number, total: number): string {
+  const field = quickField(category);
+  const label = field?.label || 'メモ';
+  const inputMode = field?.type === 'number' ? 'decimal' : 'text';
+  return `<form class="quick-list-row" data-quick-row="${esc(category.id)}">
+    <span class="c ${stampTone(category)}">${esc(stampFor(category))}</span>
+    <span class="quick-list-name">${esc(category.name)}</span>
+    <input data-quick-input="${esc(category.id)}" aria-label="${esc(label)}" placeholder="${esc(label)}" inputmode="${inputMode}" autocomplete="off" />
+    <button type="button" class="icon-btn quick-move" data-quick-move="-1" data-quick-move-id="${esc(category.id)}" aria-label="${esc(category.name)}を上へ" ${index === 0 ? 'disabled' : ''}>↑</button>
+    <button type="button" class="icon-btn quick-move" data-quick-move="1" data-quick-move-id="${esc(category.id)}" aria-label="${esc(category.name)}を下へ" ${index === total - 1 ? 'disabled' : ''}>↓</button>
+    <button type="submit" class="btn tiny" data-quick-save>記す</button>
+    <p class="pin-error" data-quick-error></p>
+  </form>`;
 }

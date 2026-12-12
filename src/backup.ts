@@ -25,7 +25,7 @@ function normalizeField(raw: Partial<FieldDef>, index: number): FieldDef | null 
     type: raw.type as FieldType,
   };
   if (raw.required) field.required = true;
-  if (raw.quick && field.type === 'number') field.quick = true;
+  if (raw.quick && (field.type === 'text' || field.type === 'number')) field.quick = true;
   if (typeof raw.unit === 'string' && raw.unit.trim()) field.unit = raw.unit.trim().slice(0, 8);
   if (raw.withTime && field.type === 'date') field.withTime = true;
   if (typeof raw.placeholder === 'string' && raw.placeholder.trim()) field.placeholder = raw.placeholder.trim().slice(0, 40);
@@ -51,6 +51,10 @@ function normalizeCategory(raw: Partial<Category>, index: number): Category {
     if (!field.quick) continue;
     if (quickSeen) field.quick = false;
     quickSeen = true;
+  }
+  if (!quickSeen) {
+    const fallback = fields.find((field) => field.type === 'text' || field.type === 'number');
+    if (fallback) fallback.quick = true;
   }
   const id = safeId(raw.id, `cat_${index}`);
   const builtin = raw.builtin ? String(raw.builtin).slice(0, 40) : undefined;

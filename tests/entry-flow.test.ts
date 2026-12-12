@@ -42,6 +42,14 @@ describe('entry actions', () => {
 });
 
 describe('focus field', () => {
+  it('uses the category editor selected field for the quick list', () => {
+    const selected = category([
+      { id: 'memo', label: 'メモ', type: 'text' },
+      { id: 'place', label: '場所', type: 'text', quick: true },
+    ]);
+    expect(quickField(selected)?.id).toBe('place');
+  });
+
   it('focuses the first required text or number', () => {
     expect(focusField(alcohol)?.id).toBe('name');
     expect(focusField(category([{ id: 'n', label: '回数', type: 'number', required: true }]))?.id).toBe('n');
@@ -77,10 +85,10 @@ describe('quick entry plan', () => {
   });
 
   it('saves a note when the category has no required field', () => {
-    expect(quickField(night)?.id).toBe('memo');
-    expect(planQuickEntry(night, 'ひとこと', now)).toEqual({
+    expect(quickField(night)?.id).toBe('count');
+    expect(planQuickEntry(night, '2', now)).toEqual({
       action: 'save',
-      values: { at: '2026-12-12', memo: 'ひとこと' },
+      values: { at: '2026-12-12', count: 2 },
     });
   });
 

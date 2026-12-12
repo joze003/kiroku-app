@@ -29,7 +29,7 @@ function categoryFromPayload(value: Category, id: string, updatedAt: number): Ca
     if (!FIELD_TYPES.has(field.type)) continue;
     const next: FieldDef = { id: field.id.slice(0, 80), label: field.label.slice(0, 40), type: field.type };
     if (field.required) next.required = true;
-    if (field.quick && next.type === 'number') next.quick = true;
+    if (field.quick && (next.type === 'text' || next.type === 'number')) next.quick = true;
     if (typeof field.unit === 'string' && field.unit.trim()) next.unit = field.unit.trim().slice(0, 8);
     if (field.withTime && next.type === 'date') next.withTime = true;
     if (typeof field.placeholder === 'string' && field.placeholder.trim()) next.placeholder = field.placeholder.trim().slice(0, 40);
@@ -40,6 +40,16 @@ function categoryFromPayload(value: Category, id: string, updatedAt: number): Ca
     fields.push(next);
   }
   if (!fields.length) fields.push({ id: 'memo', label: 'メモ', type: 'text' });
+  let quickSeen = false;
+  for (const field of fields) {
+    if (!field.quick) continue;
+    if (quickSeen) field.quick = false;
+    quickSeen = true;
+  }
+  if (!fields.some((field) => field.quick && (field.type === 'text' || field.type === 'number'))) {
+    const fallback = fields.find((field) => field.type === 'text' || field.type === 'number');
+    if (fallback) fallback.quick = true;
+  }
   return {
     id,
     name: value.name.trim().slice(0, 40) || 'カテゴリ',

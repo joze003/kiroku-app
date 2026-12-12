@@ -128,7 +128,7 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
     });
     let seenQuick = false;
     for (const field of next) {
-      if (field.type !== 'number' || !field.quick) continue;
+      if ((field.type !== 'text' && field.type !== 'number') || !field.quick) continue;
       if (seenQuick) field.quick = false;
       seenQuick = true;
     }
@@ -164,6 +164,20 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
         const id = select.closest<HTMLElement>('.field-card')?.dataset.fid;
         read();
         if (id) expanded.add(id);
+        paint();
+      });
+    });
+    root.querySelectorAll<HTMLInputElement>('[data-quick]').forEach((checkbox) => {
+      checkbox.addEventListener('change', () => {
+        read();
+        for (const field of draft.fields) {
+          if (field.id !== (checkbox.closest<HTMLElement>('.field-card')?.dataset.fid ?? '')) field.quick = false;
+        }
+        if (!checkbox.checked) {
+          const id = checkbox.closest<HTMLElement>('.field-card')?.dataset.fid;
+          const field = draft.fields.find((item) => item.id === id);
+          if (field) field.quick = false;
+        }
         paint();
       });
     });
@@ -263,6 +277,10 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
       if (error) error.textContent = '項目をひとつは残してね';
       return;
     }
+    if (draft.fields.filter((field) => field.quick && (field.type === 'text' || field.type === 'number')).length !== 1) {
+      if (error) error.textContent = '一覧で入力する項目をひとつ選んでね';
+      return;
+    }
     if (draft.fields.some((field) => field.type === 'select' && !field.options?.length)) {
       if (error) error.textContent = '選択の項目には選択肢が必要だよ';
       return;
@@ -334,23 +352,28 @@ function readField(row: HTMLElement, old: FieldDef | undefined): FieldDef {
   const unitInput = row.querySelector<HTMLInputElement>('[data-unit]');
   const unit = (unitInput ? unitInput.value : (old?.unit ?? '')).trim().slice(0, 8);
   if (unit) field.unit = unit;
-  if (old?.quick) field.quick = true;
+  if (field.type === 'text' || field.type === 'number') {
+    const quickInput = row.querySelector<HTMLInputElement>('[data-quick]');
+    if (quickInput ? quickInput.checked : !!old?.quick) field.quick = true;
+  }
   const timeInput = row.querySelector<HTMLInputElement>('[data-time]');
   if (timeInput ? timeInput.checked : !!old?.withTime) field.withTime = true;
   if (old?.options) field.options = [...old.options];
   return field;
 }
 
-/** Drop editor-only leftovers so a saved category matches its field type. `quick` stays on number fields. */
+/** Drop editor-only leftovers so a saved category matches its field type. */
 export function persistableField(field: FieldDef): FieldDef {
   const next: FieldDef = { id: field.id, label: field.label, type: field.type };
   const placeholder = field.placeholder?.trim().slice(0, 40);
   if (placeholder) next.placeholder = placeholder;
   if (field.required) next.required = true;
+  if (field.type === 'text' || field.type === 'number') {
+    if (field.quick) next.quick = true;
+  }
   if (field.type === 'number') {
     const unit = field.unit?.trim().slice(0, 8);
     if (unit) next.unit = unit;
-    if (field.quick) next.quick = true;
   }
   if (field.type === 'date' && field.withTime) next.withTime = true;
   if (field.type === 'select') {
@@ -423,6 +446,7 @@ export function fieldCardHtml(field: FieldDef, index: number, total: number, ope
         </label>
         <div class="field-card-foot">
           <label class="field-check"><input type="checkbox" data-required ${field.required ? 'checked' : ''} /> 必須項目にする</label>
+          ${(field.type === 'text' || field.type === 'number') ? `<label class="field-check"><input type="checkbox" data-quick ${field.quick ? 'checked' : ''} /> 一覧で入力する</label>` : ''}
           <button type="button" class="text-btn" data-remove-field="${esc(field.id)}">この項目を削除</button>
         </div>
       </div>`
@@ -432,6 +456,7 @@ export function fieldCardHtml(field: FieldDef, index: number, total: number, ope
       <button type="button" class="field-card-toggle" data-field-toggle aria-expanded="${open ? 'true' : 'false'}">
         <span class="field-card-name${named ? '' : ' is-empty'}">${esc(named || '項目名')}</span>
         ${field.required ? '<i class="req">必須</i>' : ''}
+        ${field.quick ? '<i class="quick-mark">一覧</i>' : ''}
         <span class="type-badge">${esc(fieldTypeBadge(field))}</span>
         <span class="field-chev" aria-hidden="true">${open ? '▴' : '▾'}</span>
       </button>

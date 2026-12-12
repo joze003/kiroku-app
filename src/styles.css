@@ -476,6 +476,23 @@ body:has(.entry-actions) #toast { bottom: calc(80px + env(safe-area-inset-bottom
 .quick-entry input::placeholder { color: var(--ink-3); font-weight: 400; }
 .quick-entry input:focus, .quick-entry select:focus { outline: none; box-shadow: none; }
 .quick-entry .pin-error:empty { display: none; }
+.quick-list { display: flex; flex-direction: column; margin: 2px 0 12px; border-top: 1px solid var(--rule); }
+.quick-list-row {
+  display: grid;
+  grid-template-columns: 32px minmax(54px, 0.7fr) minmax(90px, 1fr) 28px 28px 52px;
+  align-items: center;
+  column-gap: 6px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--rule);
+}
+.quick-list-row .c { justify-self: start; width: 28px; height: 28px; margin: 0; font-size: 13px; }
+.quick-list-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 700; }
+.quick-list-row input { width: 100%; min-width: 0; height: 36px; border: 0; border-bottom: 1px solid var(--ink); border-radius: 0; background: transparent; font-size: 15px; }
+.quick-list-row input:focus { outline: none; box-shadow: none; }
+.quick-list-row .quick-move { width: 28px; min-width: 28px; height: 28px; padding: 0; }
+.quick-list-row .btn { min-height: 32px; height: 32px; padding: 0 6px; }
+.quick-list-row .pin-error { grid-column: 1 / -1; margin: -2px 0 4px; }
+.quick-list-row .pin-error:empty { display: none; }
 .quick-default {
   display: flex;
   align-items: center;
@@ -891,6 +908,7 @@ body:has(.entry-actions) #toast { bottom: calc(80px + env(safe-area-inset-bottom
 .emoji-pick[aria-pressed="true"], .color-pick[aria-pressed="true"] { outline: 1.5px solid var(--shu); outline-offset: 1px; }
 .color-row { margin-bottom: 8px; }
 .stamp-preview { font-family: var(--mincho); font-size: 32px; font-weight: 800; line-height: 1; margin: 0 0 8px; }
+.quick-mark { padding: 2px 5px; border: 1px solid var(--ink-3); border-radius: 10px; font-family: var(--gothic); font-size: 10px; font-style: normal; }
 
 .menu { display: flex; flex-direction: column; gap: 0; margin-bottom: 12px; }
 .menu-item {
