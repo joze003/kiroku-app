@@ -15,7 +15,7 @@ export type Route =
   | { name: 'menu' }
   | { name: 'category'; id: string }
   | { name: 'entry-new'; categoryId: string }
-  | { name: 'entry-edit'; id: string }
+  | { name: 'entry-edit'; id: string; continueAfterSave?: boolean }
   | { name: 'want' }
   | { name: 'categories' }
   | { name: 'category-edit'; id: string }
@@ -23,10 +23,7 @@ export type Route =
   | { name: 'install' }
   | { name: 'security' }
   | { name: 'sync' }
-  | { name: 'join'; code: string }
-  | { name: 'accounts' }
-  | { name: 'account-new' }
-  | { name: 'account-edit'; id: string };
+  | { name: 'join'; code: string };
 
 export function parseHash(hash: string): Route {
   const parts = (hash.replace(/^#/, '') || '/').split('/').filter(Boolean);
@@ -45,15 +42,12 @@ export function parseHash(hash: string): Route {
   if (parts[0] === 'security') return { name: 'security' };
   if (parts[0] === 'sync') return { name: 'sync' };
   if (parts[0] === 'join' && parts[1]) return { name: 'join', code: id(1) };
-  if (parts[0] === 'accounts' && parts[1] === 'new') return { name: 'account-new' };
-  if (parts[0] === 'accounts' && parts[1]) return { name: 'account-edit', id: id(1) };
-  if (parts[0] === 'accounts') return { name: 'accounts' };
   if (parts[0] === 'categories' && parts[1] === 'new') return { name: 'category-edit', id: 'new' };
   if (parts[0] === 'categories' && parts[1]) return { name: 'category-edit', id: id(1) };
   if (parts[0] === 'categories') return { name: 'categories' };
   if (parts[0] === 'c' && parts[1] && parts[2] === 'new') return { name: 'entry-new', categoryId: id(1) };
   if (parts[0] === 'c' && parts[1]) return { name: 'category', id: id(1) };
-  if (parts[0] === 'e' && parts[1]) return { name: 'entry-edit', id: id(1) };
+  if (parts[0] === 'e' && parts[1]) return { name: 'entry-edit', id: id(1), continueAfterSave: parts[2] === 'add' };
   return { name: 'home' };
 }
 

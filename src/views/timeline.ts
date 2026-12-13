@@ -37,6 +37,8 @@ export function renderTimeline(root: HTMLElement, favorites = false): void {
   const feed = root.querySelector<HTMLElement>('#feed');
   const input = root.querySelector<HTMLInputElement>('[data-testid="timeline-search"]');
   const count = root.querySelector<HTMLElement>('[data-testid="timeline-count"]');
+  const rangeButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-range]')];
+  const completionButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-completion]')];
   if (!feed || !input) return;
   const draw = () => {
     const matched = app.entries.filter((entry) => {
@@ -56,10 +58,10 @@ export function renderTimeline(root: HTMLElement, favorites = false): void {
     query = input.value;
     draw();
   });
-  root.querySelectorAll<HTMLButtonElement>('[data-range]').forEach((button) => {
+  rangeButtons.forEach((button) => {
     button.addEventListener('click', () => {
       range = (button.dataset.range as RangeFilter) || 'all';
-      root.querySelectorAll('[data-range]').forEach((item) => item.setAttribute('aria-pressed', item === button ? 'true' : 'false'));
+      rangeButtons.forEach((item) => item.setAttribute('aria-pressed', item === button ? 'true' : 'false'));
       draw();
     });
   });
@@ -68,10 +70,10 @@ export function renderTimeline(root: HTMLElement, favorites = false): void {
     year = value ? Number(value) : null;
     draw();
   });
-  root.querySelectorAll<HTMLButtonElement>('[data-completion]').forEach((button) => {
+  completionButtons.forEach((button) => {
     button.addEventListener('click', () => {
       completion = (button.dataset.completion as typeof completion) || 'all';
-      root.querySelectorAll('[data-completion]').forEach((item) =>
+      completionButtons.forEach((item) =>
         item.setAttribute('aria-pressed', item === button ? 'true' : 'false'),
       );
       draw();

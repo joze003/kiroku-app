@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { accountMatches, generatePassword, openableUrl, sanitizeAccount } from '../src/accounts';
-import { accountRestoreNote, openBackup } from '../src/backup';
+import { sanitizeAccount } from '../src/accounts';
+import { openBackup } from '../src/backup';
 import { BackupFormatError, importAesKey, sealWithPassphrase } from '../src/crypto';
-import { parseHash } from '../src/router';
 import type { Account, BackupPlain } from '../src/types';
 import { decryptAccount, encryptAccount } from '../src/vault';
+import { legacyAccountEntry } from '../src/state';
 
 const account: Account = {
   id: 'acct_1',
@@ -17,7 +17,7 @@ const account: Account = {
   updatedAt: 20,
 };
 
-describe('account vault at rest', () => {
+describe('legacy account data at rest', () => {
   it('encrypts the whole payload so IndexedDB would only see id, iv, and ct', async () => {
     const key = await importAesKey(crypto.getRandomValues(new Uint8Array(32)));
     const stored = await encryptAccount(
@@ -61,8 +61,6 @@ describe('account backup', () => {
     const legacySealed = await sealWithPassphrase(legacy, 'backup-phrase', 1_000);
     const legacyOpened = await openBackup(legacySealed, 'backup-phrase');
     expect(legacyOpened.accounts).toBeUndefined();
-    expect(accountRestoreNote(legacyOpened.accounts, true)).toBe('');
-    expect(accountRestoreNote(legacyOpened.accounts, false)).toContain('空になる');
 
     const data: BackupPlain = {
       magic: 'hibi-note',
@@ -90,7 +88,6 @@ describe('account backup', () => {
     expect(opened.accounts?.[0]?.userId).toBe('stream@example.com');
     expect(opened.accounts?.[0]?.url).toBe('https://watch.example/login');
     expect(opened.accounts?.[0]?.note).toBe('視聴メモABC');
-    expect(accountRestoreNote(opened.accounts, true)).toBe('アカウント帳は2件に置き換わるよ。');
 
     const empty = await sealWithPassphrase({ ...data, accounts: [] }, 'backup-phrase', 1_000);
     expect((await openBackup(empty, 'backup-phrase')).accounts).toEqual([]);
@@ -99,42 +96,25 @@ describe('account backup', () => {
   });
 });
 
-describe('account helpers', () => {
-  it('searches service and user id only, and builds a mixed password', () => {
+describe('legacy account backup conversion', () => {
+  it('sanitizes account data from old backups', () => {
     const clean = sanitizeAccount(account, 0)!;
-    expect(accountMatches(clean, '配信')).toBe(true);
-    expect(accountMatches(clean, 'STREAM@')).toBe(true);
-    expect(accountMatches(clean, 'Secret@Pass9')).toBe(false);
-    expect(accountMatches(clean, '視聴メモ')).toBe(false);
-    expect(accountMatches(clean, 'watch.example')).toBe(false);
-    expect(accountMatches(clean, '   ')).toBe(true);
     expect(sanitizeAccount({ service: '  ' }, 3)).toBeNull();
     expect(clean.shared).toBe(false);
     expect(sanitizeAccount({ ...account, shared: true }, 0)?.shared).toBe(true);
-    expect(openableUrl('https://watch.example/login')).toBe('https://watch.example/login');
-    expect(openableUrl('watch.example/login')).toBe('https://watch.example/login');
-    expect(openableUrl('javascript:alert(1)')).toBeNull();
-
-    const passwords = new Set<string>();
-    for (let i = 0; i < 20; i++) {
-      const password = generatePassword();
-      expect(password).toHaveLength(16);
-      expect(password).toMatch(/[a-z]/);
-      expect(password).toMatch(/[A-Z]/);
-      expect(password).toMatch(/[2-9]/);
-      expect(password).toMatch(/[!@#$%&*\-_?]/);
-      expect(password).not.toMatch(/[01OlI]/);
-      passwords.add(password);
-    }
-    expect(passwords.size).toBeGreaterThan(1);
-    expect(generatePassword(4)).toHaveLength(12);
-    expect(generatePassword(80)).toHaveLength(64);
   });
 
-  it('routes the vault', () => {
-    expect(parseHash('#/accounts')).toEqual({ name: 'accounts' });
-    expect(parseHash('#/accounts/new')).toEqual({ name: 'account-new' });
-    expect(parseHash('#/accounts/acct_1')).toEqual({ name: 'account-edit', id: 'acct_1' });
-    expect(parseHash('#/menu')).toEqual({ name: 'menu' });
+  it('maps legacy credentials into fields of the normal secret category', () => {
+    const entry = legacyAccountEntry({ ...account, service: '配信サービス', userId: 'stream@example.com' });
+    expect(entry.categoryId).toBe('cat_accounts');
+    expect(entry.id).toBe('legacy_acc_acct_1');
+    expect(entry.createdAt).toBe(account.createdAt);
+    expect(entry.values).toEqual({
+      service: '配信サービス',
+      userId: 'stream@example.com',
+      password: account.password,
+      url: account.url,
+      note: account.note,
+    });
   });
 });

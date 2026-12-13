@@ -11,7 +11,10 @@ export function confirmDialog(options: {
   const host = document.getElementById('modal-root');
   if (!host) return Promise.resolve(false);
   return new Promise((resolve) => {
+    let finished = false;
     const finish = (value: boolean) => {
+      if (finished) return;
+      finished = true;
       host.innerHTML = '';
       resolve(value);
     };
@@ -25,7 +28,11 @@ export function confirmDialog(options: {
         </div>
       </div>
     </div>`;
-    host.querySelector('[data-ok]')?.addEventListener('click', () => finish(true));
+    host.querySelector<HTMLButtonElement>('[data-ok]')?.addEventListener('click', (event) => {
+      const button = event.currentTarget;
+      if (button instanceof HTMLButtonElement) button.disabled = true;
+      finish(true);
+    });
     host.querySelector('[data-cancel]')?.addEventListener('click', () => finish(false));
     host.querySelector('.modal-back')?.addEventListener('click', (event) => {
       if (event.target === event.currentTarget) finish(false);

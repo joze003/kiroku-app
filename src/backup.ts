@@ -160,14 +160,6 @@ export function normalizeBackup(raw: unknown): BackupPlain {
   return plain;
 }
 
-/** Copy for restore dialogs. Missing section keeps the vault only during an in-app import. */
-export function accountRestoreNote(accounts: Account[] | undefined, keepsWhenMissing: boolean): string {
-  if (accounts === undefined) {
-    return keepsWhenMissing ? '' : 'アカウント帳はこのファイルにないので、空になるよ。';
-  }
-  return keepsWhenMissing ? `アカウント帳は${accounts.length}件に置き換わるよ。` : `アカウント帳は${accounts.length}件になるよ。`;
-}
-
 export async function sealBackup(data: BackupPlain, passphrase: string): Promise<string> {
   return sealWithPassphrase(data, passphrase);
 }

@@ -167,6 +167,13 @@ export async function deleteAccount(id: string): Promise<void> {
   await transactionDone(tx);
 }
 
+export async function clearAccounts(): Promise<void> {
+  const db = await openDb();
+  const tx = db.transaction('accounts', 'readwrite');
+  tx.objectStore('accounts').clear();
+  await transactionDone(tx);
+}
+
 export async function deleteEntry(id: string): Promise<void> {
   const db = await openDb();
   const tx = db.transaction('entries', 'readwrite');

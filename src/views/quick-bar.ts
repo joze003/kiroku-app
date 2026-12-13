@@ -4,6 +4,7 @@ import { nowLocalDatetime, todayISO } from '../model';
 import { stampFor, stampStyle, stampTone } from '../present';
 import { navigate } from '../router';
 import { app, reorderCategory, saveCategory, saveEntry } from '../state';
+import { toast } from '../toast';
 import type { Category, Entry, Value } from '../types';
 
 /** 記す sits on the left for the thumb. The line and category follow it. */
@@ -224,7 +225,8 @@ export function mountQuickEntry(host: HTMLElement): void {
     };
     try {
       await saveEntry(entry, false);
-      navigate(`/e/${entry.id}`);
+      toast('記したよ。追加で記すならこの画面で追加してね。');
+      navigate(`/e/${entry.id}/add`);
     } catch {
       if (saveButton) saveButton.disabled = false;
       if (error) error.textContent = '残せなかった';

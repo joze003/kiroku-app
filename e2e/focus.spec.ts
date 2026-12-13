@@ -20,7 +20,8 @@ test('saves from the quick list and opens the detail edit screen', async ({ page
   const row = page.locator('[data-quick-row="cat_alcohol"]');
   await row.getByRole('textbox').fill('ハイボール');
   await row.getByRole('button', { name: '記す' }).click();
-  await expect(page.getByRole('heading', { name: '直す' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '追加で記す' })).toBeVisible();
+  await expect(page.getByText('記したよ。追加で記すならこの画面で追加してね。')).toBeVisible();
   await expect(page.locator('.bar')).toHaveCSS('position', 'relative');
   await expect(page.locator('.screen > .bar')).toBeVisible();
   await expect(page.locator('.bar [data-back]')).toBeVisible();
@@ -34,6 +35,7 @@ test('saves from the quick list and opens the detail edit screen', async ({ page
   expect(chrome.topBand).not.toBe('none');
   expect(chrome.topBandColor).not.toBe('rgba(0, 0, 0, 0)');
   await expect(page.getByLabel('お酒の名前')).toHaveValue('ハイボール');
+  await expect(page.getByTestId('save-continue')).toBeVisible();
   const memo = page.getByLabel('メモ');
   const memoPosition = await memo.evaluate((element) => {
     const label = element.closest('label')!;
@@ -45,6 +47,12 @@ test('saves from the quick list and opens the detail edit screen', async ({ page
   expect(memoPosition.inputTop).toBeGreaterThanOrEqual(memoPosition.labelBottom);
   await memo.fill('行が増えるか確認\n'.repeat(6));
   expect(Number(await memo.evaluate((element) => getComputedStyle(element).height.replace('px', '')))).toBeGreaterThan(72);
+  await page.getByTestId('save-continue').click();
+  await expect(page.getByLabel('お酒の名前')).toBeFocused();
+  await expect(page.getByLabel('お酒の名前')).toHaveValue('');
+  await page.getByLabel('お酒の名前').fill('続けて記録');
+  await page.getByTestId('save-entry').click();
+  await expect(page.getByRole('button', { name: '続けて記録' })).toBeVisible();
 });
 
 test('shows and saves a select field from the quick list', async ({ page }) => {
@@ -76,8 +84,27 @@ test('shows and saves a select field from the quick list', async ({ page }) => {
   const row = page.locator('[data-quick-row="cat_karaoke"]');
   await row.locator('[data-select-option="歌った"]').click();
   await row.getByRole('button', { name: '記す' }).click();
-  await expect(page.getByRole('heading', { name: '直す' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '追加で記す' })).toBeVisible();
   await expect(page.getByTestId('opt-status-歌った')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('collapses the category icon picker and includes the party icon', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('nav-settings').click();
+  await page.getByRole('button', { name: 'カテゴリ編集' }).click();
+  await page.getByRole('button', { name: 'お酒を編集' }).click();
+  const picker = page.locator('.icon-options');
+  await expect(picker).not.toHaveAttribute('open', '');
+  await expect(picker.getByRole('button', { name: '飲み会' })).toBeHidden();
+  await picker.locator('summary').click();
+  await picker.getByRole('button', { name: '飲み会' }).click();
+  await expect(picker.locator('summary')).toContainText('飲み会');
+  await page.getByTestId('save-category').click();
+  await page.getByTestId('nav-home').click();
+  await page.getByTestId('nav-settings').click();
+  await page.getByTestId('theme-icons').click();
+  await page.getByTestId('nav-home').click();
+  await expect(page.locator('[data-quick-row="cat_alcohol"] .quick-list-icon')).toHaveText('🍻');
 });
 
 test('reorders quick-list rows with a long press', async ({ page }) => {
@@ -131,10 +158,10 @@ test('allows a date field to be entered from the quick list', async ({ page }) =
   const row = page.locator('[data-quick-row="cat_night"]');
   const dateInput = row.locator('input[type="date"]');
   await expect(dateInput).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
-  await expect(dateInput).toHaveCSS('text-align', 'center');
+  await expect(dateInput).toHaveCSS('text-align', 'left');
   const expectedDate = await dateInput.inputValue();
   await row.getByRole('button', { name: '記す' }).click();
-  await expect(page.getByRole('heading', { name: '直す' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '追加で記す' })).toBeVisible();
   await expect(page.getByLabel('日付')).toHaveValue(expectedDate);
 });
 
@@ -143,13 +170,13 @@ test('opens the delete confirmation immediately after a left swipe', async ({ pa
   const row = page.locator('[data-quick-row="cat_alcohol"]');
   await row.locator('input').fill('Swipe test');
   await row.getByRole('button', { name: '記す' }).click();
-  await expect(page.getByRole('heading', { name: '直す' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '追加で記す' })).toBeVisible();
   await page.getByTestId('save-entry').click();
   await page.goto('/');
   const secondRow = page.locator('[data-quick-row="cat_alcohol"]');
   await secondRow.locator('input').fill('Swipe test 2');
   await secondRow.getByRole('button', { name: '記す' }).click();
-  await expect(page.getByRole('heading', { name: '直す' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '追加で記す' })).toBeVisible();
   await page.getByTestId('save-entry').click();
   const entry = page.locator('[data-entry][aria-label="Swipe test"]');
   await expect(page.locator('[data-entry]')).toHaveCount(2);
@@ -169,6 +196,87 @@ test('opens the delete confirmation immediately after a left swipe', async ({ pa
   await page.getByTestId('delete-confirm').click();
   await expect(entry).toHaveCount(0);
   await expect(page.locator('[data-entry]')).toHaveCount(1);
+});
+
+test('confirms deletion with a single touch on iPhone-style controls', async ({ browser }) => {
+  const context = await browser.newContext({
+    baseURL: 'http://127.0.0.1:4173/kiroku-app/',
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    locale: 'ja-JP',
+    timezoneId: 'Asia/Tokyo',
+  });
+  const page = await context.newPage();
+  await page.goto('/');
+  await page.getByTestId('tile-write-cat_alcohol').tap();
+  await page.getByLabel('お酒の名前').fill('touch delete');
+  await page.getByTestId('save-entry').tap();
+  await page.locator('[data-entry]').tap();
+  await page.getByTestId('delete-entry').tap();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByTestId('delete-confirm').tap();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('[data-entry]')).toHaveCount(0);
+  await context.close();
+});
+
+test('activates week and month filters with touch and keeps category add action at the bottom', async ({ browser }) => {
+  const context = await browser.newContext({
+    baseURL: 'http://127.0.0.1:4173/kiroku-app/',
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    locale: 'ja-JP',
+    timezoneId: 'Asia/Tokyo',
+  });
+  const page = await context.newPage();
+  await page.goto('/');
+  await page.evaluate(() => {
+    location.hash = '#/c/cat_alcohol';
+  });
+  const search = page.locator('.search-dock');
+  await search.locator('summary').tap();
+  const week = search.locator('[data-range="week"]');
+  await week.tap();
+  await expect(week).toHaveAttribute('aria-pressed', 'true');
+  const month = search.locator('[data-range="month"]');
+  await month.tap();
+  await expect(month).toHaveAttribute('aria-pressed', 'true');
+  await expect(week).toHaveAttribute('aria-pressed', 'false');
+
+  await page.evaluate(() => {
+    location.hash = '#/timeline';
+  });
+  const timelineSearch = page.locator('.search-dock');
+  await timelineSearch.locator('summary').tap();
+  const timelineWeek = timelineSearch.locator('[data-range="week"]');
+  await timelineWeek.tap();
+  await expect(timelineWeek).toHaveAttribute('aria-pressed', 'true');
+  const timelineMonth = timelineSearch.locator('[data-range="month"]');
+  await timelineMonth.tap();
+  await expect(timelineMonth).toHaveAttribute('aria-pressed', 'true');
+  await expect(timelineWeek).toHaveAttribute('aria-pressed', 'false');
+
+  await page.evaluate(() => {
+    location.hash = '#/categories';
+  });
+  const content = page.locator('.content');
+  const tabs = page.locator('.tabbar');
+  const addBar = page.locator('.category-add-bar');
+  await expect(addBar).toBeVisible();
+  const tabBox = await tabs.boundingBox();
+  const addBox = await addBar.boundingBox();
+  expect(tabBox).not.toBeNull();
+  expect(addBox).not.toBeNull();
+  expect(addBox!.y + addBox!.height).toBeLessThanOrEqual(tabBox!.y + 1);
+  await content.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  const scrolledAddBox = await addBar.boundingBox();
+  expect(scrolledAddBox).not.toBeNull();
+  expect(scrolledAddBox!.y + scrolledAddBox!.height).toBeLessThanOrEqual(tabBox!.y + 1);
+  await context.close();
 });
 
 test('opens the matching category from its quick-list name', async ({ page }) => {
@@ -268,6 +376,16 @@ test('shows tabs on category editing and adds new select choices once', async ({
   await addInput.fill('歌い直した');
   await page.getByRole('button', { name: '追加', exact: true }).click();
   await expect(page.getByTestId('opt-status-歌い直した')).toHaveAttribute('aria-pressed', 'true');
+  const choicesBox = await page.locator('[data-select="status"]').boundingBox();
+  const controlsBox = await page.locator('.select-add-controls').boundingBox();
+  const addInputBox = await addInput.boundingBox();
+  const addButtonBox = await page.getByRole('button', { name: '追加', exact: true }).boundingBox();
+  expect(choicesBox).not.toBeNull();
+  expect(controlsBox).not.toBeNull();
+  expect(addInputBox).not.toBeNull();
+  expect(addButtonBox).not.toBeNull();
+  expect(controlsBox!.y).toBeGreaterThanOrEqual(choicesBox!.y + choicesBox!.height - 1);
+  expect(Math.abs(addInputBox!.y - addButtonBox!.y)).toBeLessThan(2);
   await page.getByTestId('save-entry').click();
   await expect(page.locator('.bar h1')).toContainText('カラオケ');
 
@@ -287,7 +405,7 @@ test('links a recorded URL in the entry list', async ({ page }) => {
   const row = page.locator('[data-quick-row="cat_alcohol"]');
   await row.locator('input').fill('https://example.com');
   await row.getByRole('button', { name: '記す' }).click();
-  await expect(page.getByRole('heading', { name: '直す' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '追加で記す' })).toBeVisible();
   await page.getByTestId('save-entry').click();
   const link = page.locator('[data-entry] a[href="https://example.com"]');
   await expect(link).toHaveText('https://example.com');
@@ -343,8 +461,7 @@ test('keeps the header outside the scroll area on every screen', async ({ page }
     '#/c/cat_alcohol',
     '#/c/cat_alcohol/new',
     '#/want',
-    '#/accounts',
-    '#/accounts/new',
+    '#/c/cat_accounts',
   ];
   for (const route of routes) {
     await page.evaluate((hash) => {

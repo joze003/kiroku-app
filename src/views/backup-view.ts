@@ -1,4 +1,4 @@
-import { accountRestoreNote, explainBackupError } from '../backup';
+import { explainBackupError } from '../backup';
 import { confirmDialog } from '../dialog';
 import { app, commitImport, exportBackup, readBackup } from '../state';
 import { toast } from '../toast';
@@ -13,10 +13,10 @@ function stamp(date = new Date()): string {
 export function renderBackup(root: HTMLElement): void {
   root.innerHTML = `<section class="section">
       <h2>データを出力</h2>
-      <p class="hint">表示中の記録をCSVで保存するよ。隠しているシークレットとアカウント帳は含まれないよ。</p>
+      <p class="hint">表示中の記録をCSVで保存するよ。隠しているシークレットは含まれないよ。</p>
       <button type="button" class="btn block" data-testid="export-csv">記録をCSVで書き出す</button>
     </section>
-    <div class="callout">シークレットとアカウント帳も含めて、あいことばでひとつのファイルにするよ。画面には中身を出さない。あいことばはアプリが覚えないから、わすれないでね。</div>
+    <div class="callout">シークレットも含めて、あいことばでひとつのファイルにするよ。画面には中身を出さない。あいことばはアプリが覚えないから、わすれないでね。</div>
     <section class="section">
       <h2>書き出す</h2>
       <label class="field" for="export-pass"><span>あいことば</span>
@@ -108,7 +108,7 @@ async function onImport(root: HTMLElement, error: Element | null): Promise<void>
     const data = await readBackup(await file.text(), pass);
     const ok = await confirmDialog({
       title: 'バックアップで置き換える？',
-      body: `カテゴリ ${data.categories.length}、記録 ${data.entries.length}件。いまの記録は消えるよ。${accountRestoreNote(data.accounts, true)}`,
+      body: `カテゴリ ${data.categories.length + (data.accounts?.length && !data.categories.some((category) => category.id === 'cat_accounts') ? 1 : 0)}、記録 ${data.entries.length + (data.accounts?.length ?? 0)}件。いまの記録は消えるよ。`,
       ok: '置き換える',
       danger: true,
       okTestId: 'import-confirm',

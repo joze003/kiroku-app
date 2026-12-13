@@ -2,8 +2,7 @@ import { esc } from './html';
 import { formatDayHeading } from './model';
 import { stampFor, stampStyle, warekiHeading, weekdayKanji } from './present';
 import { TAB_LABELS, navigate, parseHash, returnPath, type Route, type TabName } from './router';
-import { app, concealAccounts, setShowSecrets } from './state';
-import { renderAccountForm, renderAccounts } from './views/accounts';
+import { app, setShowSecrets } from './state';
 import { renderBackup } from './views/backup-view';
 import { renderCalendar, renderDay } from './views/calendar';
 import { CATEGORIES_TITLE, renderCategories, renderCategoryEdit } from './views/categories';
@@ -37,13 +36,11 @@ function resolve(route: Route): Route {
   if (route.name === 'entry-new' && !app.categories.some((category) => category.id === route.categoryId)) return { name: 'home' };
   if (route.name === 'category-edit' && route.id !== 'new' && !app.categories.some((category) => category.id === route.id)) return { name: 'categories' };
   if (route.name === 'entry-edit' && !app.entries.some((entry) => entry.id === route.id)) return { name: 'home' };
-  if (route.name === 'account-edit' && !app.accounts.some((account) => account.id === route.id)) return { name: 'accounts' };
   return route;
 }
 
 function fallbackPath(route: Route): string {
   if (route.name === 'categories') return '/categories';
-  if (route.name === 'accounts') return '/accounts';
   return '/';
 }
 
@@ -171,23 +168,19 @@ export function render(): void {
   if (!root) return;
   try {
     if (!app.booted) {
-      concealAccounts();
       root.innerHTML = '<div class="screen"><div class="content boot">ひらいてる…</div></div>';
       return;
     }
     if (app.dbError) {
-      concealAccounts();
       root.innerHTML = '<div class="screen"><div class="content center-msg"><h1>ひぴノート</h1><p>このブラウザでは保存できないみたい。</p></div></div>';
       return;
     }
     if (!app.unlocked) {
-      concealAccounts();
       renderMigrate(root);
       return;
     }
     const raw = parseHash(location.hash);
     const route = resolve(raw);
-    if (route.name !== 'accounts') concealAccounts();
     if (route.name !== raw.name) {
       const path = fallbackPath(route);
       const next = `#${path}`;
@@ -232,7 +225,9 @@ export function render(): void {
         );
         break;
       case 'entry-edit':
-        mount(root, null, { kind: 'title', title: '直す', back: backForEntry(route.id) }, (body) => renderForm(body, { entryId: route.id }));
+        mount(root, null, { kind: 'title', title: route.continueAfterSave ? '追加で記す' : '直す', back: backForEntry(route.id) }, (body) =>
+          renderForm(body, { entryId: route.id, continueAfterSave: route.continueAfterSave }),
+        );
         break;
       case 'want':
         mount(root, null, { kind: 'title', title: '歌いたい', back: '/menu' }, renderWant);
@@ -259,21 +254,6 @@ export function render(): void {
         break;
       case 'join':
         mount(root, null, { kind: 'title', title: '招待をうける', back: '/menu' }, (body) => renderSync(body, route.code));
-        break;
-      case 'accounts':
-        mount(root, 'view', {
-          kind: 'title',
-          title: 'アカウント帳',
-          back: returnPath('/accounts', '/view'),
-          action: { href: '/accounts/new', label: 'アカウントを追加' },
-          gearBack: '/accounts',
-        }, renderAccounts);
-        break;
-      case 'account-new':
-        mount(root, null, { kind: 'title', title: '帳を追加', back: returnPath('/accounts/new', '/accounts') }, (body) => renderAccountForm(body, null));
-        break;
-      case 'account-edit':
-        mount(root, null, { kind: 'title', title: '帳を直す', back: '/accounts' }, (body) => renderAccountForm(body, route.id));
         break;
       default:
         mount(root, 'home', { kind: 'mast', gearBack: '/' }, renderHome);

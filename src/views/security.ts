@@ -12,7 +12,7 @@ export function renderSecurity(root: HTMLElement): void {
   root.querySelector('[data-testid="wipe-all"]')?.addEventListener('click', () => {
     void confirmDialog({
       title: 'すべての記録をけす？',
-      body: 'バックアップがなければ、記録もアカウント帳ももどせないよ。',
+      body: 'バックアップがなければ、記録ももどせないよ。',
       ok: '全部けす',
       danger: true,
       okTestId: 'wipe-confirm',

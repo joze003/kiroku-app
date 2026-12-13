@@ -18,9 +18,9 @@ function category(fields: FieldDef[]): Category {
 }
 
 describe('entry actions', () => {
-  it('puts 記す on the left and 続けて記す on the right for a new entry', () => {
+  it('puts 記す on the left and 連続で記す on the right for a new entry', () => {
     const html = entryActionsHtml(false);
-    expect(html.indexOf('>記す<')).toBeLessThan(html.indexOf('続けて記す'));
+    expect(html.indexOf('>記す<')).toBeLessThan(html.indexOf('連続で記す'));
     expect(html.indexOf('save-entry')).toBeLessThan(html.indexOf('save-continue'));
   });
 
@@ -38,7 +38,8 @@ describe('entry actions', () => {
   it('shows only 記す while editing', () => {
     const html = entryActionsHtml(true);
     expect(html).toContain('>記す<');
-    expect(html).not.toContain('続けて記す');
+    expect(html).not.toContain('連続で記す');
+    expect(entryActionsHtml(true, true)).toContain('連続で記す');
   });
 });
 

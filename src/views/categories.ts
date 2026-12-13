@@ -69,7 +69,7 @@ export function renderCategories(root: HTMLElement): void {
       : ''
   }
   <div class="list">${rows.map((category, index) => categoryLineHtml(category, index, rows.length)).join('')}</div>
-  <button type="button" class="btn block" data-testid="add-category">カテゴリを追加</button>`;
+  <div class="category-add-bar"><button type="button" class="btn block" data-testid="add-category">カテゴリを追加</button></div>`;
   root.querySelector('[data-testid="reveal-secrets"]')?.addEventListener('click', () => {
     void setShowSecrets(true);
   });
@@ -410,6 +410,7 @@ export function persistableField(field: FieldDef): FieldDef {
 
 function editorHtml(draft: Category, existing: boolean, openIds: ReadonlySet<string>): string {
   const colorOptions = [...new Set([...COLORS, draft.color])];
+  const selectedIcon = ICON_OPTIONS.find((option) => option.icon === draft.icon);
   return `<label class="field" for="cat-name"><span>名前<i class="req">必須</i></span>
       <input id="cat-name" value="${esc(draft.name)}" maxlength="40" placeholder="コーヒー" />
     </label>
@@ -419,7 +420,9 @@ function editorHtml(draft: Category, existing: boolean, openIds: ReadonlySet<str
     <p class="hint">印の色</p>
     <div class="color-row">${colorOptions.map((color) => `<button type="button" class="color-pick" data-color="${esc(color)}" aria-label="印の色 ${esc(color)}" aria-pressed="${draft.color === color ? 'true' : 'false'}" style="background-color:${esc(color)}"></button>`).join('')}</div>
     <p class="hint">アイコン</p>
-    <div class="emoji-row">${ICON_OPTIONS.map((option) => `<button type="button" class="emoji-pick" data-icon="${esc(option.icon)}" aria-pressed="${draft.icon === option.icon ? 'true' : 'false'}" aria-label="${esc(option.name)}" title="${esc(option.name)}"><span class="emoji-mark">${option.icon}</span><span class="emoji-name">${esc(option.name)}</span></button>`).join('')}</div>
+    <details class="icon-options"><summary><span class="emoji-mark">${esc(draft.icon)}</span> ${esc(selectedIcon?.name ?? 'アイコン')}を変更</summary>
+      <div class="emoji-row">${ICON_OPTIONS.map((option) => `<button type="button" class="emoji-pick" data-icon="${esc(option.icon)}" aria-pressed="${draft.icon === option.icon ? 'true' : 'false'}" aria-label="${esc(option.name)}" title="${esc(option.name)}"><span class="emoji-mark">${option.icon}</span><span class="emoji-name">${esc(option.name)}</span></button>`).join('')}</div>
+    </details>
     <label class="switch-row"><span>シークレット<small>一覧や集計では、表示するまで隠して暗号化する</small></span><input type="checkbox" id="cat-secret" ${draft.secret ? 'checked' : ''} /></label>
     <label class="switch-row"><span>履歴を管理する<small>記録ごとに完了・未完了を切り替えられる</small></span><input type="checkbox" id="cat-history" data-testid="cat-history" ${draft.history ? 'checked' : ''} /></label>
     <label class="switch-row"><span>自分だけにする（ふたりで共有しない）<small>オフのままなら、ふたりで共有する。オンにすると、この端末から出ない</small></span><input type="checkbox" id="cat-share" data-testid="cat-share" ${draft.sharing === 'private' ? 'checked' : ''} /></label>

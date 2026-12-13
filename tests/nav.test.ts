@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { accountHref, boardHtml, categoryHref } from '../src/board';
+import { boardHtml, categoryHref } from '../src/board';
 import { categoriesBarHtml, categoryBrowseBarHtml } from '../src/render';
 import { TAB_LABELS, parseHash } from '../src/router';
 import { CATEGORIES_TITLE, categoryLineHtml } from '../src/views/categories';
 import { MENU_LINKS } from '../src/views/menu';
+import { BUILTINS } from '../src/model';
 import type { Category } from '../src/types';
 
 const alcohol: Category = {
@@ -33,27 +34,30 @@ describe('two-tab board', () => {
   it('makes every 記す tile add something, and every 見る tile open a list', () => {
     expect(categoryHref('write', alcohol.id)).toBe('/c/cat_alcohol/new');
     expect(categoryHref('view', alcohol.id)).toBe('/c/cat_alcohol');
-    expect(accountHref('write')).toBe('/accounts/new');
-    expect(accountHref('view')).toBe('/accounts');
+    const accounts = BUILTINS.find((category) => category.id === 'cat_accounts')!;
+    expect(categoryHref('write', accounts.id)).toBe('/c/cat_accounts/new');
+    expect(categoryHref('view', accounts.id)).toBe('/c/cat_accounts');
   });
 
-  it('marks 記す tiles and leaves 見る tiles free of counts', () => {
-    const write = boardHtml('write', [alcohol]);
-    const view = boardHtml('view', [alcohol]);
+  it('shows the account category as an ordinary category tile', () => {
+    const accounts = BUILTINS.find((category) => category.id === 'cat_accounts')!;
+    const write = boardHtml('write', [alcohol, accounts]);
+    const view = boardHtml('view', [alcohol, accounts]);
     expect(write).toContain('tile-mark');
-    expect(write).toContain('tile-write-account');
-    expect(write).toContain('>帳<');
-    expect(write.indexOf('tile-write-cat_alcohol')).toBeLessThan(write.indexOf('tile-write-account'));
+    expect(write).toContain('tile-write-cat_accounts');
+    expect(write).not.toContain('tile-write-account');
+    expect(write.indexOf('tile-write-cat_alcohol')).toBeLessThan(write.indexOf('tile-write-cat_accounts'));
     expect(view).not.toContain('tile-mark');
     expect(view).not.toContain('件');
-    expect(view).toContain('tile-view-account');
-    expect(view.indexOf('tile-view-cat_alcohol')).toBeLessThan(view.indexOf('tile-view-account'));
+    expect(view).toContain('tile-view-cat_accounts');
+    expect(view).not.toContain('tile-view-account');
+    expect(view.indexOf('tile-view-cat_alcohol')).toBeLessThan(view.indexOf('tile-view-cat_accounts'));
     expect(view).toContain('/c/cat_alcohol"');
     expect(view).not.toContain('/c/cat_alcohol/new');
     expect(write).toContain('aria-label="お酒を記す"');
-    expect(write).toContain('aria-label="アカウント帳を記す"');
+    expect(write).toContain('aria-label="アカウントを記す"');
     expect(view).toContain('aria-label="お酒を見る"');
-    expect(view).toContain('aria-label="アカウント帳を見る"');
+    expect(view).toContain('aria-label="アカウントを見る"');
     expect(write).not.toContain('つける');
     expect(view).not.toContain('みる');
   });

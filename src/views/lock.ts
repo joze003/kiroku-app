@@ -77,7 +77,7 @@ async function resetDevice(root: HTMLElement): Promise<void> {
   if (migrateUi.busy) return;
   const ok = await confirmDialog({
     title: 'この端末の記録をけす？',
-    body: '暗証番号で守っていた記録も、アカウント帳も、この端末から消えるよ。バックアップのファイルがあれば、メニューからあとでもどせる。',
+    body: '暗証番号で守っていた記録も、この端末から消えるよ。バックアップのファイルがあれば、メニューからあとでもどせる。',
     ok: 'けしてはじめる',
     danger: true,
     okTestId: 'migrate-reset-confirm',

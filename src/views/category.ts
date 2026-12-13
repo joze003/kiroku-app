@@ -57,6 +57,8 @@ export function renderCategory(root: HTMLElement, id: string): void {
   const list = root.querySelector<HTMLElement>('#cat-list')!;
   const input = root.querySelector<HTMLInputElement>('[data-testid="search"]')!;
   const count = root.querySelector<HTMLElement>('[data-testid="search-count"]');
+  const rangeButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-range]')];
+  const completionButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-completion]')];
   const draw = () => {
     const matched = entries.filter((entry) => {
       if (fav && !entry.pinned) return false;
@@ -73,10 +75,10 @@ export function renderCategory(root: HTMLElement, id: string): void {
     query = input.value;
     draw();
   });
-  root.querySelectorAll<HTMLButtonElement>('[data-range]').forEach((button) => {
+  rangeButtons.forEach((button) => {
     button.addEventListener('click', () => {
       range = (button.dataset.range as RangeFilter) || 'all';
-      root.querySelectorAll('[data-range]').forEach((item) => item.setAttribute('aria-pressed', item === button ? 'true' : 'false'));
+      rangeButtons.forEach((item) => item.setAttribute('aria-pressed', item === button ? 'true' : 'false'));
       draw();
     });
   });
@@ -85,10 +87,10 @@ export function renderCategory(root: HTMLElement, id: string): void {
     year = value ? Number(value) : null;
     draw();
   });
-  root.querySelectorAll<HTMLButtonElement>('[data-completion]').forEach((button) => {
+  completionButtons.forEach((button) => {
     button.addEventListener('click', () => {
       completion = (button.dataset.completion as typeof completion) || 'all';
-      root.querySelectorAll('[data-completion]').forEach((item) =>
+      completionButtons.forEach((item) =>
         item.setAttribute('aria-pressed', item === button ? 'true' : 'false'),
       );
       draw();

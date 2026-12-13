@@ -20,7 +20,8 @@ describe('category sharing defaults', () => {
     expect(isSharedCategory({ sharing: undefined })).toBe(true);
     expect(resolveCategorySharing({ sharing: 'shared' })).toBe('shared');
     expect(resolveCategorySharing({ sharing: 'private', id: 'cat_diary', updatedAt: 10 })).toBe('private');
-    expect(BUILTINS.every((category) => category.sharing === 'shared')).toBe(true);
+    expect(BUILTINS.filter((category) => category.id !== 'cat_accounts').every((category) => category.sharing === 'shared')).toBe(true);
+    expect(BUILTINS.find((category) => category.id === 'cat_accounts')?.sharing).toBe('private');
   });
 
   it('stores new and untouched seeded categories as shared, and keeps a saved 自分だけ', async () => {

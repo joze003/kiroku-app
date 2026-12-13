@@ -122,10 +122,6 @@ export interface BackupPlain {
   prefs: { idleMs: number; hideLockMs: number };
   categories: Category[];
   entries: Entry[];
-  /**
-   * Absent on backups from before the account vault.
-   * An in-app import then leaves the vault as it is.
-   * A present array, even empty, replaces it.
-   */
+  /** Legacy account-backup section; imports convert it into the secret cat_accounts category. */
   accounts?: Account[];
 }

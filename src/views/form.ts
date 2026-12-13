@@ -7,15 +7,15 @@ import { app, saveCategory, saveEntry, takePrefill } from '../state';
 import { toast } from '../toast';
 import type { Category, Entry, FieldDef, Value } from '../types';
 
-/** Left thumb reaches 記す. 続けて記す stays on the right, and only for a new entry. */
-export function entryActionsHtml(editing: boolean): string {
-  const again = editing
-    ? ''
-    : '<button type="button" class="btn ghost" data-testid="save-continue">続けて記す</button>';
+/** Left thumb reaches 記す. The continuation action stays on the right. */
+export function entryActionsHtml(editing: boolean, continueAfterSave = false): string {
+  const again = !editing || continueAfterSave
+    ? '<button type="button" class="btn ghost" data-testid="save-continue">連続で記す</button>'
+    : '';
   return `<div class="entry-actions"><p class="pin-error" data-form-error></p><div class="entry-actions-row"><button type="submit" class="btn" data-testid="save-entry">記す</button>${again}</div></div>`;
 }
 
-export function renderForm(root: HTMLElement, mode: { categoryId?: string; entryId?: string }): void {
+export function renderForm(root: HTMLElement, mode: { categoryId?: string; entryId?: string; continueAfterSave?: boolean }): void {
   const existing = mode.entryId ? app.entries.find((entry) => entry.id === mode.entryId) : undefined;
   const categoryId = existing?.categoryId || mode.categoryId || '';
   const category = app.categories.find((item) => item.id === categoryId);
@@ -37,9 +37,9 @@ export function renderForm(root: HTMLElement, mode: { categoryId?: string; entry
     ${categoryDraft.fields.map((field) => fieldBlock(field, initial[field.id], selectChoices(field, app.entries.filter((entry) => entry.categoryId === category.id)), focusId === field.id)).join('')}
     <label class="checkline"><input type="checkbox" id="pin-entry" ${existing?.pinned ? 'checked' : ''}/> お気に入りにする</label>
     ${existing ? '<button type="button" class="text-btn danger-text" data-testid="delete-entry">この記録をけす</button>' : ''}
-    ${entryActionsHtml(!!existing)}
+    ${entryActionsHtml(!!existing, mode.continueAfterSave)}
   </form>`;
-  bind(root, categoryDraft, existing ?? null);
+  bind(root, categoryDraft, existing ?? null, !!mode.continueAfterSave);
   if (!existing) focusEntry(root, categoryDraft, initial);
 }
 
@@ -101,7 +101,8 @@ function focusEntry(root: HTMLElement, category: Category, values: Record<string
   input?.focus();
 }
 
-function bind(root: HTMLElement, category: Category, existing: Entry | null): void {
+function bind(root: HTMLElement, category: Category, existing: Entry | null, continueAfterSave: boolean): void {
+  let currentEntry = existing;
   let optionsChanged = false;
   root.querySelectorAll<HTMLTextAreaElement>('[data-auto-resize]').forEach((textarea) => {
     const resize = () => {
@@ -193,15 +194,30 @@ function bind(root: HTMLElement, category: Category, existing: Entry | null): vo
   });
   root.querySelector('form')?.addEventListener('submit', (event) => {
     event.preventDefault();
-    void persist(root, category, existing, 'close', () => optionsChanged);
+    void persist(root, category, currentEntry, 'close', () => optionsChanged);
   });
   root.querySelector('[data-testid="save-continue"]')?.addEventListener('click', () => {
-    void persist(root, category, existing, 'again', () => optionsChanged);
+    focusRequiredEntry(root, category);
+    void persist(root, category, currentEntry, 'again', () => optionsChanged, continueAfterSave ? () => { currentEntry = null; } : undefined);
   });
   root.querySelector('[data-testid="delete-entry"]')?.addEventListener('click', () => {
-    if (!existing) return;
-    void remove(existing, category.id);
+    if (!currentEntry) return;
+    void remove(currentEntry, category.id);
   });
+}
+
+function focusRequiredEntry(root: HTMLElement, category: Category): void {
+  const field = category.fields.find((item) => item.required);
+  if (!field) {
+    focusEntry(root, category, readValues(root, category));
+    return;
+  }
+  const input = root.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#fld-${CSS.escape(field.id)}`);
+  if (input) {
+    input.focus({ preventScroll: true });
+    return;
+  }
+  root.querySelector<HTMLButtonElement>(`[data-select="${CSS.escape(field.id)}"] .choice`)?.focus({ preventScroll: true });
 }
 
 function readValues(root: HTMLElement, category: Category): Record<string, Value> {
@@ -234,7 +250,7 @@ function readValues(root: HTMLElement, category: Category): Record<string, Value
   return values;
 }
 
-async function persist(root: HTMLElement, category: Category, existing: Entry | null, mode: 'close' | 'again', optionsChanged: () => boolean): Promise<void> {
+async function persist(root: HTMLElement, category: Category, existing: Entry | null, mode: 'close' | 'again', optionsChanged: () => boolean, onContinueSaved?: () => void): Promise<void> {
   root.querySelectorAll<HTMLInputElement>('[data-select-add-input]').forEach((input) => {
     if (input.value.trim()) root.querySelector<HTMLButtonElement>(`[data-add-select-option="${CSS.escape(input.dataset.selectAddInput || '')}"]`)?.click();
   });
@@ -256,6 +272,7 @@ async function persist(root: HTMLElement, category: Category, existing: Entry | 
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
     pinned: root.querySelector<HTMLInputElement>('#pin-entry')?.checked ?? false,
+    completed: existing?.completed,
     values,
   };
   try {
@@ -263,7 +280,10 @@ async function persist(root: HTMLElement, category: Category, existing: Entry | 
     await saveEntry(entry, false);
     toast('残したよ');
     if (mode === 'close') navigate(`/c/${category.id}`);
-    else resetForNext(root, category);
+    else {
+      onContinueSaved?.();
+      resetForNext(root, category);
+    }
   } catch {
     for (const button of buttons) button.disabled = false;
     if (error) error.textContent = '残せなかった';

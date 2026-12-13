@@ -5,7 +5,6 @@ import { BUILTINS, nowLocalDatetime, templateKey, templateLabel, todayISO } from
 import { createDeviceKey, deviceKeyFromB64, isLegacyPinSettings, isOpenSettings, migrateVault } from './open-vault';
 import {
   afterAccountDeleted,
-  afterAccountSaved,
   afterCategoryDeleted,
   afterCategorySaved,
   afterEntryDeleted,
@@ -21,7 +20,7 @@ import {
 import { SYNC_SETTINGS_KEY } from './sync/types';
 import { toast } from './toast';
 import type { Account, BackupPlain, Category, Entry, Settings, StoredCategory, Value } from './types';
-import { categoryToStored, decryptAccount, decryptCategory, decryptEntry, encryptAccount, encryptCategory, encryptEntry, entryToStored, materialize, sealAccounts } from './vault';
+import { categoryToStored, decryptAccount, decryptCategory, decryptEntry, encryptCategory, encryptEntry, entryToStored, materialize } from './vault';
 
 export const app = {
   booted: false,
@@ -32,7 +31,6 @@ export const app = {
   settings: null as Settings | null,
   categories: [] as Category[],
   entries: [] as Entry[],
-  accounts: [] as Account[],
   secretCategoryCount: 0,
   secretEntryCount: 0,
   flash: '',
@@ -48,7 +46,6 @@ export const migrateUi = {
 };
 
 const listeners = new Set<() => void>();
-const revealedAccountIds = new Set<string>();
 let prefill: { categoryId: string; values: Record<string, Value> } | null = null;
 
 export function subscribe(listener: () => void): void {
@@ -57,19 +54,6 @@ export function subscribe(listener: () => void): void {
 
 export function emit(): void {
   for (const listener of listeners) listener();
-}
-
-export function isAccountRevealed(id: string): boolean {
-  return revealedAccountIds.has(id);
-}
-
-export function setAccountRevealed(id: string, revealed: boolean): void {
-  if (revealed) revealedAccountIds.add(id);
-  else revealedAccountIds.delete(id);
-}
-
-export function concealAccounts(): void {
-  revealedAccountIds.clear();
 }
 
 export function setPrefill(categoryId: string, values: Record<string, Value>): void {
@@ -112,6 +96,7 @@ export async function boot(): Promise<void> {
 }
 
 export async function reload(): Promise<void> {
+  await migrateLegacyAccounts();
   const [storedCategories, storedEntries] = await Promise.all([db.listCategories(), db.listEntries()]);
   app.secretCategoryCount = storedCategories.filter((category) => category.secret).length;
   app.secretEntryCount = storedEntries.filter((entry) => entry.secret).length;
@@ -130,20 +115,49 @@ export async function reload(): Promise<void> {
     if (hidden && (!app.showSecrets || !app.key)) continue;
     entries.push(await decryptEntry(stored, stored.secret ? app.key : null));
   }
-  const accounts: Account[] = [];
-  if (app.key) {
-    for (const stored of await db.listAccounts()) {
-      try {
-        accounts.push(await decryptAccount(stored, app.key));
-      } catch (error) {
-        console.error(error);
-      }
-    }
-    accounts.sort((a, b) => a.service.localeCompare(b.service, 'ja') || a.createdAt - b.createdAt);
-  }
   app.categories = categories;
   app.entries = entries;
-  app.accounts = accounts;
+}
+
+export function legacyAccountEntry(account: Account, categoryId = 'cat_accounts'): Entry {
+  return {
+    id: `legacy_acc_${account.id}`.slice(0, 80),
+    categoryId,
+    createdAt: account.createdAt,
+    updatedAt: account.updatedAt,
+    pinned: false,
+    values: {
+      service: account.service,
+      ...(account.userId ? { userId: account.userId } : {}),
+      ...(account.password ? { password: account.password } : {}),
+      ...(account.url ? { url: account.url } : {}),
+      ...(account.note ? { note: account.note } : {}),
+    },
+  };
+}
+
+async function migrateLegacyAccounts(): Promise<void> {
+  const key = app.key;
+  if (!key) return;
+  const storedAccounts = await db.listAccounts();
+  const storedCategory = await db.getCategory('cat_accounts');
+  const category = storedCategory
+    ? await decryptCategory(storedCategory, storedCategory.secret ? key : null)
+    : structuredClone(BUILTINS.find((item) => item.id === 'cat_accounts')!);
+  category.secret = true;
+  category.sharing = 'private';
+  await db.putCategory(await encryptCategory(category, key));
+  if (!storedAccounts.length) return;
+  const accounts: Account[] = [];
+  for (const row of storedAccounts) accounts.push(await decryptAccount(row, key));
+  const existingEntries = await db.listEntries();
+  const existingIds = new Set(existingEntries.map((entry) => entry.id));
+  const entries = accounts.map((account) => legacyAccountEntry(account)).filter((entry) => !existingIds.has(entry.id));
+  const storedEntries = await Promise.all(entries.map((entry) => encryptEntry(entry, key)));
+  const stored = await encryptCategory(category, key);
+  await db.putCategoryAndEntries(stored, storedEntries);
+  for (const account of accounts) await afterAccountDeleted(account);
+  await db.clearAccounts();
 }
 
 async function seedBuiltins(settings: Settings, key: CryptoKey): Promise<void> {
@@ -513,49 +527,9 @@ async function reorderCategoryToIndex(id: string, targetIndex: number): Promise<
   emit();
 }
 
-async function plainAccounts(key: CryptoKey): Promise<Account[]> {
-  const stored = await db.listAccounts();
-  const accounts: Account[] = [];
-  for (const row of stored) accounts.push(await decryptAccount(row, key));
-  return accounts;
-}
-
-export async function saveAccount(account: Account): Promise<void> {
-  await withSyncLock(async () => {
-    const key = requireKey();
-    const existing = (await db.listAccounts()).find((row) => row.id === account.id);
-    const previous = existing ? await decryptAccount(existing, key) : null;
-    const next: Account = {
-      ...account,
-      createdAt: previous?.createdAt ?? account.createdAt,
-      updatedAt: Date.now(),
-      shared: account.shared === true,
-    };
-    await db.putAccount(await encryptAccount(next, key));
-    await afterAccountSaved(next, previous);
-  });
-  void syncNow();
-  await reload();
-  emit();
-}
-
-export async function deleteAccount(id: string): Promise<void> {
-  await withSyncLock(async () => {
-    const key = requireKey();
-    const existing = (await db.listAccounts()).find((row) => row.id === id);
-    const previous = existing ? await decryptAccount(existing, key) : null;
-    revealedAccountIds.delete(id);
-    await db.deleteAccount(id);
-    if (previous) await afterAccountDeleted(previous);
-  });
-  void syncNow();
-  await reload();
-  emit();
-}
-
 export async function buildBackup(): Promise<BackupPlain> {
   const key = requireKey();
-  const [storedCategories, storedEntries, accounts] = await Promise.all([db.listCategories(), db.listEntries(), plainAccounts(key)]);
+  const [storedCategories, storedEntries] = await Promise.all([db.listCategories(), db.listEntries()]);
   const categories: Category[] = [];
   for (const stored of storedCategories) categories.push(await decryptCategory(stored, stored.secret ? key : null));
   const entries: Entry[] = [];
@@ -570,7 +544,6 @@ export async function buildBackup(): Promise<BackupPlain> {
     },
     categories,
     entries,
-    accounts,
   };
 }
 
@@ -593,9 +566,27 @@ export async function commitImport(data: BackupPlain): Promise<void> {
     settings.idleMs = data.prefs.idleMs;
     settings.hideLockMs = data.prefs.hideLockMs;
     settings.seeded = true;
-    const stored = await materialize(data.categories, data.entries, key);
-    const accounts = data.accounts !== undefined ? await sealAccounts(data.accounts, key) : await db.listAccounts();
-    await db.replaceAll(settings, stored.categories, stored.entries, accounts);
+    const categories = [...data.categories];
+    const entries = [...data.entries];
+    if (data.accounts?.length) {
+      let accountCategory = categories.find((category) => category.id === 'cat_accounts');
+      if (!accountCategory) {
+        accountCategory = structuredClone(BUILTINS.find((item) => item.id === 'cat_accounts')!);
+        categories.push(accountCategory);
+      }
+      accountCategory.secret = true;
+      accountCategory.sharing = 'private';
+      const knownIds = new Set(entries.map((entry) => entry.id));
+      for (const account of data.accounts) {
+        const entry = legacyAccountEntry(account, accountCategory.id);
+        if (!knownIds.has(entry.id)) {
+          entries.push(entry);
+          knownIds.add(entry.id);
+        }
+      }
+    }
+    const stored = await materialize(categories, entries, key);
+    await db.replaceAll(settings, stored.categories, stored.entries, []);
     await clearTombstones();
     app.settings = settings;
     app.showSecrets = false;
@@ -616,8 +607,6 @@ export async function wipeAll(): Promise<void> {
   app.showSecrets = false;
   app.categories = [];
   app.entries = [];
-  app.accounts = [];
-  concealAccounts();
   app.secretCategoryCount = 0;
   app.secretEntryCount = 0;
   prefill = null;
