@@ -17,7 +17,6 @@ export function renderCategory(root: HTMLElement, id: string): void {
   let range: RangeFilter = 'all';
   let year: number | null = null;
   let completion: 'all' | 'open' | 'completed' = 'all';
-  let fav = false;
   const filters: Record<string, string> = {};
   root.innerHTML = `<div class="cat-tools">
       <input data-testid="search" type="search" enterkeyhint="search" placeholder="さがす" autocomplete="off" aria-label="さがす" />
@@ -32,7 +31,6 @@ export function renderCategory(root: HTMLElement, id: string): void {
             <label class="search-year">年
               <select data-testid="search-year"><option value="">すべて</option>${entryYears([category], entries).map((item) => `<option value="${item}">${item}年</option>`).join('')}</select>
             </label>
-            <button type="button" class="chip" data-testid="category-favorites" data-pin aria-pressed="false" aria-label="お気に入り">★</button>
           </div>
           ${category.history ? `<div class="chips" aria-label="完了状態">
             <button type="button" class="chip" data-completion="all" aria-pressed="true">すべて</button>
@@ -53,23 +51,37 @@ export function renderCategory(root: HTMLElement, id: string): void {
         </div>
       </details>
     </div>
-    <div id="cat-list"></div>`;
-  const list = root.querySelector<HTMLElement>('#cat-list')!;
+    <div id="cat-list"><div id="cat-open"></div><div id="cat-completed"></div></div>`;
+  const openList = root.querySelector<HTMLElement>('#cat-open')!;
+  const completedList = root.querySelector<HTMLElement>('#cat-completed')!;
   const input = root.querySelector<HTMLInputElement>('[data-testid="search"]')!;
   const count = root.querySelector<HTMLElement>('[data-testid="search-count"]');
   const rangeButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-range]')];
   const completionButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-completion]')];
   const draw = () => {
     const matched = entries.filter((entry) => {
-      if (fav && !entry.pinned) return false;
       if (year !== null && new Date(occurredAt(entry, category)).getFullYear() !== year) return false;
       if (completion === 'open' && entry.completed) return false;
       if (completion === 'completed' && !entry.completed) return false;
       return entryMatches(entry, category, query, filters, range);
     });
-    const narrowed = Boolean(query.trim() || range !== 'all' || year !== null || fav || completion !== 'all' || Object.values(filters).some(Boolean));
+    const narrowed = Boolean(query.trim() || range !== 'all' || year !== null || completion !== 'all' || Object.values(filters).some(Boolean));
     if (count) count.textContent = `絞り込み結果 ${matched.length}件 / ${entries.length}件`;
-    renderDayGroups(list, groupByDay([category], matched), app.categories, narrowed ? '該当する記録はないよ' : '記録はまだないよ');
+    if (!category.history) {
+      completedList.innerHTML = '';
+      renderDayGroups(openList, groupByDay([category], matched), app.categories, narrowed ? '該当する記録はないよ' : '記録はまだないよ');
+      return;
+    }
+    const open = matched.filter((entry) => !entry.completed);
+    const completed = matched.filter((entry) => entry.completed);
+    openList.innerHTML = '<section class="section"><h2>未完了</h2><div data-entry-groups></div></section>';
+    renderDayGroups(openList.querySelector<HTMLElement>('[data-entry-groups]')!, groupByDay([category], open), app.categories, narrowed ? '該当する記録はないよ' : '記録はまだないよ');
+    if (completed.length) {
+      completedList.innerHTML = '<section class="section"><h2>完了項目</h2><div data-entry-groups></div></section>';
+      renderDayGroups(completedList.querySelector<HTMLElement>('[data-entry-groups]')!, groupByDay([category], completed), app.categories, '');
+    } else {
+      completedList.innerHTML = '';
+    }
   };
   input.addEventListener('input', () => {
     query = input.value;
@@ -109,13 +121,6 @@ export function renderCategory(root: HTMLElement, id: string): void {
         draw();
       });
     });
-  });
-  root.querySelector<HTMLButtonElement>('[data-pin]')?.addEventListener('click', (event) => {
-    const button = event.currentTarget;
-    if (!(button instanceof HTMLButtonElement)) return;
-    fav = button.getAttribute('aria-pressed') !== 'true';
-    button.setAttribute('aria-pressed', fav ? 'true' : 'false');
-    draw();
   });
   draw();
 }

@@ -27,7 +27,7 @@ describe('two-tab board', () => {
     expect(parseHash('#/calendar')).toEqual({ name: 'calendar' });
     expect(parseHash('#/stats')).toEqual({ name: 'stats' });
     expect(parseHash('#/timeline')).toEqual({ name: 'timeline' });
-    expect(parseHash('#/timeline/fav')).toEqual({ name: 'timeline', favorites: true });
+    expect(parseHash('#/timeline/fav')).toEqual({ name: 'timeline' });
     expect(parseHash('#/menu')).toEqual({ name: 'menu' });
   });
 

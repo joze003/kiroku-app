@@ -23,7 +23,7 @@ export function recordsCsv(categories: Category[], entries: Entry[]): string {
     })),
   );
   const rows = [
-    ['カテゴリ', '記録日時', '状態', 'お気に入り', ...fields.map((field) => field.header)],
+    ['カテゴリ', '記録日時', '状態', ...fields.map((field) => field.header)],
     ...[...entries]
       .filter((entry) => categoryById.has(entry.categoryId))
       .sort((a, b) => {
@@ -37,7 +37,6 @@ export function recordsCsv(categories: Category[], entries: Entry[]): string {
           category.name,
           new Date(occurredAt(entry, category)).toISOString(),
           category.history ? (entry.completed ? '完了' : '未完了') : '',
-          entry.pinned ? 'はい' : 'いいえ',
           ...fields.map((field) => field.categoryId === category.id ? valueText(entry.values[field.fieldId]) : ''),
         ];
       }),

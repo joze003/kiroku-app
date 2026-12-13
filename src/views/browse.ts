@@ -11,7 +11,6 @@ export function renderBrowse(root: HTMLElement): void {
       <p class="search-count" data-testid="global-search-count" aria-live="polite"></p>
       <div class="chips">
         <button type="button" class="chip" data-testid="all-records">すべての記録</button>
-        <button type="button" class="chip" data-testid="open-favorites">★ お気に入り</button>
         <button type="button" class="chip" data-testid="open-calendar">暦</button>
       </div>
     </div>
@@ -41,7 +40,6 @@ export function renderBrowse(root: HTMLElement): void {
   };
   input.addEventListener('input', draw);
   root.querySelector('[data-testid="all-records"]')?.addEventListener('click', () => navigate('/timeline', '/view'));
-  root.querySelector('[data-testid="open-favorites"]')?.addEventListener('click', () => navigate('/timeline/fav', '/view'));
   root.querySelector('[data-testid="open-calendar"]')?.addEventListener('click', () => navigate('/calendar', '/view'));
   draw();
 }

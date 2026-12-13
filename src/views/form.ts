@@ -35,7 +35,6 @@ export function renderForm(root: HTMLElement, mode: { categoryId?: string; entry
   root.innerHTML = `<form class="entry-form record-form slip" data-testid="entry-form">
     ${existing?.authorName && existing.authorName.trim() !== 'なまえ' ? `<p class="hint" data-testid="entry-author">${esc(existing.authorName)} の記録</p>` : ''}
     ${categoryDraft.fields.map((field) => fieldBlock(field, initial[field.id], selectChoices(field, app.entries.filter((entry) => entry.categoryId === category.id)), focusId === field.id)).join('')}
-    <label class="checkline"><input type="checkbox" id="pin-entry" ${existing?.pinned ? 'checked' : ''}/> お気に入りにする</label>
     ${existing ? '<button type="button" class="text-btn danger-text" data-testid="delete-entry">この記録をけす</button>' : ''}
     ${entryActionsHtml(!!existing, mode.continueAfterSave)}
   </form>`;
@@ -271,7 +270,7 @@ async function persist(root: HTMLElement, category: Category, existing: Entry | 
     categoryId: category.id,
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
-    pinned: root.querySelector<HTMLInputElement>('#pin-entry')?.checked ?? false,
+    pinned: existing?.pinned ?? false,
     completed: existing?.completed,
     values,
   };
@@ -291,8 +290,6 @@ async function persist(root: HTMLElement, category: Category, existing: Entry | 
 }
 
 function resetForNext(root: HTMLElement, category: Category): void {
-  const pin = root.querySelector<HTMLInputElement>('#pin-entry');
-  if (pin) pin.checked = false;
   const error = root.querySelector('[data-form-error]');
   if (error) error.textContent = '';
   for (const button of root.querySelectorAll<HTMLButtonElement>('.entry-actions button')) button.disabled = false;

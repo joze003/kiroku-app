@@ -17,8 +17,8 @@ describe('record CSV export', () => {
     };
     const csv = recordsCsv([category], [entry]);
     expect(csv.startsWith('\uFEFF')).toBe(true);
-    expect(csv).toContain('"カテゴリ","記録日時","状態","お気に入り","お酒 / お酒の名前"');
-    expect(csv).toContain('"完了","はい"');
+    expect(csv).toContain('"カテゴリ","記録日時","状態","お酒 / お酒の名前"');
+    expect(csv).toContain(`"完了","'=HYPERLINK(""https://example.com"")"`);
     expect(csv).toContain(`"'=HYPERLINK(""https://example.com"")"`);
   });
 });

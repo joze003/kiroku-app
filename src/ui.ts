@@ -3,7 +3,7 @@ import { entrySubtitle, entryTitle, formatTime, occurredAt, relativeDayHeading, 
 import { stampFor, stampStyle, stampTone } from './present';
 import { navigate } from './router';
 import { confirmDeleteEntry } from './delete-entry';
-import { app, saveEntry, togglePin } from './state';
+import { app, saveEntry } from './state';
 import { toast } from './toast';
 import type { Category, Entry } from './types';
 
@@ -78,15 +78,16 @@ function rowHtml(entry: Entry, category: Category): string {
   const authorName = entry.authorName?.trim();
   const who = authorName && authorName !== 'なまえ' ? `<span class="card-who">${esc(authorName)}</span>` : '';
   const value = figure ? `${esc(figure.num)}${figure.unit ? `<small>${esc(figure.unit)}</small>` : ''}` : '';
+  const copyButtons = textCopyButtons(entry, category);
   return `<li class="ruled-row swipe-row ${category.secret ? 'is-secret' : ''} ${category.history ? 'has-history' : ''}">
     <div class="entry-front">
       <div class="ruled-main" role="button" tabindex="0" data-entry="${esc(entry.id)}" aria-label="${esc(entryTitle(entry, category))}">
         <span class="t">${esc(formatTime(when))}</span>
         <span class="c ${stampTone(category)}"${stampStyle(category)}>${esc(stampFor(category))}</span>
-        <span class="ti">${linkify(entryTitle(entry, category))}${entry.pinned ? ' <i class="pin-mark">★</i>' : ''}<span class="me">${linkify(meta)}${diamonds(rating)}${who}</span><span class="text-copy-list">${textCopyButtons(entry, category)}</span></span>
+        <span class="ti">${linkify(entryTitle(entry, category))}<span class="me">${linkify(meta)}${diamonds(rating)}${who}</span></span>
         <span class="v">${value}</span>
       </div>
-      <button type="button" class="pin-btn" data-pin="${esc(entry.id)}" aria-pressed="${entry.pinned ? 'true' : 'false'}" aria-label="お気に入り">${entry.pinned ? '★' : '☆'}</button>
+      ${copyButtons ? `<span class="text-copy-list">${copyButtons}</span>` : ''}
       ${category.history ? `<button type="button" class="history-btn" data-complete="${esc(entry.id)}" aria-pressed="${entry.completed ? 'true' : 'false'}" aria-label="${entry.completed ? '未完了にする' : '完了にする'}">${entry.completed ? '完了' : '未完'}</button>` : ''}
     </div>
   </li>`;
@@ -173,12 +174,6 @@ export function renderEntryList(container: HTMLElement, entries: Entry[], catego
         event.preventDefault();
         navigate(`/e/${button.dataset.entry || ''}`);
       }
-    });
-  });
-  container.querySelectorAll<HTMLButtonElement>('[data-pin]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const id = button.dataset.pin;
-      if (id) void togglePin(id);
     });
   });
   container.querySelectorAll<HTMLButtonElement>('[data-complete]').forEach((button) => {

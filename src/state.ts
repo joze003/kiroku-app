@@ -140,6 +140,7 @@ async function migrateLegacyAccounts(): Promise<void> {
   const key = app.key;
   if (!key) return;
   const storedAccounts = await db.listAccounts();
+  if (!storedAccounts.length) return;
   const storedCategory = await db.getCategory('cat_accounts');
   const category = storedCategory
     ? await decryptCategory(storedCategory, storedCategory.secret ? key : null)
@@ -147,7 +148,6 @@ async function migrateLegacyAccounts(): Promise<void> {
   category.secret = true;
   category.sharing = 'private';
   await db.putCategory(await encryptCategory(category, key));
-  if (!storedAccounts.length) return;
   const accounts: Account[] = [];
   for (const row of storedAccounts) accounts.push(await decryptAccount(row, key));
   const existingEntries = await db.listEntries();
@@ -373,13 +373,6 @@ export async function deleteEntry(id: string): Promise<void> {
   void syncNow();
   await reload();
   emit();
-}
-
-export async function togglePin(id: string): Promise<void> {
-  const current = app.entries.find((entry) => entry.id === id);
-  if (!current) return;
-  const next: Entry = { ...current, pinned: !current.pinned, updatedAt: Date.now(), values: { ...current.values } };
-  await saveEntry(next);
 }
 
 export async function quickAdd(categoryId: string): Promise<'form' | Entry> {

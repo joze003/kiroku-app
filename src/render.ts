@@ -192,9 +192,9 @@ export function render(): void {
         mount(root, 'view', {
           kind: 'title',
           title: 'すべての記録',
-          back: returnPath(route.favorites ? '/timeline/fav' : '/timeline', '/view'),
-          gearBack: route.favorites ? '/timeline/fav' : '/timeline',
-        }, (body) => renderTimeline(body, !!route.favorites));
+          back: returnPath('/timeline', '/view'),
+          gearBack: '/timeline',
+        }, (body) => renderTimeline(body));
         break;
       case 'calendar':
         mount(root, null, { kind: 'title', title: '暦', back: returnPath('/calendar', '/') }, renderCalendar);

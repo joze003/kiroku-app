@@ -54,7 +54,7 @@ test('saves from the quick list and opens the detail edit screen', async ({ page
   await page.getByTestId('save-entry').click();
   await expect(page.getByRole('button', { name: '続けて記録' })).toBeVisible();
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.locator('[data-entry][aria-label="続けて記録"] [data-copy-field="name"]').click();
+  await page.locator('.swipe-row').filter({ hasText: '続けて記録' }).locator('[data-copy-field="name"]').click();
   await expect(page.getByText('テキストをコピーしたよ')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('続けて記録');
 });
@@ -116,6 +116,48 @@ test('secret category can be unsealed and saved from its editor', async ({ page 
   expect(savedEntry.values?.count).toBe(2);
 });
 
+test('secret and private category settings can both be turned off and saved', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('nav-settings').click();
+  await page.getByTestId('secret-toggle-menu').click();
+  await page.getByRole('button', { name: 'カテゴリ編集' }).click();
+  await page.getByRole('button', { name: 'アカウントを編集' }).click();
+  if (!(await page.getByTestId('cat-share').isChecked())) {
+    await page.getByTestId('cat-share').check();
+    await page.getByTestId('save-category').click();
+    await page.getByRole('dialog').getByRole('button', { name: '自分だけにする' }).click();
+    await page.getByRole('button', { name: 'アカウントを編集' }).click();
+  }
+  await page.getByLabel('シークレット', { exact: false }).uncheck();
+  await page.getByTestId('cat-share').uncheck();
+  await page.getByTestId('save-category').click();
+  await page.getByRole('dialog').getByRole('button', { name: '共有する' }).click();
+  await expect(page.getByRole('button', { name: 'アカウントを編集' })).toBeVisible();
+
+  const stored = await page.evaluate(async () => {
+    const request = indexedDB.open('hibi-note');
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      return await new Promise<{ secret: boolean; sharing?: string }>((resolve, reject) => {
+        const get = database.transaction('categories', 'readonly').objectStore('categories').get('cat_accounts');
+        get.onsuccess = () => resolve(get.result);
+        get.onerror = () => reject(get.error);
+      });
+    } finally {
+      database.close();
+    }
+  });
+  expect(stored.secret).toBe(false);
+  expect(stored.sharing).toBe('shared');
+  await page.reload();
+  await page.getByRole('button', { name: 'アカウントを編集' }).click();
+  await expect(page.getByLabel('シークレット', { exact: false })).not.toBeChecked();
+  await expect(page.getByTestId('cat-share')).not.toBeChecked();
+});
+
 test('deadline field reminds about entries due within seven days', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('nav-settings').click();
@@ -139,8 +181,20 @@ test('deadline field reminds about entries due within seven days', async ({ page
   await page.getByLabel('期限').fill(due);
   await page.getByTestId('save-entry').click();
   await page.getByTestId('nav-home').click();
-  await expect(page.getByRole('heading', { name: '一週間以内の期限' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '期限が近い・期限切れ' })).toBeVisible();
   await expect(page.getByRole('button', { name: /来週までに対応/ })).toBeVisible();
+  await page.getByRole('button', { name: '期限テストを記す' }).click();
+  await page.getByLabel('メモ').fill('期限切れ');
+  const pastDue = await page.evaluate(() => {
+    const date = new Date();
+    date.setDate(date.getDate() - 1);
+    const pad = (value: number) => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  });
+  await page.getByLabel('期限').fill(pastDue);
+  await page.getByTestId('save-entry').click();
+  await page.getByTestId('nav-home').click();
+  await expect(page.getByRole('button', { name: /期限切れ.*期限切れ/ })).toBeVisible();
 });
 
 test('shows and saves a select field from the quick list', async ({ page }) => {
@@ -405,6 +459,7 @@ test('collapses search filters, tracks history completion, and exports CSV', asy
   await search.getByRole('button', { name: '未完了', exact: true }).click();
   await page.locator('[data-complete]').click();
   await expect(search.locator('[data-testid="search-count"]')).toHaveText('絞り込み結果 1件 / 1件');
+  await expect(page.locator('#cat-list')).toContainText('完了項目');
   await search.locator('summary').click();
   await search.locator('[aria-label="完了状態"]').getByRole('button', { name: 'すべて', exact: true }).click();
   await expect(page.locator('[data-complete]')).toHaveAttribute('aria-pressed', 'true');

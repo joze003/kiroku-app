@@ -8,7 +8,7 @@ export const TAB_LABELS: Record<TabName, string> = {
 export type Route =
   | { name: 'home' }
   | { name: 'view' }
-  | { name: 'timeline'; favorites?: boolean }
+  | { name: 'timeline' }
   | { name: 'calendar' }
   | { name: 'day'; iso: string }
   | { name: 'stats' }
@@ -30,7 +30,6 @@ export function parseHash(hash: string): Route {
   const id = (index: number) => decodeURIComponent(parts[index] || '');
   if (parts.length === 0) return { name: 'home' };
   if (parts[0] === 'view') return { name: 'view' };
-  if (parts[0] === 'timeline' && parts[1] === 'fav') return { name: 'timeline', favorites: true };
   if (parts[0] === 'timeline') return { name: 'timeline' };
   if (parts[0] === 'calendar' && parts[1] && /^\d{4}-\d{2}-\d{2}$/.test(parts[1])) return { name: 'day', iso: parts[1] };
   if (parts[0] === 'calendar') return { name: 'calendar' };

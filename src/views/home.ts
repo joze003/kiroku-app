@@ -32,12 +32,12 @@ function renderUpcomingDeadlines(host: HTMLElement | null): void {
       .find((value): value is string => typeof value === 'string' && value.length > 0);
     if (!due) return [];
     const timestamp = parseFieldDate(due);
-    if (!Number.isFinite(timestamp) || timestamp < today || timestamp > end) return [];
+    if (!Number.isFinite(timestamp) || timestamp > end) return [];
     return [{ entry, category, timestamp }];
   }).sort((a, b) => a.timestamp - b.timestamp);
   if (!items.length) return;
-  host.innerHTML = `<section class="deadline-soon"><h2>一週間以内の期限</h2><ul>${items.map(({ entry, category, timestamp }) =>
-    `<li><button type="button" class="deadline-item" data-deadline-entry="${esc(entry.id)}"><span>${esc(formatDayHeading(timestamp))}</span><strong>${esc(entryTitle(entry, category))}</strong><small>${esc(category.name)}</small></button></li>`,
+  host.innerHTML = `<section class="deadline-soon"><h2>期限が近い・期限切れ</h2><ul>${items.map(({ entry, category, timestamp }) =>
+    `<li><button type="button" class="deadline-item ${timestamp < today ? 'is-overdue' : ''}" data-deadline-entry="${esc(entry.id)}"><span>${timestamp < today ? '期限切れ' : esc(formatDayHeading(timestamp))}</span><strong>${esc(entryTitle(entry, category))}</strong><small>${esc(category.name)}</small></button></li>`,
   ).join('')}</ul></section>`;
   host.querySelectorAll<HTMLButtonElement>('[data-deadline-entry]').forEach((button) => {
     button.addEventListener('click', () => navigate(`/e/${button.dataset.deadlineEntry || ''}`));
