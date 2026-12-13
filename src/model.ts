@@ -283,10 +283,11 @@ function formatField(field: FieldDef, value: Value): string {
   }
   if (field.type === 'number' && typeof value === 'number') return `${value}${field.unit ?? ''}`;
   if (field.type === 'checkbox') return value ? field.label : '';
-  if (field.type === 'date' && typeof value === 'string') {
+  if ((field.type === 'date' || field.type === 'deadline') && typeof value === 'string') {
     const ts = parseFieldDate(value);
     if (Number.isNaN(ts)) return value;
-    return value.includes('T') ? `${formatDayHeading(ts)} ${formatTime(ts)}` : formatDayHeading(ts);
+    const text = value.includes('T') ? `${formatDayHeading(ts)} ${formatTime(ts)}` : formatDayHeading(ts);
+    return field.type === 'deadline' ? `期限 ${text}` : text;
   }
   return String(value);
 }

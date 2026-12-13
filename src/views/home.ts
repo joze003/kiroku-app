@@ -1,10 +1,45 @@
+import { esc } from '../html';
+import { entryTitle, formatDayHeading, parseFieldDate, startOfDay } from '../model';
 import { renderBoard } from './board';
 import { mountQuickEntry } from './quick-bar';
+import { app } from '../state';
+import { navigate } from '../router';
 
 export function renderHome(root: HTMLElement): void {
-  root.innerHTML = '<div class="quick-slot" data-quick-host></div><div data-board></div>';
+  root.innerHTML = '<div data-upcoming-deadlines></div><div class="quick-slot" data-quick-host></div><div data-board></div>';
+  renderUpcomingDeadlines(root.querySelector<HTMLElement>('[data-upcoming-deadlines]'));
   const quick = root.querySelector<HTMLElement>('[data-quick-host]');
   const board = root.querySelector<HTMLElement>('[data-board]');
   if (quick) mountQuickEntry(quick);
   if (board) renderBoard(board, 'write');
+}
+
+function renderUpcomingDeadlines(host: HTMLElement | null): void {
+  if (!host) return;
+  const today = startOfDay(Date.now());
+  const endDate = new Date(today);
+  endDate.setDate(endDate.getDate() + 7);
+  endDate.setHours(23, 59, 59, 999);
+  const end = endDate.getTime();
+  const categories = new Map(app.categories.map((category) => [category.id, category]));
+  const items = app.entries.flatMap((entry) => {
+    if (entry.completed) return [];
+    const category = categories.get(entry.categoryId);
+    if (!category) return [];
+    const due = category.fields
+      .filter((field) => field.type === 'deadline')
+      .map((field) => entry.values[field.id])
+      .find((value): value is string => typeof value === 'string' && value.length > 0);
+    if (!due) return [];
+    const timestamp = parseFieldDate(due);
+    if (!Number.isFinite(timestamp) || timestamp < today || timestamp > end) return [];
+    return [{ entry, category, timestamp }];
+  }).sort((a, b) => a.timestamp - b.timestamp);
+  if (!items.length) return;
+  host.innerHTML = `<section class="deadline-soon"><h2>一週間以内の期限</h2><ul>${items.map(({ entry, category, timestamp }) =>
+    `<li><button type="button" class="deadline-item" data-deadline-entry="${esc(entry.id)}"><span>${esc(formatDayHeading(timestamp))}</span><strong>${esc(entryTitle(entry, category))}</strong><small>${esc(category.name)}</small></button></li>`,
+  ).join('')}</ul></section>`;
+  host.querySelectorAll<HTMLButtonElement>('[data-deadline-entry]').forEach((button) => {
+    button.addEventListener('click', () => navigate(`/e/${button.dataset.deadlineEntry || ''}`));
+  });
 }

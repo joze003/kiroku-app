@@ -50,7 +50,7 @@ export function renderBackup(root: HTMLElement): void {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `hibi-note-records-${stamp()}.csv`;
+    link.download = `pipinote-records-${stamp()}.csv`;
     document.body.append(link);
     link.click();
     link.remove();
@@ -75,7 +75,7 @@ async function onExport(root: HTMLElement, error: Element | null): Promise<void>
     const link = document.createElement('a');
     const url = URL.createObjectURL(blob);
     link.href = url;
-    link.download = `hibi-note-${stamp()}.json`;
+    link.download = `pipinote-${stamp()}.json`;
     document.body.append(link);
     link.click();
     link.remove();

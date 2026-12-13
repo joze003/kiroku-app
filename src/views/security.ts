@@ -4,7 +4,7 @@ import { toast } from '../toast';
 
 export function renderSecurity(root: HTMLElement): void {
   root.innerHTML = `<div class="callout">
-      <p>ひぴノートは暗証番号を聞かないよ。この端末は、スマホのロックで守ってね。</p>
+      <p>ぴぴのーとは暗証番号を聞かないよ。この端末は、スマホのロックで守ってね。</p>
       <p>シークレットのカテゴリは、表示するまで一覧や集計に出さない。</p>
     </div>
     <button type="button" class="text-btn danger-text" data-testid="wipe-all">すべての記録をけす</button>

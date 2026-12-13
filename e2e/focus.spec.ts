@@ -53,6 +53,94 @@ test('saves from the quick list and opens the detail edit screen', async ({ page
   await page.getByLabel('お酒の名前').fill('続けて記録');
   await page.getByTestId('save-entry').click();
   await expect(page.getByRole('button', { name: '続けて記録' })).toBeVisible();
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.locator('[data-entry][aria-label="続けて記録"] [data-copy-field="name"]').click();
+  await expect(page.getByText('テキストをコピーしたよ')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('続けて記録');
+});
+
+test('secret category can be unsealed and saved from its editor', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('nav-settings').click();
+  await expect(page.getByTestId('secret-toggle-menu')).toBeVisible();
+  await expect(page.getByTestId('secret-toggle')).toHaveCount(0);
+  await page.getByTestId('secret-toggle-menu').click();
+  await page.getByTestId('nav-home').click();
+  await page.getByTestId('tile-write-cat_night').click();
+  await page.getByLabel('回数').fill('2');
+  await page.getByTestId('save-entry').click();
+  await page.getByTestId('nav-home').click();
+  await page.getByTestId('nav-settings').click();
+  await page.getByRole('button', { name: 'カテゴリ編集' }).click();
+  await page.getByRole('button', { name: '夜の記録を編集' }).click();
+  await page.getByLabel('シークレット', { exact: false }).uncheck();
+  await page.getByTestId('save-category').click();
+  await expect(page.getByRole('button', { name: '夜の記録を編集' })).toBeVisible();
+  const stored = await page.evaluate(async () => {
+    const request = indexedDB.open('hibi-note');
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      return await new Promise<{ secret: boolean; name?: string }>((resolve, reject) => {
+        const tx = database.transaction('categories', 'readonly');
+        const get = tx.objectStore('categories').get('cat_night');
+        get.onsuccess = () => resolve(get.result);
+        get.onerror = () => reject(get.error);
+      });
+    } finally {
+      database.close();
+    }
+  });
+  expect(stored.secret).toBe(false);
+  expect(stored.name).toBe('夜の記録');
+  const savedEntry = await page.evaluate(async () => {
+    const request = indexedDB.open('hibi-note');
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      return await new Promise<{ secret: boolean; values?: Record<string, unknown> }>((resolve, reject) => {
+        const tx = database.transaction('entries', 'readonly');
+        const get = tx.objectStore('entries').getAll();
+        get.onsuccess = () => resolve(get.result.find((entry: { categoryId: string }) => entry.categoryId === 'cat_night'));
+        get.onerror = () => reject(get.error);
+      });
+    } finally {
+      database.close();
+    }
+  });
+  expect(savedEntry.secret).toBe(false);
+  expect(savedEntry.values?.count).toBe(2);
+});
+
+test('deadline field reminds about entries due within seven days', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('nav-settings').click();
+  await page.getByRole('button', { name: 'カテゴリ編集' }).click();
+  await page.getByTestId('add-category').click();
+  await page.locator('#cat-name').fill('期限テスト');
+  await page.getByTestId('add-field').click();
+  const deadlineField = page.locator('.field-card').last();
+  await deadlineField.locator('[data-label]').fill('期限');
+  await deadlineField.locator('[data-type]').selectOption('deadline');
+  await page.getByTestId('save-category').click();
+  await page.getByTestId('nav-home').click();
+  await page.getByRole('button', { name: '期限テストを記す' }).click();
+  await page.getByLabel('メモ').fill('来週までに対応');
+  const due = await page.evaluate(() => {
+    const date = new Date();
+    date.setDate(date.getDate() + 3);
+    const pad = (value: number) => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  });
+  await page.getByLabel('期限').fill(due);
+  await page.getByTestId('save-entry').click();
+  await page.getByTestId('nav-home').click();
+  await expect(page.getByRole('heading', { name: '一週間以内の期限' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /来週までに対応/ })).toBeVisible();
 });
 
 test('shows and saves a select field from the quick list', async ({ page }) => {
@@ -327,7 +415,7 @@ test('collapses search filters, tracks history completion, and exports CSV', asy
   const downloadWait = page.waitForEvent('download');
   await page.getByTestId('export-csv').click();
   const download = await downloadWait;
-  expect(download.suggestedFilename()).toMatch(/^hibi-note-records-\d{8}\.csv$/);
+  expect(download.suggestedFilename()).toMatch(/^pipinote-records-\d{8}\.csv$/);
 });
 
 test('filters using an old record year and excludes it from current date ranges', async ({ page }) => {

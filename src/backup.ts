@@ -3,7 +3,7 @@ import { BackupFormatError, PassphraseError, openWithPassphrase, sealWithPassphr
 import { normalizeStamp, resolveCategorySharing } from './model';
 import type { Account, BackupPlain, Category, Entry, FieldDef, FieldType, Value } from './types';
 
-const FIELD_TYPES = new Set<FieldType>(['text', 'number', 'rating', 'date', 'select', 'select-add', 'checkbox']);
+const FIELD_TYPES = new Set<FieldType>(['text', 'number', 'rating', 'date', 'deadline', 'select', 'select-add', 'checkbox']);
 
 function safeId(id: unknown, fallback: string): string {
   const cleaned = String(id ?? '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80);

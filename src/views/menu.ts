@@ -33,7 +33,7 @@ export function renderMenu(root: HTMLElement): void {
       app.secretCategoryCount
         ? `<button type="button" class="menu-item" data-testid="secret-toggle-menu" aria-pressed="${app.showSecrets ? 'true' : 'false'}">
             <span class="mi-icon">${app.showSecrets ? '表' : '伏'}</span>
-            <span>${app.showSecrets ? 'シークレットを隠す' : 'シークレットを表示'}</span>
+            <span>表 <small>${app.showSecrets ? 'シークレットを隠す' : 'シークレットを表示'}</small></span>
           </button>`
         : ''
     }

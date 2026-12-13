@@ -1,4 +1,4 @@
-# ひぴノート
+# ぴぴのーと
 
 A private, phone-first notebook. The screen is in casual Japanese. Drinks, karaoke, events, and anything else live in one place. Records stay on the phone unless you turn on optional couple sync.
 
@@ -18,7 +18,7 @@ Local `npm run dev` and `npm run preview` also serve the app under `/kiroku-app/
 - The app does not send logs or analytics.
 - Optional couple sync uploads every category unless you check 自分だけ. Those rows are encrypted in the browser with a passphrase the server never sees. A category checked as 自分だけ never leaves the device. Sync stays off until you turn it on under 右上の歯車 → ふたりで共有.
 
-The home-screen name is **ひぴ** and the icon is a notebook, so it does not advertise what is inside.
+The home-screen name is **ぴぴのーと** and the icon is a notebook, so it does not advertise what is inside.
 
 ## Scripts
 
@@ -40,7 +40,7 @@ iPhone, Safari:
 1. Open this page in Safari.
 2. Tap the share button (square with an arrow).
 3. Tap ホーム画面に追加.
-4. Leave the name as ひぴ and tap 追加.
+4. Leave the name as ぴぴのーと and tap 追加.
 
 Android, Chrome:
 
@@ -51,7 +51,7 @@ Android, Chrome:
 
 ## Backup
 
-右上の歯車 → バックアップ. Choose a passphrase of at least 8 characters. Keep the file. On a new phone, open ひぴノート and use 歯車 → バックアップ. The passphrase unlocks the file. You do not choose a PIN.
+右上の歯車 → バックアップ. Choose a passphrase of at least 8 characters. Keep the file. On a new phone, open ぴぴのーと and use 歯車 → バックアップ. The passphrase unlocks the file. You do not choose a PIN.
 
 ## ふたりで同期する（Supabase）
 

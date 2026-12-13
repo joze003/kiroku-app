@@ -23,7 +23,7 @@ async function dumpDb(page: import('@playwright/test').Page): Promise<string> {
 }
 
 test('opens without a PIN and keeps quick-list entries available offline', async ({ page, context }) => {
-  await page.goto('/');
+  await page.goto('/kiroku-app/');
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
@@ -52,7 +52,7 @@ test('opens without a PIN and keeps quick-list entries available offline', async
 });
 
 test('accounts are managed as a normal secret category', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/kiroku-app/');
   await page.getByTestId('nav-settings').click();
   await page.getByTestId('secret-toggle-menu').click();
   await page.getByTestId('nav-home').click();

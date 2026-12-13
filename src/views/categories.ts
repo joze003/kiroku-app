@@ -4,7 +4,7 @@ import { chevronSvg, esc, uid } from '../html';
 import { COLORS, ICON_OPTIONS, isSharedCategory, normalizeStamp } from '../model';
 import { stampFor, stampStyle, stampTone } from '../present';
 import { navigate } from '../router';
-import { app, deleteCategory, moveCategory, saveCategory, setShowSecrets } from '../state';
+import { app, deleteCategory, moveCategory, saveCategory } from '../state';
 import { toast } from '../toast';
 import type { Category, FieldDef, FieldType } from '../types';
 
@@ -13,6 +13,7 @@ const TYPES: { id: FieldType; label: string }[] = [
   { id: 'number', label: '数字' },
   { id: 'rating', label: '評価' },
   { id: 'date', label: '日付' },
+  { id: 'deadline', label: '期限' },
   { id: 'select', label: '選択' },
   { id: 'select-add', label: '選択（追加あり）' },
   { id: 'checkbox', label: 'チェック' },
@@ -63,16 +64,8 @@ export function moveOption(options: readonly string[], index: number, direction:
 
 export function renderCategories(root: HTMLElement): void {
   const rows = [...app.categories].sort((a, b) => a.sort - b.sort);
-  root.innerHTML = `${
-    app.secretCategoryCount && !app.showSecrets
-      ? `<button type="button" class="callout as-button" data-testid="reveal-secrets">シークレットのカテゴリが ${app.secretCategoryCount} 件あるよ。表示すると編集できる</button>`
-      : ''
-  }
-  <div class="list">${rows.map((category, index) => categoryLineHtml(category, index, rows.length)).join('')}</div>
+  root.innerHTML = `<div class="list">${rows.map((category, index) => categoryLineHtml(category, index, rows.length)).join('')}</div>
   <div class="category-add-bar"><button type="button" class="btn block" data-testid="add-category">カテゴリを追加</button></div>`;
-  root.querySelector('[data-testid="reveal-secrets"]')?.addEventListener('click', () => {
-    void setShowSecrets(true);
-  });
   root.querySelector('[data-testid="add-category"]')?.addEventListener('click', () => navigate('/categories/new'));
   root.querySelectorAll<HTMLButtonElement>('[data-edit]').forEach((button) => {
     button.addEventListener('click', () => navigate(`/categories/${button.dataset.edit || ''}`));
@@ -124,7 +117,7 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
     draft.name = root.querySelector<HTMLInputElement>('#cat-name')?.value.trim() ?? draft.name;
     draft.stamp = normalizeStamp(root.querySelector<HTMLInputElement>('[data-stamp]')?.value);
     draft.color = root.querySelector<HTMLButtonElement>('[data-color][aria-pressed="true"]')?.dataset.color ?? draft.color;
-    draft.secret = !!root.querySelector<HTMLInputElement>('#cat-secret')?.checked;
+    draft.secret = root.querySelector<HTMLInputElement>('#cat-secret')?.checked ?? draft.secret;
     draft.history = root.querySelector<HTMLInputElement>('#cat-history')?.checked || undefined;
     draft.sharing = root.querySelector<HTMLInputElement>('#cat-share')?.checked ? 'private' : 'shared';
     const previous = new Map(draft.fields.map((field) => [field.id, field]));

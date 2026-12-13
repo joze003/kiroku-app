@@ -4,6 +4,7 @@ import { stampFor, stampStyle, stampTone } from './present';
 import { navigate } from './router';
 import { confirmDeleteEntry } from './delete-entry';
 import { app, saveEntry, togglePin } from './state';
+import { toast } from './toast';
 import type { Category, Entry } from './types';
 
 export function pinPadHtml(okButton: string): string {
@@ -56,6 +57,19 @@ function diamonds(count: number): string {
   return `<span class="diamonds" aria-label="星${count}">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= count ? 'on' : ''}"></i>`).join('')}</span>`;
 }
 
+function copyIcon(): string {
+  return '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 3h10a2 2 0 0 1 2 2v13h-2V5H8V3Zm-3 4h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm0 2v10h9V9H5Z"/></svg>';
+}
+
+function textCopyButtons(entry: Entry, category: Category): string {
+  return category.fields
+    .filter((field) => field.type === 'text' && typeof entry.values[field.id] === 'string' && entry.values[field.id] !== '')
+    .map((field) =>
+      `<button type="button" class="text-copy" data-copy-entry="${esc(entry.id)}" data-copy-field="${esc(field.id)}" aria-label="${esc(field.label)}をコピー" title="${esc(field.label)}をコピー">${copyIcon()}</button>`,
+    )
+    .join('');
+}
+
 function rowHtml(entry: Entry, category: Category): string {
   const when = occurredAt(entry, category);
   const figure = figureOf(entry, category);
@@ -69,7 +83,7 @@ function rowHtml(entry: Entry, category: Category): string {
       <div class="ruled-main" role="button" tabindex="0" data-entry="${esc(entry.id)}" aria-label="${esc(entryTitle(entry, category))}">
         <span class="t">${esc(formatTime(when))}</span>
         <span class="c ${stampTone(category)}"${stampStyle(category)}>${esc(stampFor(category))}</span>
-        <span class="ti">${linkify(entryTitle(entry, category))}${entry.pinned ? ' <i class="pin-mark">★</i>' : ''}<span class="me">${linkify(meta)}${diamonds(rating)}${who}</span></span>
+        <span class="ti">${linkify(entryTitle(entry, category))}${entry.pinned ? ' <i class="pin-mark">★</i>' : ''}<span class="me">${linkify(meta)}${diamonds(rating)}${who}</span><span class="text-copy-list">${textCopyButtons(entry, category)}</span></span>
         <span class="v">${value}</span>
       </div>
       <button type="button" class="pin-btn" data-pin="${esc(entry.id)}" aria-pressed="${entry.pinned ? 'true' : 'false'}" aria-label="お気に入り">${entry.pinned ? '★' : '☆'}</button>
@@ -172,6 +186,26 @@ export function renderEntryList(container: HTMLElement, entries: Entry[], catego
       event.stopPropagation();
       const entry = app.entries.find((item) => item.id === button.dataset.complete);
       if (entry) void saveEntry({ ...entry, completed: !entry.completed, updatedAt: Date.now(), values: { ...entry.values } });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-copy-entry]').forEach((button) => {
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const entry = app.entries.find((item) => item.id === button.dataset.copyEntry);
+      const category = entry && app.categories.find((item) => item.id === entry.categoryId);
+      const field = category?.fields.find((item) => item.id === button.dataset.copyField);
+      const value = field && entry?.values[field.id];
+      if (typeof value !== 'string' || !navigator.clipboard?.writeText) {
+        toast('コピーできなかった');
+        return;
+      }
+      void navigator.clipboard.writeText(value).then(
+        () => toast('テキストをコピーしたよ'),
+        (error: unknown) => {
+          console.error(error);
+          toast('コピーできなかった');
+        },
+      );
     });
   });
 }

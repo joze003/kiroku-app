@@ -48,8 +48,8 @@ export default defineConfig({
         'icons/apple-touch-icon-dark1.png',
       ],
       manifest: {
-        name: 'ひぴノート',
-        short_name: 'ひぴ',
+        name: 'ぴぴのーと',
+        short_name: 'ぴぴ',
         description: '日々のことをさっと残すノート',
         lang: 'ja',
         id: base,

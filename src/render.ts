@@ -2,7 +2,7 @@ import { esc } from './html';
 import { formatDayHeading } from './model';
 import { stampFor, stampStyle, warekiHeading, weekdayKanji } from './present';
 import { TAB_LABELS, navigate, parseHash, returnPath, type Route, type TabName } from './router';
-import { app, setShowSecrets } from './state';
+import { app } from './state';
 import { renderBackup } from './views/backup-view';
 import { renderCalendar, renderDay } from './views/calendar';
 import { CATEGORIES_TITLE, renderCategories, renderCategoryEdit } from './views/categories';
@@ -49,18 +49,13 @@ function gearHtml(back: string | undefined): string {
   return `<button type="button" class="gear" data-testid="nav-settings" data-href="/menu" data-return="${esc(back)}" aria-label="設定">${GEAR}</button>`;
 }
 
-function secretHtml(): string {
-  if (app.secretCategoryCount <= 0) return '';
-  return `<button type="button" class="secret-btn" data-testid="secret-toggle" aria-pressed="${app.showSecrets ? 'true' : 'false'}">${app.showSecrets ? '表示中' : '伏せる'}</button>`;
-}
-
 function toolButton(className: string, action: HeaderAction, inner: string, fallbackTestId: string): string {
   return `<button type="button" class="${className}" data-testid="${esc(action.testId || fallbackTestId)}" data-href="${esc(action.href)}" aria-label="${esc(action.label)}">${inner}</button>`;
 }
 
 function toolsHtml(gearBack: string | undefined, action?: HeaderAction): string {
   const add = action ? toolButton('header-add', action, '+', 'header-add') : '';
-  const inner = `${add}${secretHtml()}${gearHtml(gearBack)}`;
+  const inner = `${add}${gearHtml(gearBack)}`;
   return inner ? `<div class="tools">${inner}</div>` : '';
 }
 
@@ -89,9 +84,6 @@ function tabHtml(current: TabName | null): string {
 }
 
 function bindChrome(root: HTMLElement): void {
-  root.querySelector('[data-testid="secret-toggle"]')?.addEventListener('click', () => {
-    void setShowSecrets(!app.showSecrets);
-  });
   root.querySelectorAll<HTMLButtonElement>('[data-href]').forEach((button) => {
     button.addEventListener('click', () => navigate(button.dataset.href || '/', button.dataset.return));
   });
@@ -172,7 +164,7 @@ export function render(): void {
       return;
     }
     if (app.dbError) {
-      root.innerHTML = '<div class="screen"><div class="content center-msg"><h1>ひぴノート</h1><p>このブラウザでは保存できないみたい。</p></div></div>';
+      root.innerHTML = '<div class="screen"><div class="content center-msg"><h1>ぴぴのーと</h1><p>このブラウザでは保存できないみたい。</p></div></div>';
       return;
     }
     if (!app.unlocked) {

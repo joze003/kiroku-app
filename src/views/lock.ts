@@ -10,7 +10,7 @@ export function renderMigrate(root: HTMLElement): void {
   const dotCount = Math.max(4, migrateUi.pin.length);
   const disabled = migrateUi.busy || waiting || migrateUi.pin.length < 4;
   root.innerHTML = `<div class="screen lock-screen" data-testid="migrate-screen">
-    <p class="spine">ひぴノート<small>この端末の中だけ</small></p>
+    <p class="spine">ぴぴのーと<small>この端末の中だけ</small></p>
     <div class="lock-inner">
       <div class="lock-copy migrate-copy">
         <h2 class="lock-title" data-testid="migrate-title">むかしの暗証番号</h2>

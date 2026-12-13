@@ -4,7 +4,7 @@ import { mergeHousehold } from './merge';
 import type { CipherRecord, MergeResult, PushOp, RemotePlain, SyncTransport, Tombstone } from './types';
 import { SyncError } from './types';
 
-const FIELD_TYPES = new Set<FieldType>(['text', 'number', 'rating', 'date', 'select', 'select-add', 'checkbox']);
+const FIELD_TYPES = new Set<FieldType>(['text', 'number', 'rating', 'date', 'deadline', 'select', 'select-add', 'checkbox']);
 
 export interface CycleInput {
   transport: SyncTransport;

@@ -73,9 +73,9 @@ function fieldBlock(field: FieldDef, value: Value | undefined, choices: string[]
       .join('');
     return `<div class="field">${name}<div class="stars">${stars}</div><input type="hidden" data-field="${esc(field.id)}" value="${current || ''}" /></div>`;
   }
-  if (field.type === 'date') {
+  if (field.type === 'date' || field.type === 'deadline') {
     const current = typeof value === 'string' ? value : '';
-    return `<label class="field" for="${esc(id)}">${name}<input data-field="${esc(field.id)}" id="${esc(id)}" type="${field.withTime ? 'datetime-local' : 'date'}" value="${esc(current)}" /></label>`;
+    return `<label class="field" for="${esc(id)}">${name}<input data-field="${esc(field.id)}" id="${esc(id)}" type="${field.type === 'date' && field.withTime ? 'datetime-local' : 'date'}" value="${esc(current)}" /></label>`;
   }
   if (field.type === 'select' || field.type === 'select-add') {
     const current = typeof value === 'string' ? value : '';
