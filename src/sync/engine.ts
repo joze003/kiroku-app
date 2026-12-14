@@ -92,6 +92,10 @@ function entryFromPayload(value: Entry, id: string, updatedAt: number): Entry | 
         if (text) values[key] = text;
       } else if (typeof raw === 'number' && Number.isFinite(raw)) values[key] = raw;
       else if (raw === true) values[key] = true;
+      else if (Array.isArray(raw)) {
+        const selected = raw.filter((item): item is string => typeof item === 'string').map((item) => item.slice(0, 40)).filter(Boolean).slice(0, 24);
+        if (selected.length) values[key] = selected;
+      }
     }
   }
   const authorName = typeof value.authorName === 'string' ? value.authorName.trim().slice(0, 40) : '';

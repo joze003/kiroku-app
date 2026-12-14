@@ -47,11 +47,8 @@ function fieldBlock(field: FieldDef, value: Value | undefined, choices: string[]
   const name = `<span>${esc(field.label)}${req}</span>`;
   const id = `fld-${field.id}`;
   const auto = focus ? ' autofocus' : '';
-  if (field.type === 'text' && (field.id === 'memo' || field.label === 'メモ')) {
-    return `<label class="field" for="${esc(id)}">${name}<textarea rows="1" data-auto-resize data-field="${esc(field.id)}" id="${esc(id)}" placeholder="${esc(field.placeholder || '')}"${auto}>${esc(typeof value === 'string' ? value : '')}</textarea></label>`;
-  }
   if (field.type === 'text') {
-    return `<label class="field" for="${esc(id)}">${name}<input data-field="${esc(field.id)}" id="${esc(id)}" value="${esc(typeof value === 'string' ? value : '')}" placeholder="${esc(field.placeholder || '')}" autocomplete="off"${auto} /></label>`;
+    return `<label class="field" for="${esc(id)}">${name}<textarea rows="1" data-auto-resize data-field="${esc(field.id)}" id="${esc(id)}" placeholder="${esc(field.placeholder || '')}" autocomplete="off"${auto}>${esc(typeof value === 'string' ? value : '')}</textarea></label>`;
   }
   if (field.type === 'number') {
     const current = typeof value === 'number' ? String(value) : '';
@@ -77,11 +74,11 @@ function fieldBlock(field: FieldDef, value: Value | undefined, choices: string[]
     return `<label class="field" for="${esc(id)}">${name}<input data-field="${esc(field.id)}" id="${esc(id)}" type="${field.type === 'date' && field.withTime ? 'datetime-local' : 'date'}" value="${esc(current)}" /></label>`;
   }
   if (field.type === 'select' || field.type === 'select-add') {
-    const current = typeof value === 'string' ? value : '';
+    const current = Array.isArray(value) ? value : typeof value === 'string' && value ? [value] : [];
     const chips = choices
       .map(
         (option) =>
-          `<button type="button" class="choice" data-testid="opt-${esc(field.id)}-${esc(option)}" data-value="${esc(option)}" aria-pressed="${option === current ? 'true' : 'false'}">${esc(option)}</button>`,
+          `<button type="button" class="choice" data-testid="opt-${esc(field.id)}-${esc(option)}" data-value="${esc(option)}" aria-pressed="${current.includes(option) ? 'true' : 'false'}">${esc(option)}</button>`,
       )
       .join('');
     if (field.type === 'select-add') {
@@ -137,8 +134,7 @@ function bind(root: HTMLElement, category: Category, existing: Entry | null, con
     group.querySelectorAll<HTMLButtonElement>('.choice').forEach((choice) => {
       choice.addEventListener('click', () => {
         const on = choice.getAttribute('aria-pressed') === 'true';
-        group.querySelectorAll('.choice').forEach((item) => item.setAttribute('aria-pressed', 'false'));
-        if (!on) choice.setAttribute('aria-pressed', 'true');
+        choice.setAttribute('aria-pressed', on ? 'false' : 'true');
       });
     });
     const addSelectOption = (fieldId: string) => {
@@ -165,11 +161,10 @@ function bind(root: HTMLElement, category: Category, existing: Entry | null, con
         choice.textContent = value;
         group.append(choice);
         choice.addEventListener('click', () => {
-          group.querySelectorAll('.choice').forEach((item) => item.setAttribute('aria-pressed', 'false'));
-          choice?.setAttribute('aria-pressed', 'true');
+          const on = choice?.getAttribute('aria-pressed') === 'true';
+          choice?.setAttribute('aria-pressed', on ? 'false' : 'true');
         });
       }
-      group.querySelectorAll('.choice').forEach((item) => item.setAttribute('aria-pressed', 'false'));
       choice.setAttribute('aria-pressed', 'true');
       if (input) input.value = '';
       if (error) error.textContent = '';
@@ -223,9 +218,10 @@ function readValues(root: HTMLElement, category: Category): Record<string, Value
   const values: Record<string, Value> = {};
   for (const field of category.fields) {
     if (field.type === 'select' || field.type === 'select-add') {
-      const selected = root.querySelector(`[data-select="${CSS.escape(field.id)}"] [aria-pressed="true"]`);
-      const value = selected?.getAttribute('data-value') || '';
-      if (value) values[field.id] = value;
+      const selected = [...root.querySelectorAll<HTMLButtonElement>(`[data-select="${CSS.escape(field.id)}"] [aria-pressed="true"]`)]
+        .map((item) => item.dataset.value || '')
+        .filter(Boolean);
+      if (selected.length) values[field.id] = selected;
       continue;
     }
     if (field.type === 'checkbox') {
@@ -254,7 +250,10 @@ async function persist(root: HTMLElement, category: Category, existing: Entry | 
     if (input.value.trim()) root.querySelector<HTMLButtonElement>(`[data-add-select-option="${CSS.escape(input.dataset.selectAddInput || '')}"]`)?.click();
   });
   const values = readValues(root, category);
-  const missing = category.fields.find((field) => field.required && (values[field.id] === undefined || values[field.id] === ''));
+  const missing = category.fields.find((field) => {
+    const value = values[field.id];
+    return field.required && (value === undefined || value === '' || (Array.isArray(value) && value.length === 0));
+  });
   const error = root.querySelector('[data-form-error]');
   if (missing) {
     if (error) error.textContent = `${missing.label}を入れてね`;

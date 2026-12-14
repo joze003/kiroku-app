@@ -38,18 +38,28 @@ export function mountQuickEntry(host: HTMLElement): void {
     const categoryId = form.dataset.quickRow || '';
     const category = categories.find((item) => item.id === categoryId);
     if (!category) return;
-    const input = form.querySelector<HTMLInputElement>('[data-quick-input]');
+    const input = form.querySelector<HTMLInputElement | HTMLTextAreaElement>('[data-quick-input]');
     const selected = form.querySelector<HTMLInputElement>('[data-quick-selected]');
     const error = form.querySelector<HTMLElement>('[data-quick-error]');
     const button = form.querySelector<HTMLButtonElement>('[data-quick-save]');
+    form.querySelectorAll<HTMLTextAreaElement>('[data-auto-resize]').forEach((textarea) => {
+      const resize = () => {
+        textarea.style.height = 'auto';
+        textarea.style.height = `${Math.min(textarea.scrollHeight, 120)}px`;
+      };
+      textarea.addEventListener('input', resize);
+      resize();
+    });
     input?.addEventListener('input', () => {
       if (error) error.textContent = '';
     });
     form.querySelectorAll<HTMLButtonElement>('[data-select-option]').forEach((choice) => {
       choice.addEventListener('click', () => {
-        form.querySelectorAll('[data-select-option]').forEach((option) => option.setAttribute('aria-pressed', 'false'));
-        choice.setAttribute('aria-pressed', 'true');
-        if (selected) selected.value = choice.dataset.selectOption || '';
+        const on = choice.getAttribute('aria-pressed') === 'true';
+        choice.setAttribute('aria-pressed', on ? 'false' : 'true');
+        const values = [...form.querySelectorAll<HTMLButtonElement>('[data-select-option][aria-pressed="true"]')]
+          .map((option) => option.dataset.selectOption || '');
+        if (selected) selected.value = JSON.stringify(values);
         if (error) error.textContent = '';
       });
     });
@@ -133,27 +143,25 @@ export function mountQuickEntry(host: HTMLElement): void {
   host.addEventListener('pointerup', finishReorder);
   host.addEventListener('pointercancel', finishReorder);
 
-  async function submit(category: Category, input: HTMLInputElement | null, selected: HTMLInputElement | null, error: HTMLElement | null, saveButton: HTMLButtonElement | null): Promise<void> {
+  async function submit(category: Category, input: HTMLInputElement | HTMLTextAreaElement | null, selected: HTMLInputElement | null, error: HTMLElement | null, saveButton: HTMLButtonElement | null): Promise<void> {
     const field = quickField(category);
     const values: Record<string, Value> = {};
     if (field?.type === 'select') {
-      const value = selected?.value || '';
-      if (!field.options?.includes(value)) {
+      const selections = parseSelectedValues(selected?.value || '[]');
+      if (!selections.length) {
         if (error) error.textContent = '選択肢を選んでね';
         return;
       }
-      values[field.id] = value;
+      values[field.id] = selections;
     } else if (field?.type === 'select-add') {
       const raw = input?.value.trim().slice(0, 40) || '';
-      const value = raw || selected?.value || '';
-      if (!value) {
+      const selections = parseSelectedValues(selected?.value || '[]');
+      if (!raw && !selections.length) {
         if (error) error.textContent = '選択肢を選ぶか入力してね';
         input?.focus();
         return;
       }
-      if (field.options?.includes(value)) {
-        values[field.id] = value;
-      } else {
+      if (raw && !field.options?.includes(raw)) {
         if ((field.options?.length ?? 0) >= 24) {
           if (error) error.textContent = '選択肢は24個までだよ';
           return;
@@ -164,8 +172,7 @@ export function mountQuickEntry(host: HTMLElement): void {
           if (error) error.textContent = '項目が見つからないよ';
           return;
         }
-        fieldDraft.options = [...(fieldDraft.options ?? []), value];
-        values[field.id] = value;
+        fieldDraft.options = [...(fieldDraft.options ?? []), raw];
         if (saveButton) saveButton.disabled = true;
         try {
           await saveCategory(categoryDraft);
@@ -175,6 +182,8 @@ export function mountQuickEntry(host: HTMLElement): void {
           return;
         }
       }
+      if (raw && !selections.includes(raw)) selections.push(raw);
+      values[field.id] = selections;
     } else if (field?.type === 'date') {
       const value = input?.value || '';
       if (!value) {
@@ -240,13 +249,16 @@ export function quickListRowHtml(category: Category, iconMode = false): string {
   const isSelect = field?.type === 'select' || field?.type === 'select-add';
   const isSelectAdd = field?.type === 'select-add';
   const isDate = field?.type === 'date';
+  const isText = field?.type === 'text';
   const inputMode = field?.type === 'number' ? 'decimal' : 'text';
   const icon = iconMode
     ? `<span class="quick-list-icon" aria-hidden="true">${esc(category.icon)}</span>`
     : `<span class="c ${stampTone(category)}"${stampStyle(category)}>${esc(stampFor(category))}</span>`;
   const entryControl = isSelect
     ? `<div class="quick-list-options">${(field.options ?? []).map((option) => `<button type="button" class="quick-list-option" data-select-option="${esc(option)}" aria-label="${esc(option)}" title="${esc(option)}" aria-pressed="false">${esc([...option].slice(0, 2).join(''))}</button>`).join('')}${isSelectAdd ? `<input class="quick-list-add" data-quick-input="${esc(category.id)}" type="text" maxlength="40" placeholder="追加…" aria-label="${esc(label)}を追加" autocomplete="off" />` : ''}<input type="hidden" data-quick-selected /></div>`
-    : `<input data-quick-input="${esc(category.id)}" type="${isDate ? (field.withTime ? 'datetime-local' : 'date') : 'text'}" value="${isDate ? esc(field.withTime ? nowLocalDatetime() : todayISO()) : ''}" aria-label="${esc(label)}" ${isDate ? '' : `placeholder="${esc(label)}" inputmode="${inputMode}"`} autocomplete="off" />`;
+    : isText
+      ? `<textarea rows="1" data-auto-resize data-quick-input="${esc(category.id)}" aria-label="${esc(label)}" placeholder="${esc(label)}" autocomplete="off"></textarea>`
+      : `<input data-quick-input="${esc(category.id)}" type="${isDate ? (field.withTime ? 'datetime-local' : 'date') : 'text'}" value="${isDate ? esc(field.withTime ? nowLocalDatetime() : todayISO()) : ''}" aria-label="${esc(label)}" ${isDate ? '' : `placeholder="${esc(label)}" inputmode="${inputMode}"`} autocomplete="off" />`;
   return `<form class="quick-list-row${isSelect ? ' has-quick-select' : ''}" data-quick-row="${esc(category.id)}">
     ${icon}
     <span class="quick-list-name" data-browse-category="${esc(category.id)}" role="link" tabindex="0" aria-label="${esc(category.name)}を見る">${esc([...category.name].slice(0, 6).join(''))}</span>
@@ -254,4 +266,14 @@ export function quickListRowHtml(category: Category, iconMode = false): string {
     <button type="submit" class="btn tiny" data-quick-save>記す</button>
     <p class="pin-error" data-quick-error></p>
   </form>`;
+}
+
+function parseSelectedValues(value: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (Array.isArray(parsed)) return parsed.filter((item): item is string => typeof item === 'string' && item.length > 0);
+  } catch {
+    if (value) return [value];
+  }
+  return [];
 }

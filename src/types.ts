@@ -28,7 +28,7 @@ export interface Category {
   updatedAt?: number;
 }
 
-export type Value = string | number | boolean;
+export type Value = string | number | boolean | string[];
 
 export interface Entry {
   id: string;

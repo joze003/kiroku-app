@@ -261,8 +261,8 @@ html[data-theme="icons"] .c { font-family: var(--gothic); font-size: 19px; line-
 .c.ai { color: var(--ai); }
 .c.shu { color: var(--shu); }
 .c.muted { color: var(--ink-3); }
-.ti { font-size: 16px; font-weight: 500; min-width: 0; }
-.me { display: block; font-size: 12px; color: var(--ink-2); margin-top: 2px; font-weight: 400; }
+.ti { font-size: 16px; font-weight: 500; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.me { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; overflow-wrap: anywhere; white-space: pre-wrap; font-size: 12px; color: var(--ink-2); margin-top: 2px; font-weight: 400; }
 .text-copy-list { position: absolute; z-index: 1; top: 8px; right: 0; display: flex; flex-direction: column; gap: 0; }
 .text-copy { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 28px; padding: 0; color: var(--ink-2); background: transparent; }
 .deadline-soon { margin: 0 0 10px; padding: 8px 10px; border-left: 2px solid var(--shu); background: var(--paper-2); }
@@ -547,10 +547,11 @@ body:has(.entry-actions) #toast { bottom: calc(128px + env(safe-area-inset-botto
 .quick-list-icon { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; font-size: 22px; line-height: 1; }
 .quick-list-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 700; touch-action: none; user-select: none; }
 .quick-list-name[data-browse-category] { cursor: pointer; }
-.quick-list-row input { width: 100%; min-width: 0; height: 36px; padding: 0 8px; border: 0; border-radius: 4px; background: var(--paper-2); color: var(--ink); font-size: 16px; }
+.quick-list-row input, .quick-list-row textarea { width: 100%; min-width: 0; height: 36px; padding: 0 8px; border: 0; border-radius: 4px; background: var(--paper-2); color: var(--ink); font-size: 16px; }
+.quick-list-row textarea { min-height: 36px; max-height: 120px; padding-block: 8px; resize: none; overflow-y: auto; line-height: 1.35; white-space: pre-wrap; }
 .quick-list-row input[type="date"], .quick-list-row input[type="datetime-local"] { min-width: 0; padding-inline: 4px; font-size: 16px; text-align: left; }
 .quick-list-row input[type="date"]::-webkit-date-and-time-value, .quick-list-row input[type="datetime-local"]::-webkit-date-and-time-value { text-align: left; }
-.quick-list-row input:focus { outline: none; box-shadow: none; }
+.quick-list-row input:focus, .quick-list-row textarea:focus { outline: none; box-shadow: none; }
 .quick-list-row .btn { min-height: 32px; height: 32px; padding: 0 6px; }
 .quick-list-row .pin-error { grid-column: 1 / -1; margin: -2px 0 4px; }
 .quick-list-row .pin-error:empty { display: none; }

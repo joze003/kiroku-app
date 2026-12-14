@@ -82,8 +82,12 @@ function normalizeCategory(raw: Partial<Category>, index: number): Category {
 
 function normalizeValue(value: unknown): Value | undefined {
   if (typeof value === 'string') {
-    const trimmed = value.trim().slice(0, 4000);
+    const trimmed = value.slice(0, 4000);
     return trimmed ? trimmed : undefined;
+  }
+  if (Array.isArray(value)) {
+    const selected = value.filter((item): item is string => typeof item === 'string').map((item) => item.slice(0, 40)).filter(Boolean).slice(0, 24);
+    return selected.length ? selected : undefined;
   }
   if (typeof value === 'number' && Number.isFinite(value)) return value;
   if (typeof value === 'boolean') return value ? true : undefined;

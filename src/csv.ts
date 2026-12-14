@@ -10,6 +10,7 @@ function cell(value: string | number): string {
 function valueText(value: Value | undefined): string | number {
   if (value === undefined) return '';
   if (typeof value === 'boolean') return value ? 'はい' : 'いいえ';
+  if (Array.isArray(value)) return value.join('・');
   return value;
 }
 

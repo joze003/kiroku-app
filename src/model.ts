@@ -3,6 +3,8 @@ import type { Category, Entry, FieldDef, Value } from './types';
 export const COLORS = ['#E07A5F', '#F4A261', '#E5989B', '#81B29A', '#7C9CBF', '#C084FC', '#D4A373', '#6D6875'];
 
 const BASE_ICON_OPTIONS: { icon: string; name: string }[] = [
+  { icon: '🧾', name: '家電購入' },
+  { icon: '☑️', name: 'TODO' },
   { icon: '🍺', name: 'お酒' },
   { icon: '🍷', name: 'ワイン' },
   { icon: '🎤', name: 'カラオケ' },
@@ -277,6 +279,7 @@ export function occurredAt(entry: Entry, category: Category): number {
 }
 
 function formatField(field: FieldDef, value: Value): string {
+  if (Array.isArray(value)) return value.join('・');
   if (field.type === 'rating' && typeof value === 'number') {
     const stars = Math.max(0, Math.min(5, Math.round(value)));
     return stars ? '★'.repeat(stars) : '';
@@ -369,7 +372,8 @@ export function entryMatches(
   const trimmed = query.trim();
   if (trimmed && !haystack(entry, category).includes(fold(trimmed))) return false;
   for (const [fieldId, value] of Object.entries(selectFilters)) {
-    if (value && entry.values[fieldId] !== value) return false;
+    const selected = entry.values[fieldId];
+    if (value && !(Array.isArray(selected) ? selected.includes(value) : selected === value)) return false;
   }
   if (range !== 'all') {
     const when = occurredAt(entry, category);
@@ -569,9 +573,12 @@ export function selectChoices(field: FieldDef, entries: Entry[]): string[] {
   const seen = new Set(options);
   for (const entry of entries) {
     const value = entry.values[field.id];
-    if (typeof value === 'string' && value && !seen.has(value)) {
-      seen.add(value);
-      options.push(value);
+    const values = Array.isArray(value) ? value : [value];
+    for (const item of values) {
+      if (typeof item === 'string' && item && !seen.has(item)) {
+        seen.add(item);
+        options.push(item);
+      }
     }
   }
   return options;

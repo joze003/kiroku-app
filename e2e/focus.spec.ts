@@ -5,7 +5,7 @@ test('focuses the required field when opening a new entry', async ({ page }) => 
   await page.evaluate(() => {
     document.addEventListener('focusin', (event) => {
       const target = event.target;
-      if (target instanceof HTMLInputElement && target.id === 'fld-name') target.dataset.firstFocus = 'true';
+      if ((target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) && target.id === 'fld-name') target.dataset.firstFocus = 'true';
     });
   });
   await page.getByTestId('tile-write-cat_alcohol').click();
@@ -57,6 +57,30 @@ test('saves from the quick list and opens the detail edit screen', async ({ page
   await page.locator('.swipe-row').filter({ hasText: '続けて記録' }).locator('[data-copy-field="name"]').click();
   await expect(page.getByText('テキストをコピーしたよ')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('続けて記録');
+});
+
+test('text fields support line breaks and long text wraps in the list', async ({ page }) => {
+  await page.goto('/');
+  const row = page.locator('[data-quick-row="cat_karaoke"]');
+  const quickText = row.locator('textarea[data-quick-input]');
+  const startingUrl = page.url();
+  await quickText.fill('一行目');
+  await quickText.press('Enter');
+  await quickText.type('二行目');
+  await expect(quickText).toHaveValue('一行目\n二行目');
+  await expect(page).toHaveURL(startingUrl);
+  await row.getByRole('button', { name: '記す' }).click();
+  await expect(page.getByRole('heading', { name: '追加で記す' })).toBeVisible();
+  const title = page.getByLabel('曲名');
+  await expect(title).toHaveValue('一行目\n二行目');
+  await title.press('End');
+  await title.press('Enter');
+  await title.type('大量の文章 '.repeat(30));
+  await page.getByTestId('save-entry').click();
+  const saved = page.locator('.swipe-row').filter({ hasText: '一行目' });
+  await expect(saved).toBeVisible();
+  await expect(saved.locator('.ti')).toHaveCSS('white-space', 'pre-wrap');
+  await expect(saved.locator('.ti')).toHaveCSS('-webkit-line-clamp', '4');
 });
 
 test('secret category can be unsealed and saved from its editor', async ({ page }) => {
@@ -213,6 +237,7 @@ test('shows and saves a select field from the quick list', async ({ page }) => {
   await page.getByRole('button', { name: '印の色 #E07A5F' }).click();
   await expect(page.locator('.stamp-preview')).toHaveText('歌');
   await expect(page.locator('.stamp-preview')).toHaveCSS('color', 'rgb(224, 122, 95)');
+  await status.locator('[data-type]').selectOption('select-add');
   await status.locator('[data-quick]').check();
   await page.getByTestId('save-category').click();
   await expect(page.getByRole('button', { name: 'カラオケを編集' })).toBeVisible();
@@ -225,9 +250,15 @@ test('shows and saves a select field from the quick list', async ({ page }) => {
 
   const row = page.locator('[data-quick-row="cat_karaoke"]');
   await row.locator('[data-select-option="歌った"]').click();
+  await row.locator('[data-select-option="歌いたい"]').click();
+  await row.locator('[data-quick-input]').fill('あとで追加');
+  await expect(row.locator('[data-select-option="歌った"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(row.locator('[data-select-option="歌いたい"]')).toHaveAttribute('aria-pressed', 'true');
   await row.getByRole('button', { name: '記す' }).click();
   await expect(page.getByRole('heading', { name: '追加で記す' })).toBeVisible();
   await expect(page.getByTestId('opt-status-歌った')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('opt-status-歌いたい')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('opt-status-あとで追加')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('collapses the category icon picker and includes the party icon', async ({ page }) => {
@@ -238,6 +269,8 @@ test('collapses the category icon picker and includes the party icon', async ({ 
   const picker = page.locator('.icon-options');
   await expect(picker).not.toHaveAttribute('open', '');
   await expect(picker.getByRole('button', { name: '飲み会' })).toBeHidden();
+  await expect(picker.getByRole('button', { name: '家電購入' })).toBeHidden();
+  await expect(picker.getByRole('button', { name: 'TODO' })).toBeHidden();
   await picker.locator('summary').click();
   await picker.getByRole('button', { name: '飲み会' }).click();
   await expect(picker.locator('summary')).toContainText('飲み会');
@@ -267,7 +300,7 @@ test('reorders quick-list rows with a long press', async ({ page }) => {
 
 test('prevents iPhone input zoom and switches quick-list stamps to emoji', async ({ page }) => {
   await page.goto('/');
-  const input = page.locator('[data-quick-row="cat_alcohol"] input');
+  const input = page.locator('[data-quick-row="cat_alcohol"] textarea');
   await expect(input).toHaveCSS('font-size', '16px');
   await expect(input).toHaveCSS('border-bottom-width', '0px');
   await expect(input).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -310,13 +343,13 @@ test('allows a date field to be entered from the quick list', async ({ page }) =
 test('opens the delete confirmation immediately after a left swipe', async ({ page }) => {
   await page.goto('/');
   const row = page.locator('[data-quick-row="cat_alcohol"]');
-  await row.locator('input').fill('Swipe test');
+  await row.locator('textarea').fill('Swipe test');
   await row.getByRole('button', { name: '記す' }).click();
   await expect(page.getByRole('heading', { name: '追加で記す' })).toBeVisible();
   await page.getByTestId('save-entry').click();
   await page.goto('/');
   const secondRow = page.locator('[data-quick-row="cat_alcohol"]');
-  await secondRow.locator('input').fill('Swipe test 2');
+  await secondRow.locator('textarea').fill('Swipe test 2');
   await secondRow.getByRole('button', { name: '記す' }).click();
   await expect(page.getByRole('heading', { name: '追加で記す' })).toBeVisible();
   await page.getByTestId('save-entry').click();
@@ -546,7 +579,7 @@ test('shows tabs on category editing and adds new select choices once', async ({
 test('links a recorded URL in the entry list', async ({ page }) => {
   await page.goto('/');
   const row = page.locator('[data-quick-row="cat_alcohol"]');
-  await row.locator('input').fill('https://example.com');
+  await row.locator('textarea').fill('https://example.com');
   await row.getByRole('button', { name: '記す' }).click();
   await expect(page.getByRole('heading', { name: '追加で記す' })).toBeVisible();
   await page.getByTestId('save-entry').click();
