@@ -1,5 +1,5 @@
 import { esc, linkify } from './html';
-import { entrySubtitle, entryTitle, formatTime, occurredAt, relativeDayHeading, type DayGroup } from './model';
+import { entrySubtitle, entryTitle, formatTime, isPasswordField, occurredAt, relativeDayHeading, type DayGroup } from './model';
 import { stampFor, stampStyle, stampTone } from './present';
 import { navigate } from './router';
 import { confirmDeleteEntry } from './delete-entry';
@@ -61,9 +61,19 @@ function copyIcon(): string {
   return '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 3h10a2 2 0 0 1 2 2v13h-2V5H8V3Zm-3 4h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm0 2v10h9V9H5Z"/></svg>';
 }
 
+function passwordButtons(entry: Entry, category: Category): string {
+  return category.fields
+    .filter((field) => isPasswordField(field) && typeof entry.values[field.id] === 'string' && entry.values[field.id] !== '')
+    .map(
+      (field) =>
+        `<button type="button" class="pass-reveal" data-reveal-entry="${esc(entry.id)}" data-reveal-field="${esc(field.id)}" aria-pressed="false" aria-label="${esc(field.label)}を表示">●●●●</button>`,
+    )
+    .join('');
+}
+
 function textCopyButtons(entry: Entry, category: Category): string {
   return category.fields
-    .filter((field) => field.type === 'text' && typeof entry.values[field.id] === 'string' && entry.values[field.id] !== '')
+    .filter((field) => field.type === 'text' && !isPasswordField(field) && typeof entry.values[field.id] === 'string' && entry.values[field.id] !== '')
     .map((field) =>
       `<button type="button" class="text-copy" data-copy-entry="${esc(entry.id)}" data-copy-field="${esc(field.id)}" aria-label="${esc(field.label)}をコピー" title="${esc(field.label)}をコピー">${copyIcon()}</button>`,
     )
@@ -87,6 +97,7 @@ function rowHtml(entry: Entry, category: Category): string {
         <span class="ti">${linkify(entryTitle(entry, category))}<span class="me">${linkify(meta)}${diamonds(rating)}${who}</span></span>
         <span class="v">${value}</span>
       </div>
+      ${passwordButtons(entry, category)}
       ${copyButtons ? `<span class="text-copy-list">${copyButtons}</span>` : ''}
       ${category.history ? `<button type="button" class="history-btn" data-complete="${esc(entry.id)}" aria-pressed="${entry.completed ? 'true' : 'false'}" aria-label="${entry.completed ? '未完了にする' : '完了にする'}">${entry.completed ? '完了' : '未完'}</button>` : ''}
     </div>
@@ -183,6 +194,24 @@ export function renderEntryList(container: HTMLElement, entries: Entry[], catego
       if (entry) void saveEntry({ ...entry, completed: !entry.completed, updatedAt: Date.now(), values: { ...entry.values } });
     });
   });
+  container.querySelectorAll<HTMLButtonElement>('[data-reveal-entry]').forEach((button) => {
+    button.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const entry = app.entries.find((item) => item.id === button.dataset.revealEntry);
+      const value = entry?.values[button.dataset.revealField || ''];
+      const shown = button.getAttribute('aria-pressed') === 'true';
+      if (shown || typeof value !== 'string') {
+        button.textContent = '●●●●';
+        button.setAttribute('aria-pressed', 'false');
+        button.setAttribute('aria-label', 'パスワードを表示');
+        return;
+      }
+      button.textContent = value;
+      button.setAttribute('aria-pressed', 'true');
+      button.setAttribute('aria-label', 'パスワードを隠す');
+    });
+  });
   container.querySelectorAll<HTMLButtonElement>('[data-copy-entry]').forEach((button) => {
     button.addEventListener('click', (event) => {
       event.stopPropagation();
@@ -221,13 +250,4 @@ export function renderDayGroups(container: HTMLElement, groups: DayGroup[], cate
     if (!host) continue;
     renderEntryList(host, group.entries, categories, '');
   }
-}
-
-export function emptyBlock(text: string): string {
-  return `<div class="empty"><p>${esc(text)}</p></div>`;
-}
-
-export function hiddenRow(count: number): string {
-  if (!count) return '';
-  return `<ul class="ruled"><li class="ruled-row hid"><div class="ruled-main"><span class="t">—</span><span class="c muted">伏</span><span class="ti">伏せた記録が ${count}件</span><span class="v"></span></div></li></ul>`;
 }

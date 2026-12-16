@@ -2,7 +2,7 @@ import { esc } from './html';
 
 let timer = 0;
 
-export function toast(message: string, action?: { label: string; run: () => void }): void {
+export function toast(message: string, action?: { label: string; run: () => void }, duration = 4200): void {
   const el = document.getElementById('toast');
   if (!el) return;
   window.clearTimeout(timer);
@@ -12,7 +12,7 @@ export function toast(message: string, action?: { label: string; run: () => void
     hideToast();
     action?.run();
   });
-  timer = window.setTimeout(hideToast, 4200);
+  if (duration > 0) timer = window.setTimeout(hideToast, duration);
 }
 
 export function hideToast(): void {

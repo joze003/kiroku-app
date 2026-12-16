@@ -130,6 +130,12 @@ async function saveTombstones(): Promise<void> {
   await db.kvSet(SYNC_TOMBSTONES_KEY, [...tombstones.values()]);
 }
 
+/** Drop a delete so a restored row can sync. Caller must already hold withSyncLock. */
+export async function dropEntryTombstone(id: string): Promise<void> {
+  tombstones.delete(`entry:${id}`);
+  await saveTombstones();
+}
+
 async function saveSettings(): Promise<void> {
   if (settings) await db.kvSet(SYNC_SETTINGS_KEY, settings);
 }

@@ -123,6 +123,20 @@ describe('sync merge', () => {
     expect(revived.push.map((op) => op.op)).toEqual(['upsert', 'upsert']);
   });
 
+  it('lets an undone delete beat the tombstone and the remote delete', () => {
+    const tomb: Tombstone = { kind: 'entry', id: 'e1', categoryId: 'cat_alcohol', updatedAt: 400 };
+    const restored = mergeHousehold({
+      categories: [category()],
+      entries: [entry({ updatedAt: 500, values: { name: 'もどした' } })],
+      tombstones: [tomb],
+      remote: [remoteEntry({}, 400, true)],
+    });
+    expect(restored.entries[0]?.values.name).toBe('もどした');
+    expect(restored.tombstones.find((item) => item.id === 'e1')).toBeUndefined();
+    expect(restored.deleteEntryIds).toEqual([]);
+    expect(restored.push).toContainEqual({ op: 'upsert', kind: 'entry', id: 'e1', updatedAt: 500, categoryId: 'cat_alcohol' });
+  });
+
   it('queues an offline delete until the server has the tombstone', () => {
     const tomb: Tombstone = { kind: 'entry', id: 'e1', categoryId: 'cat_alcohol', updatedAt: 400 };
     const pending = mergeHousehold({

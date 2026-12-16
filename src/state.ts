@@ -1,7 +1,6 @@
 import { openBackup, sealBackup } from './backup';
 import * as db from './db';
-import { uid } from './html';
-import { BUILTINS, nowLocalDatetime, templateKey, templateLabel, todayISO } from './model';
+import { BUILTINS } from './model';
 import { createDeviceKey, deviceKeyFromB64, isLegacyPinSettings, isOpenSettings, migrateVault } from './open-vault';
 import {
   afterAccountDeleted,
@@ -9,6 +8,7 @@ import {
   afterCategorySaved,
   afterEntryDeleted,
   assignAuthor,
+  dropEntryTombstone,
   bindSyncRefresh,
   clearTombstones,
   forgetSync,
@@ -331,8 +331,9 @@ export async function setShowSecrets(on: boolean): Promise<void> {
   emit();
 }
 
-export async function saveEntry(entry: Entry, refresh = true): Promise<void> {
+export async function saveEntry(entry: Entry, refresh = true, options?: { dropTombstone?: boolean }): Promise<void> {
   await withSyncLock(async () => {
+    if (options?.dropTombstone) await dropEntryTombstone(entry.id);
     const storedCategory = await db.getCategory(entry.categoryId);
     if (!storedCategory) throw new Error('missing category');
     const key = app.key;
@@ -356,7 +357,7 @@ export async function saveEntry(entry: Entry, refresh = true): Promise<void> {
   }
 }
 
-export async function deleteEntry(id: string): Promise<void> {
+export async function deleteEntry(id: string, sync = true): Promise<void> {
   await withSyncLock(async () => {
     const stored = await db.getEntry(id);
     const storedCategory = stored ? await db.getCategory(stored.categoryId) : undefined;
@@ -370,67 +371,15 @@ export async function deleteEntry(id: string): Promise<void> {
     await db.deleteEntry(id);
     if (plain && category) await afterEntryDeleted(plain, category);
   });
-  void syncNow();
+  if (sync) void syncNow();
   await reload();
   emit();
 }
 
-export async function quickAdd(categoryId: string): Promise<'form' | Entry> {
-  const category = app.categories.find((item) => item.id === categoryId);
-  if (!category) throw new Error('missing category');
-  const quick = category.fields.find((field) => field.quick && field.type === 'number');
-  if (!quick) return 'form';
-  const recent = [...app.entries]
-    .filter((entry) => entry.categoryId === categoryId)
-    .sort((a, b) => b.createdAt - a.createdAt)[0];
-  const missingRequired = category.fields.some((field) => field.required && field.type === 'text' && !recent?.values[field.id]);
-  if (!recent || missingRequired) {
-    const values: Record<string, Value> = { [quick.id]: 1 };
-    for (const field of category.fields) {
-      if (field.type === 'date') values[field.id] = field.withTime ? nowLocalDatetime() : todayISO();
-    }
-    setPrefill(categoryId, values);
-    return 'form';
-  }
-  return createFromTemplate(recent);
-}
-
-export async function createFromTemplate(source: Entry): Promise<Entry> {
-  const category = app.categories.find((item) => item.id === source.categoryId);
-  if (!category) throw new Error('missing category');
-  const values: Record<string, Value> = { ...source.values };
-  for (const field of category.fields) {
-    if (field.id === 'memo' || field.label === 'メモ') delete values[field.id];
-    if (field.quick && field.type === 'number') values[field.id] = 1;
-    if (field.type === 'date') values[field.id] = field.withTime ? nowLocalDatetime() : todayISO();
-  }
-  const now = Date.now();
-  const entry: Entry = {
-    id: uid(),
-    categoryId: category.id,
-    createdAt: now,
-    updatedAt: now,
-    pinned: false,
-    values,
-  };
-  await saveEntry(entry);
-  return entry;
-}
-
-export function recentTemplates(limit = 8): { entry: Entry; category: Category; label: string }[] {
-  const seen = new Set<string>();
-  const result: { entry: Entry; category: Category; label: string }[] = [];
-  const ordered = [...app.entries].sort((a, b) => b.createdAt - a.createdAt);
-  for (const entry of ordered) {
-    const category = app.categories.find((item) => item.id === entry.categoryId);
-    if (!category) continue;
-    const key = `${category.id}|${templateKey(entry, category)}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    result.push({ entry, category, label: templateLabel(entry, category) });
-    if (result.length >= limit) break;
-  }
-  return result;
+/** Put a deleted row back. A newer updatedAt wins over a tombstone that already synced. */
+export async function restoreDeletedEntry(entry: Entry): Promise<void> {
+  const restored: Entry = { ...entry, updatedAt: Date.now(), values: { ...entry.values } };
+  await saveEntry(restored, true, { dropTombstone: true });
 }
 
 /** Non-secret categories still marked private. They stay on this phone until someone taps 共有する. */

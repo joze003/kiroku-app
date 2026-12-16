@@ -1,8 +1,9 @@
 * { box-sizing: border-box; }
-html, body { height: 100%; }
+html, body { height: 100%; overflow: hidden; }
 body {
   margin: 0;
-  min-height: 100dvh;
+  height: 100%;
+  min-height: 0;
   display: flex;
   justify-content: center;
   background: var(--desk);
@@ -29,6 +30,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   isolation: isolate;
   width: min(480px, 100%);
   height: 100dvh;
+  max-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: var(--paper);
 }
 /* Keep iOS's top scroll-edge fade confined to the safe-area, above the status bar only. */
@@ -46,14 +51,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   pointer-events: none;
 }
 .screen {
-  height: 100%;
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  max-height: 100%;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   background: var(--paper);
   position: relative;
   padding-top: max(16px, env(safe-area-inset-top, 0px));
 }
-.content { flex: 1; min-height: 0; overflow: auto; overscroll-behavior-y: none; padding: 0 22px 16px; }
+.content { flex: 1; min-height: 0; overflow: auto; overscroll-behavior-y: none; padding: 0 22px 12px; }
 .body { display: flex; flex-direction: column; }
 h1 {
   font-family: var(--mincho);
@@ -418,29 +427,25 @@ html[data-theme="icons"] .c { font-family: var(--gothic); font-size: 19px; line-
   padding: 10px 0 calc(6px + env(safe-area-inset-bottom));
   background: linear-gradient(transparent, var(--paper) 24%);
 }
-.record-form { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
 .entry-actions {
-  position: fixed;
-  z-index: 30;
-  left: 0;
-  right: 0;
-  bottom: calc(48px + env(safe-area-inset-bottom, 0px));
-  margin-inline: auto;
-  width: min(480px, 100%);
+  position: relative;
+  z-index: 5;
+  flex: none;
+  width: 100%;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  /* No transform here: it makes iOS report a 0 safe-area inset and clips the buttons. */
-  padding: 8px 22px 12px;
+  padding: 8px 22px calc(12px + env(safe-area-inset-bottom, 0px));
   background: var(--paper);
   border-top: 1.5px solid var(--ink);
 }
+.screen:has(.tabbar) .entry-actions { padding-bottom: 12px; }
 .entry-actions-row { display: flex; gap: 8px; align-items: center; }
 .entry-actions-row .btn { flex: 1; min-width: 0; min-height: 40px; padding: 0 10px; white-space: nowrap; }
 .entry-actions .pin-error { margin: 0; }
 .entry-actions .pin-error:empty { display: none; min-height: 0; }
-body:has(.entry-actions) #toast { bottom: calc(128px + env(safe-area-inset-bottom, 0px)); }
+body:has(.entry-actions) #toast { bottom: calc(148px + env(safe-area-inset-bottom, 0px)); }
 .quick-slot { min-width: 0; }
 .quick-entry { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 12px; }
 .quick-entry-row {
@@ -459,7 +464,7 @@ body:has(.entry-actions) #toast { bottom: calc(128px + env(safe-area-inset-botto
   padding: 0;
   color: var(--ink);
   font-family: var(--gothic);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   line-height: 40px;
 }
@@ -559,12 +564,12 @@ body:has(.entry-actions) #toast { bottom: calc(128px + env(safe-area-inset-botto
 .quick-list-options::-webkit-scrollbar { display: none; }
 .quick-list-option { flex: 0 0 auto; min-width: 30px; min-height: 32px; padding: 2px 4px; border: 0; border-radius: 0; background: transparent; color: var(--ink-2); font-family: var(--gothic); font-size: 13px; text-align: center; white-space: nowrap; }
 .quick-list-option[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
-.quick-list-add { flex: 0 0 96px; height: 32px !important; padding: 0 6px !important; font-size: 14px !important; }
+.quick-list-add { flex: 0 0 96px; height: 32px !important; padding: 0 6px !important; font-size: 16px !important; }
 .select-add-row { grid-template-columns: minmax(0, 1fr); align-items: start; padding: 12px 0; }
 .select-add-field { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 8px; min-width: 0; }
 .select-add-field .choices { min-width: 0; padding: 2px 0 0; }
 .select-add-controls { display: flex; flex-direction: row; align-items: center; gap: 8px; min-width: 0; }
-.select-add-controls input { height: 36px; padding: 4px 6px; border: 1px solid var(--rule); border-radius: 2px; background: var(--paper-2); font-size: 14px; }
+.select-add-controls input { height: 36px; padding: 4px 6px; border: 1px solid var(--rule); border-radius: 2px; background: var(--paper-2); font-size: 16px; }
 .select-add-controls input { flex: 1; min-width: 0; }
 .select-add-controls .btn { min-height: 36px; flex: none; }
 .quick-list-row.is-dragging { opacity: 0.55; }
@@ -701,6 +706,7 @@ body:has(.entry-actions) #toast { bottom: calc(128px + env(safe-area-inset-botto
 .cat-tools input[type="search"], .view-find input[type="search"] { border-bottom: 1px solid var(--ink); border-radius: 0; }
 .view-find { display: flex; flex-direction: column; margin: 4px 0 0; }
 .search-count { margin: 0; color: var(--ink-2); font-size: 11px; }
+.search-count:empty { display: none; }
 .search-filters { border-top: 1px solid var(--rule); }
 .search-filters summary { padding: 5px 0; color: var(--ink-2); font-size: 12px; cursor: pointer; list-style: none; }
 .search-filters summary::-webkit-details-marker { display: none; }
@@ -708,7 +714,7 @@ body:has(.entry-actions) #toast { bottom: calc(128px + env(safe-area-inset-botto
 .search-filters[open] summary::after { content: "−"; }
 .search-filter-content { display: flex; flex-direction: column; gap: 4px; max-height: 24dvh; overflow-y: auto; overscroll-behavior: contain; }
 .search-year { display: inline-flex; flex: none; align-items: center; gap: 4px; color: var(--ink-2); font-size: 12px; }
-.search-year select { min-height: 30px; border: 0; border-bottom: 1px solid var(--ink-3); border-radius: 0; padding: 0 4px; color: var(--ink); background: var(--paper); font-size: 12px; }
+.search-year select { min-height: 32px; border: 0; border-bottom: 1px solid var(--ink-3); border-radius: 0; padding: 0 4px; color: var(--ink); background: var(--paper); font-size: 16px; }
 .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
 .tile {
   position: relative;
@@ -844,7 +850,7 @@ body:has(.entry-actions) #toast { bottom: calc(128px + env(safe-area-inset-botto
   background-image: none;
   padding: 0 32px 0 12px;
   color: var(--ink);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   line-height: 1.2;
 }
@@ -888,7 +894,7 @@ body:has(.entry-actions) #toast { bottom: calc(128px + env(safe-area-inset-botto
 .opt-chip .opt-move { width: 20px; height: 24px; border-radius: 0; font-size: 11px; }
 .opt-chip .opt-move:disabled { opacity: 0.3; }
 .opt-add { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
-.opt-add input { flex: 1; min-width: 0; }
+.opt-add input { flex: 1; min-width: 0; font-size: 16px; }
 .opt-add .btn { flex: none; min-height: 36px; padding: 0 12px; }
 .field-card-foot {
   display: flex;
@@ -980,6 +986,28 @@ body:has(.entry-actions) #toast { bottom: calc(128px + env(safe-area-inset-botto
 .stamp-input { margin: 0 0 10px; }
 .quick-mark { padding: 2px 5px; border: 1px solid var(--ink-3); border-radius: 10px; font-family: var(--gothic); font-size: 10px; font-style: normal; }
 
+.pass-reveal {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin: 0 0 8px;
+  padding: 0;
+  border-bottom: 1px solid var(--ink-3);
+  color: var(--ink-2);
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  font-weight: 500;
+}
+.pass-reveal[aria-pressed="true"] { letter-spacing: 0; }
+.recap-kind { align-self: flex-start; margin: 4px 0 0; }
+.recap-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 2px; }
+.recap-nav strong { font-family: var(--mincho); font-size: 22px; font-weight: 800; letter-spacing: 0.06em; }
+.recap-nav .icon-btn { min-width: 44px; min-height: 44px; font-size: 22px; }
+.recap-facts { list-style: none; margin: 0; padding: 0; }
+.recap-facts li { padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.recap-actions { display: flex; margin: 18px 0 8px; }
+.recap-actions .btn { min-width: 9em; }
+.app-version { margin: 18px 0 8px; color: var(--ink-3); font-size: 12px; letter-spacing: 0.02em; }
 .menu { display: flex; flex-direction: column; gap: 0; margin-bottom: 12px; }
 .menu-item {
   display: flex;

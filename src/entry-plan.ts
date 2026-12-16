@@ -1,4 +1,3 @@
-import { nowLocalDatetime, parseFieldDate, todayISO } from './model';
 import type { Category, FieldDef, Value } from './types';
 
 export function isTextLike(field: FieldDef): boolean {
@@ -40,48 +39,4 @@ export function quickField(category: Category): FieldDef | undefined {
     ?? category.fields.find((field) => field.type === 'number')
     ?? category.fields.find((field) => ['select', 'select-add'].includes(field.type) && !!field.options?.length)
     ?? category.fields.find((field) => field.type === 'date');
-}
-
-export type QuickPlan =
-  | { action: 'save'; values: Record<string, Value> }
-  | { action: 'form'; values: Record<string, Value> }
-  | { action: 'invalid'; message: string };
-
-function parseQuickNumber(text: string): number | null {
-  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(text)) return null;
-  const number = Number(text);
-  return Number.isFinite(number) ? number : null;
-}
-
-function dateDefaults(category: Category, now: Date): Record<string, Value> {
-  const values: Record<string, Value> = {};
-  for (const field of category.fields) {
-    if (field.type === 'date') values[field.id] = field.withTime ? nowLocalDatetime(now) : todayISO(now);
-  }
-  return values;
-}
-
-/** Map one typed line onto a new entry, or hand the rest to the full form. */
-export function planQuickEntry(category: Category, raw: string, now = new Date()): QuickPlan {
-  const text = raw.trim();
-  if (!text) return { action: 'invalid', message: '書いてね' };
-  const values = dateDefaults(category, now);
-  const target = quickField(category);
-  if (target?.type === 'number') {
-    const number = parseQuickNumber(text);
-    if (number === null) return { action: 'invalid', message: '数字を入れてね' };
-    values[target.id] = number;
-  } else if (target?.type === 'text') {
-    values[target.id] = text;
-  } else if (target?.type === 'select' || target?.type === 'select-add') {
-    if (target.type === 'select' && !target.options?.includes(text)) return { action: 'invalid', message: '選択肢から選んでね' };
-    values[target.id] = text;
-  } else if (target?.type === 'date') {
-    const format = target.withTime ? /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/ : /^\d{4}-\d{2}-\d{2}$/;
-    if (!format.test(text) || Number.isNaN(parseFieldDate(text))) return { action: 'invalid', message: '日付を選んでね' };
-    values[target.id] = text;
-  }
-  const unmet = category.fields.some((field) => field.required && (values[field.id] === undefined || values[field.id] === ''));
-  if (unmet || !target) return { action: 'form', values };
-  return { action: 'save', values };
 }

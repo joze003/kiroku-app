@@ -1,11 +1,13 @@
 import { esc } from '../html';
 import { navigate } from '../router';
 import { app, setShowSecrets } from '../state';
+import { versionLabel } from '../version';
 import { getSyncView } from '../sync/controller';
 import { menuHouseholdStatus } from '../sync/household-label';
 import { setTheme, themeChoice, type ThemeChoice } from '../theme';
 
 export const MENU_LINKS: [string, string, string][] = [
+  ['/stats', '振', 'ふりかえり'],
   ['/categories', '類', 'カテゴリ編集'],
   ['/sync', '共', 'ふたりで共有'],
   ['/backup', '控', 'バックアップ'],
@@ -43,7 +45,8 @@ export function renderMenu(root: HTMLElement): void {
       const text = status ? `${esc(label)}<small class="menu-home" data-testid="menu-household">${esc(status)}</small>` : esc(label);
       return `<button type="button" class="menu-item"${testId} data-href="${esc(href)}"><span class="mi-icon">${icon}</span><span>${text}</span><span class="chev">›</span></button>`;
     }).join('')}
-  </div>`;
+  </div>
+  <p class="app-version" data-testid="app-version">${esc(versionLabel())}</p>`;
   root.querySelectorAll<HTMLButtonElement>('[data-href]').forEach((button) => {
     button.addEventListener('click', () => navigate(button.dataset.href || '/', '/menu'));
   });

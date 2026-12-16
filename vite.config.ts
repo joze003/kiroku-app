@@ -1,5 +1,34 @@
+import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
+
+function commitSha(): string {
+  const fromEnv = (process.env.VITE_COMMIT_SHA || process.env.GITHUB_SHA || '').trim();
+  if (fromEnv) return fromEnv.slice(0, 7);
+  try {
+    return execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim().slice(0, 7);
+  } catch {
+    return 'unknown';
+  }
+}
+
+function builtAtJst(): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Tokyo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date());
+  const pick = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? '';
+  const hour = pick('hour') === '24' ? '00' : pick('hour');
+  return `${pick('year')}/${pick('month')}/${pick('day')} ${hour}:${pick('minute')}`;
+}
 
 const rawBase = process.env.VITE_BASE ?? '/kiroku-app/';
 const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
@@ -34,12 +63,17 @@ const csp = [
 
 export default defineConfig({
   base,
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    __APP_COMMIT__: JSON.stringify(commitSha()),
+    __APP_BUILT_AT__: JSON.stringify(builtAtJst()),
+  },
   preview: {
     allowedHosts: ['.trycloudflare.com'],
   },
   plugins: [
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       injectRegister: null,
       includeAssets: [
         'favicon-dark1.svg',
@@ -69,7 +103,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,ico,woff2}'],
         navigateFallback: 'index.html',
         clientsClaim: true,
-        skipWaiting: true,
+        skipWaiting: false,
       },
       devOptions: { enabled: false },
     }),

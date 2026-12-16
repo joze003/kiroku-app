@@ -1,7 +1,7 @@
 import { esc } from './html';
 import { formatDayHeading } from './model';
 import { stampFor, stampStyle, warekiHeading, weekdayKanji } from './present';
-import { TAB_LABELS, navigate, parseHash, returnPath, type Route, type TabName } from './router';
+import { TAB_LABELS, navigate, parseHash, returnPath, setLeaveGuard, type Route, type TabName } from './router';
 import { app } from './state';
 import { renderBackup } from './views/backup-view';
 import { renderCalendar, renderDay } from './views/calendar';
@@ -15,7 +15,7 @@ import { renderMigrate } from './views/lock';
 import { renderMenu } from './views/menu';
 import { renderSecurity } from './views/security';
 import { renderSync } from './views/sync-view';
-import { renderStats } from './views/stats';
+import { renderRecap } from './views/recap';
 import { renderTimeline } from './views/timeline';
 
 type HeaderAction = { href: string; label: string; testId?: string };
@@ -158,6 +158,7 @@ function newEntryTitle(id: string): string {
 export function render(): void {
   const root = document.getElementById('app');
   if (!root) return;
+  setLeaveGuard(null);
   try {
     if (!app.booted) {
       root.innerHTML = '<div class="screen"><div class="content boot">ひらいてる…</div></div>';
@@ -203,7 +204,7 @@ export function render(): void {
         mount(root, null, { kind: 'title', title: formatDayHeading(dateFromIso(route.iso)), back: '/calendar' }, (body) => renderDay(body, route.iso));
         break;
       case 'stats':
-        mount(root, null, { kind: 'title', title: '集計', back: '/' }, renderStats);
+        mount(root, null, { kind: 'title', title: 'ふりかえり', back: returnPath('/stats', '/view') }, renderRecap);
         break;
       case 'menu':
         mount(root, null, { kind: 'title', title: '設定', back: returnPath('/menu', '/') }, renderMenu);
