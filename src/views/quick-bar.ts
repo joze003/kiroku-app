@@ -1,3 +1,4 @@
+import { isEva } from '../display';
 import { quickField } from '../entry-plan';
 import { esc, uid } from '../html';
 import { nowLocalDatetime, todayISO } from '../model';
@@ -13,8 +14,12 @@ export function mountQuickEntry(host: HTMLElement): void {
     host.replaceChildren();
     return;
   }
-  const iconMode = document.documentElement.dataset.theme === 'icons';
-  host.innerHTML = `<div class="quick-list">${categories.map((category) => quickListRowHtml(category, iconMode)).join('')}</div>`;
+  const eva = isEva();
+  const iconMode = !eva && document.documentElement.dataset.theme === 'icons';
+  const list = `<div class="quick-list">${categories.map((category) => quickListRowHtml(category, iconMode, eva)).join('')}</div>`;
+  host.innerHTML = eva
+    ? `<section class="eva-panel" data-testid="quick-panel"><header class="eva-panel-head"><span class="eva-kicker">QUICK ENTRY // すぐ記す</span><span class="eva-kicker">${String(categories.length).padStart(2, '0')} UNITS</span></header>${list}</section>`
+    : list;
 
   let suppressBrowseClick = false;
   host.querySelectorAll<HTMLFormElement>('[data-quick-row]').forEach((form) => {
@@ -226,7 +231,7 @@ export function mountQuickEntry(host: HTMLElement): void {
   }
 }
 
-export function quickListRowHtml(category: Category, iconMode = false): string {
+export function quickListRowHtml(category: Category, iconMode = false, eva = false): string {
   const field = quickField(category);
   const label = field?.label || 'メモ';
   const isSelect = field?.type === 'select' || field?.type === 'select-add';
@@ -234,7 +239,8 @@ export function quickListRowHtml(category: Category, iconMode = false): string {
   const isDate = field?.type === 'date';
   const isText = field?.type === 'text';
   const inputMode = field?.type === 'number' ? 'decimal' : 'text';
-  const icon = iconMode
+  const useIcon = iconMode && !eva;
+  const icon = useIcon
     ? `<span class="quick-list-icon" aria-hidden="true">${esc(category.icon)}</span>`
     : `<span class="c ${stampTone(category)}"${stampStyle(category)}>${esc(stampFor(category))}</span>`;
   const entryControl = isSelect
@@ -242,11 +248,11 @@ export function quickListRowHtml(category: Category, iconMode = false): string {
     : isText
       ? `<textarea rows="1" data-auto-resize data-quick-input="${esc(category.id)}" aria-label="${esc(label)}" placeholder="${esc(label)}" autocomplete="off"></textarea>`
       : `<input data-quick-input="${esc(category.id)}" type="${isDate ? (field.withTime ? 'datetime-local' : 'date') : 'text'}" value="${isDate ? esc(field.withTime ? nowLocalDatetime() : todayISO()) : ''}" aria-label="${esc(label)}" ${isDate ? '' : `placeholder="${esc(label)}" inputmode="${inputMode}"`} autocomplete="off" />`;
+  const name = `<span class="quick-list-name" data-browse-category="${esc(category.id)}" role="link" tabindex="0" aria-label="${esc(category.name)}を見る">${esc([...category.name].slice(0, 6).join(''))}</span>`;
+  const save = `<button type="submit" class="btn tiny" data-quick-save>記す</button>`;
+  const main = eva ? `${save}${icon}${name}${entryControl}` : `${icon}${name}${entryControl}${save}`;
   return `<form class="quick-list-row${isSelect ? ' has-quick-select' : ''}" data-quick-row="${esc(category.id)}">
-    ${icon}
-    <span class="quick-list-name" data-browse-category="${esc(category.id)}" role="link" tabindex="0" aria-label="${esc(category.name)}を見る">${esc([...category.name].slice(0, 6).join(''))}</span>
-    ${entryControl}
-    <button type="submit" class="btn tiny" data-quick-save>記す</button>
+    ${main}
     <p class="pin-error" data-quick-error></p>
   </form>`;
 }

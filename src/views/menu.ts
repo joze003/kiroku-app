@@ -1,3 +1,4 @@
+import { displayMode, isEva, setDisplayMode, type DisplayMode } from '../display';
 import { esc } from '../html';
 import { navigate } from '../router';
 import { app, setShowSecrets } from '../state';
@@ -19,18 +20,47 @@ const THEMES: { id: ThemeChoice; label: string }[] = [
   { id: 'icons', label: 'アイコン' },
 ];
 
+const DISPLAYS: { id: DisplayMode; label: string }[] = [
+  { id: 'normal', label: '通常' },
+  { id: 'eva', label: 'エヴァ風' },
+];
+
+const NORMAL_CHIPS = ['#F3EFE6', '#F4A261', '#E5989B', '#81B29A'];
+const EVA_CHIPS = ['#070605', '#f28a1e', '#ff2a1a', '#3ee0c5'];
+
 export function renderMenu(root: HTMLElement): void {
   const current = themeChoice();
-  root.innerHTML = `<div class="theme-row">
-      <span>紙の色</span>
-      <div class="tog" role="group" aria-label="紙の色">
-        ${THEMES.map(
-          (theme) =>
-            `<button type="button" data-theme-choice="${theme.id}" data-testid="theme-${theme.id}" aria-pressed="${current === theme.id ? 'true' : 'false'}">${theme.label}</button>`,
-        ).join('')}
+  const display = displayMode();
+  const eva = isEva();
+  root.innerHTML = `<section class="design-block" data-testid="display-mode">
+      <h2>デザイン</h2>
+      ${eva ? '<p class="eva-kicker">DISPLAY MODE // 表示モード</p>' : ''}
+      <div class="theme-row">
+        <span>テーマ</span>
+        <div class="tog" role="group" aria-label="表示モード">
+          ${DISPLAYS.map(
+            (mode) =>
+              `<button type="button" data-display-choice="${mode.id}" data-testid="display-${mode.id}" aria-pressed="${display === mode.id ? 'true' : 'false'}">${mode.label}</button>`,
+          ).join('')}
+        </div>
       </div>
-    </div>
+      <div class="swatches">
+        ${swatchHtml('normal', '通常', NORMAL_CHIPS, display === 'normal')}
+        ${swatchHtml('eva', 'エヴァ風', EVA_CHIPS, display === 'eva')}
+      </div>
+      <div class="theme-row">
+        <span>紙の色</span>
+        <div class="tog" role="group" aria-label="紙の色">
+          ${THEMES.map(
+            (theme) =>
+              `<button type="button" data-theme-choice="${theme.id}" data-testid="theme-${theme.id}" aria-pressed="${current === theme.id ? 'true' : 'false'}">${theme.label}</button>`,
+          ).join('')}
+        </div>
+      </div>
+      ${eva ? '<p class="hint">通常に戻したときの紙の色</p>' : ''}
+    </section>
     <div class="menu">
+    ${eva ? '<p class="eva-kicker">OTHER // そのほか</p>' : ''}
     ${
       app.secretCategoryCount
         ? `<button type="button" class="menu-item" data-testid="secret-toggle-menu" aria-pressed="${app.showSecrets ? 'true' : 'false'}">
@@ -63,4 +93,19 @@ export function renderMenu(root: HTMLElement): void {
       });
     });
   });
+  root.querySelectorAll<HTMLButtonElement>('[data-display-choice]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const choice = button.dataset.displayChoice;
+      if (choice !== 'normal' && choice !== 'eva') return;
+      setDisplayMode(choice);
+    });
+  });
+}
+
+function swatchHtml(id: DisplayMode, label: string, chips: string[], pressed: boolean): string {
+  const marks = chips.map((color) => `<i style="background:${esc(color)}"></i>`).join('');
+  return `<button type="button" class="swatch" data-display-choice="${id}" data-testid="swatch-${id}" aria-pressed="${pressed ? 'true' : 'false'}" aria-label="${esc(label)}">
+      <span class="swatch-name">${esc(label)}</span>
+      <span class="swatch-chips">${marks}</span>
+    </button>`;
 }

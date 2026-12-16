@@ -1044,6 +1044,25 @@ body:has(.entry-actions) #toast { bottom: calc(148px + env(safe-area-inset-botto
 .tog { display: flex; font-size: 12px; border: 1.5px solid var(--ink); border-radius: 2px; overflow: hidden; }
 .tog button { padding: 5px 10px; color: var(--ink-2); font-weight: 500; }
 .tog button[aria-pressed="true"] { background: var(--ink); color: var(--paper); font-weight: 700; }
+.design-block { margin: 0 0 4px; }
+.design-block > h2 { margin-top: 0; }
+.swatches { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 2px; }
+.swatch {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 64px;
+  padding: 8px;
+  border: 1.5px solid var(--rule);
+  border-radius: 2px;
+  background: var(--stamp);
+  text-align: left;
+}
+.swatch[aria-pressed="true"] { border-color: var(--ink); }
+.swatch-name { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; }
+.swatch-chips { display: flex; gap: 4px; }
+.swatch-chips i { width: 16px; height: 16px; border-radius: 1px; border: 1px solid var(--rule); }
 .callout, .callout.as-button {
   background: none;
   border-radius: 0;

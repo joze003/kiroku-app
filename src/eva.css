@@ -1,0 +1,402 @@
+/* Eva display. Every rule is gated on data-display so 通常 stays untouched.
+   Frame orange #f28a1e, LED red #ff2a1a, readout cyan #3ee0c5, paper #070605. */
+
+:root[data-display='eva'] {
+  --paper: #070605;
+  --paper-2: #14110e;
+  --stamp: #0e0c0a;
+  --ink: #f3b56a;
+  --ink-2: #e09848;
+  --ink-3: #c4843c;
+  --rule: rgba(242, 138, 30, 0.45);
+  --shu: #ff3b1f;
+  --ai: #3ee0c5;
+  --desk: #050403;
+  --danger: #ff5a45;
+  --heat-0: #1a120c;
+  --heat-1: #6a3a12;
+  --heat-2: #d06a18;
+  --heat-3: #ff3b1f;
+  --overlay: rgba(0, 0, 0, 0.78);
+  --eva-orange: #f28a1e;
+  --eva-red: #ff2a1a;
+  --eva-cyan: #3ee0c5;
+  --eva-mono: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  color-scheme: dark;
+  accent-color: #f28a1e;
+}
+
+html[data-display='eva'] body {
+  background-color: #050403;
+  background-image:
+    linear-gradient(rgba(242, 138, 30, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(242, 138, 30, 0.07) 1px, transparent 1px);
+  background-size: 22px 22px;
+  background-position: center top;
+}
+
+html[data-display='eva'] #app,
+html[data-display='eva'] .screen,
+html[data-display='eva'] .content,
+html[data-display='eva'] .search-dock {
+  background-color: transparent;
+}
+
+html[data-display='eva'] .eva-kicker,
+html[data-display='eva'] .eva-brand,
+html[data-display='eva'] .eva-status {
+  font-family: var(--eva-mono), var(--gothic);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: var(--eva-orange);
+  line-height: 1.3;
+}
+
+html[data-display='eva'] .eva-brand {
+  letter-spacing: 0.14em;
+  font-size: 10px;
+}
+
+html[data-display='eva'] .mast {
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0 22px 8px;
+  border-bottom: 0;
+  background: transparent;
+}
+
+html[data-display='eva'] .eva-mast-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+html[data-display='eva'] .eva-mast-top .eva-kicker {
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-display='eva'] .eva-mast-top .tools { padding-top: 0; }
+
+html[data-display='eva'] .eva-datebox {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 8px;
+  border: 1px solid var(--eva-orange);
+  background: rgba(7, 6, 5, 0.92);
+  padding: 8px 10px 6px;
+}
+
+html[data-display='eva'] .mast .m { color: var(--eva-orange); }
+
+html[data-display='eva'] .mast .d {
+  font-family: "DSEG7 Classic", sans-serif;
+  font-weight: 400;
+  font-synthesis: none;
+  font-size: 52px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--eva-red);
+}
+
+html[data-display='eva'] .mast .w {
+  border-radius: 2px;
+  border-color: var(--eva-orange);
+  color: var(--eva-orange);
+}
+
+html[data-display='eva'] .eva-status { text-align: right; }
+html[data-display='eva'] .eva-status p { margin: 0; }
+html[data-display='eva'] .eva-status b { color: var(--eva-cyan); font-weight: 700; }
+
+html[data-display='eva'] .tools .gear,
+html[data-display='eva'] .tools .header-add {
+  border: 1px solid var(--eva-orange);
+  color: var(--eva-orange);
+  width: 32px;
+  height: 32px;
+}
+
+html[data-display='eva'] .bar {
+  border-bottom: 1px solid var(--eva-orange);
+  background: transparent;
+}
+
+html[data-display='eva'] .bar h1:has(small) {
+  max-width: 64%;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  font-size: 16px;
+  line-height: 1.15;
+}
+
+html[data-display='eva'] .bar h1 small {
+  display: block;
+  margin-top: 1px;
+  font-family: var(--eva-mono), var(--gothic);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: #e09840;
+}
+
+html[data-display='eva'] .tabbar {
+  border-top: 1px solid var(--eva-orange);
+  background: #070605;
+}
+
+html[data-display='eva'] .tab { color: #c4843c; }
+html[data-display='eva'] .chip { color: var(--eva-orange); border-bottom-color: rgba(242, 138, 30, 0.7); }
+html[data-display='eva'] .tab[aria-current='page'] { color: var(--eva-orange); }
+html[data-display='eva'] .tab[aria-current='page']::before { background: var(--eva-orange); }
+
+html[data-display='eva'] .btn {
+  background: var(--eva-orange);
+  color: #140c06;
+  border-radius: 2px;
+  font-family: var(--gothic);
+}
+
+html[data-display='eva'] .btn.ghost {
+  background: transparent;
+  color: var(--eva-orange);
+  border-color: var(--eva-orange);
+}
+
+html[data-display='eva'] .btn.danger {
+  background: var(--eva-red);
+  color: #140c06;
+}
+
+html[data-display='eva'] .btn:disabled {
+  background: #2a2118;
+  color: #8a6840;
+}
+
+html[data-display='eva'] .btn.ghost:disabled {
+  background: transparent;
+  color: #8a6840;
+  border-color: #8a6840;
+}
+
+html[data-display='eva'] .eva-panel,
+html[data-display='eva'] .eva-cat,
+html[data-display='eva'] .design-block,
+html[data-display='eva'] .menu,
+html[data-display='eva'] .eva-tallies > div,
+html[data-display='eva'] .deadline-soon,
+html[data-display='eva'] .field-card,
+html[data-display='eva'] .modal {
+  border: 1px solid var(--eva-orange);
+  background: rgba(8, 7, 6, 0.92);
+}
+
+html[data-display='eva'] .eva-panel {
+  margin-top: 8px;
+  padding: 6px 8px 8px;
+}
+
+html[data-display='eva'] .eva-panel-head,
+html[data-display='eva'] .eva-cat-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+html[data-display='eva'] .eva-cat { margin-top: 12px; }
+html[data-display='eva'] .eva-cat-head { margin: 0; padding: 6px 8px; flex-wrap: nowrap; }
+html[data-display='eva'] .eva-cat-head .eva-kicker {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+html[data-display='eva'] .eva-cat-head .eva-kicker:first-child { flex: 1 1 auto; }
+html[data-display='eva'] .eva-cat-head .eva-kicker:last-child { flex: none; }
+html[data-display='eva'] .eva-cat .tiles { margin-top: 0; padding: 0 8px 8px; }
+
+html[data-display='eva'] .eva-hazard {
+  height: 10px;
+  background: repeating-linear-gradient(-45deg, #f28a1e 0 6px, #1a1008 6px 12px);
+}
+
+html[data-display='eva'] .quick-list {
+  margin: 0;
+  border-top: 0;
+}
+
+html[data-display='eva'] .quick-list-row {
+  grid-template-columns: 56px 28px minmax(0, 6em) minmax(0, 1fr);
+  gap: 6px;
+  min-height: 48px;
+  margin-bottom: 6px;
+  padding: 4px;
+  border: 1px solid var(--eva-orange);
+  background: #100c08;
+}
+
+html[data-display='eva'] .quick-list-row:last-child { margin-bottom: 0; }
+
+html[data-display='eva'] .quick-list-row .btn {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  height: 40px;
+  padding: 0 2px;
+  background: var(--eva-orange);
+  color: #140c06;
+  border: 0;
+  border-radius: 2px;
+}
+
+html[data-display='eva'] .quick-list-row input,
+html[data-display='eva'] .quick-list-row textarea,
+html[data-display='eva'] .quick-list-add {
+  border: 1px solid var(--eva-orange);
+  background: #070605;
+  border-radius: 2px;
+  font-size: 16px;
+}
+
+html[data-display='eva'] ::placeholder {
+  color: #e0a15a;
+  opacity: 1;
+}
+
+html[data-display='eva'] .quick-list-option[aria-pressed='true'] {
+  background: var(--eva-orange);
+  color: #140c06;
+}
+
+html[data-display='eva'] .tile {
+  border: 1px solid var(--eva-orange);
+  border-radius: 2px;
+  background: #0e0c0a;
+}
+
+html[data-display='eva'] .tile-write { border-top-width: 1px; border-top-color: var(--eva-orange); }
+
+html[data-display='eva'] .tile-code {
+  font-family: var(--eva-mono), var(--gothic);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: #e09840;
+}
+
+html[data-display='eva'] .tile-mark { color: var(--eva-orange); }
+html[data-display='eva'] .tile .seal { font-size: 34px; }
+
+html[data-display='eva'] .screen:has(.eva-tallies) .content {
+  display: flex;
+  flex-direction: column;
+}
+
+html[data-display='eva'] .screen:has(.eva-tallies) .body { flex: 1 0 auto; }
+
+html[data-display='eva'] .eva-tally-wrap { margin-top: auto; padding-top: 12px; }
+
+html[data-display='eva'] .eva-tallies {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+html[data-display='eva'] .eva-tallies > div {
+  min-width: 0;
+  padding: 6px 6px 8px;
+}
+
+html[data-display='eva'] .eva-tallies .eva-kicker {
+  display: block;
+  font-size: 10px;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+html[data-display='eva'] .eva-tallies b {
+  display: block;
+  margin-top: 4px;
+  font-family: "DSEG7 Classic", sans-serif;
+  font-weight: 400;
+  font-synthesis: none;
+  font-size: clamp(15px, 6.2vw, 26px);
+  line-height: 1.15;
+  letter-spacing: 0;
+  color: var(--eva-cyan);
+}
+
+html[data-display='eva'] .design-block,
+html[data-display='eva'] .menu {
+  padding: 8px 10px;
+  margin: 0 0 12px;
+}
+
+html[data-display='eva'] .design-block > h2 { color: var(--eva-orange); }
+html[data-display='eva'] .menu .eva-kicker { margin: 0 0 4px; }
+html[data-display='eva'] .menu-item:last-child { border-bottom: 0; }
+
+html[data-display='eva'] .tog { border-color: var(--eva-orange); }
+
+html[data-display='eva'] .tog button[aria-pressed='true'] {
+  background: var(--eva-orange);
+  color: #140c06;
+}
+
+html[data-display='eva'] .swatch[aria-pressed='true'] {
+  border-color: var(--eva-orange);
+  box-shadow: inset 0 0 0 1px var(--eva-orange);
+}
+
+html[data-display='eva'] .entry-actions,
+html[data-display='eva'] .cat-savebar,
+html[data-display='eva'] .category-add-bar {
+  background: #070605;
+  border-top: 1px solid var(--eva-orange);
+}
+
+html[data-display='eva'] #toast {
+  bottom: calc(156px + env(safe-area-inset-bottom, 0px));
+  background: #100c08;
+  color: var(--eva-orange);
+  border: 1px solid var(--eva-orange);
+  border-radius: 2px;
+}
+
+html[data-display='eva'] body:has(.entry-actions) #toast,
+html[data-display='eva'] body:has(.search-dock:not([hidden])) #toast {
+  bottom: calc(210px + env(safe-area-inset-bottom, 0px));
+}
+
+html[data-display='eva'] #toast button { color: var(--eva-cyan); }
+
+html[data-display='eva'] .modal { border-radius: 2px; }
+
+html[data-display='eva'] .app-version {
+  font-family: var(--eva-mono), var(--gothic);
+  letter-spacing: 0.04em;
+}
+
+@media (max-width: 360px) {
+  html[data-display='eva'] .quick-list-row {
+    grid-template-columns: 48px 24px minmax(0, 4.2em) minmax(0, 1fr);
+    column-gap: 4px;
+  }
+  html[data-display='eva'] .eva-mast-top .eva-kicker { font-size: 9px; }
+}
+
+html[data-display='eva'] button:focus-visible,
+html[data-display='eva'] a:focus-visible,
+html[data-display='eva'] input:focus-visible,
+html[data-display='eva'] select:focus-visible,
+html[data-display='eva'] textarea:focus-visible {
+  outline-color: var(--eva-orange);
+}

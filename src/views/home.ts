@@ -1,5 +1,7 @@
+import { isEva } from '../display';
 import { esc } from '../html';
 import { entryTitle, formatDayHeading, parseFieldDate, startOfDay } from '../model';
+import { entryTally, formatTallyDigits } from '../tally';
 import { renderBoard } from './board';
 import { mountQuickEntry } from './quick-bar';
 import { app } from '../state';
@@ -12,6 +14,20 @@ export function renderHome(root: HTMLElement): void {
   const board = root.querySelector<HTMLElement>('[data-board]');
   if (quick) mountQuickEntry(quick);
   if (board) renderBoard(board, 'write');
+  if (isEva()) root.insertAdjacentHTML('beforeend', tallyHtml());
+}
+
+function tallyHtml(): string {
+  const tally = entryTally(app.categories, app.entries, new Date(), { hideSecrets: !app.showSecrets });
+  const hidden = !app.showSecrets && app.secretEntryCount > 0;
+  return `<section class="eva-tally-wrap" data-testid="eva-tallies" aria-label="記録の数">
+    <div class="eva-tallies">
+      <div><span class="eva-kicker">TOTAL // 累計</span><b data-testid="tally-total">${formatTallyDigits(tally.total)}</b></div>
+      <div><span class="eva-kicker">MONTH // 今月</span><b data-testid="tally-month">${formatTallyDigits(tally.month)}</b></div>
+      <div><span class="eva-kicker">STREAK // 連続</span><b data-testid="tally-streak">${formatTallyDigits(tally.streak)}</b></div>
+    </div>
+    ${hidden ? '<p class="hint" data-testid="tally-secrets">シークレットはふくめてないよ</p>' : ''}
+  </section>`;
 }
 
 function renderUpcomingDeadlines(host: HTMLElement | null): void {
