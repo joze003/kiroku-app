@@ -347,6 +347,14 @@ html[data-display='eva'] .salon-card h2 small {
   font-family: var(--eva-mono), var(--gothic);
   color: var(--eva-cyan);
 }
+html[data-display='eva'] .slot,
+html[data-display='eva'] .coupon-option { border-color: var(--eva-orange); }
+html[data-display='eva'] .slot { color: var(--eva-orange); }
+html[data-display='eva'] .coupon-option:has(input:checked) {
+  background: var(--eva-orange);
+  color: #140c06;
+  border-color: var(--eva-orange);
+}
 
 html[data-display='eva'] .design-block > h2 { color: var(--eva-orange); }
 html[data-display='eva'] .menu .eva-kicker { margin: 0 0 4px; }

@@ -1020,6 +1020,60 @@ body:has(.entry-actions) #toast { bottom: calc(148px + env(safe-area-inset-botto
 .salon-card h2 { margin-top: 12px; }
 .salon-links { display: flex; justify-content: flex-start; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .salon-links .btn { text-decoration: none; min-width: 7.5em; }
+.salon-cut { width: 100%; margin: 8px 0 10px; }
+.salon-cut button { flex: 1; min-height: 40px; padding: 8px 10px; font-size: 14px; }
+.salon-tools {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.salon-tools-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.salon-asof { margin: 0 0 0 auto; text-align: right; font-size: 12px; line-height: 1.35; color: var(--ink-2); }
+.salon-day { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0; }
+.salon-date { flex: none; min-width: 6.2em; padding-top: 4px; font-size: 13px; letter-spacing: 0.04em; }
+.salon-slots { display: flex; flex-wrap: wrap; gap: 6px; }
+.slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.4em;
+  min-height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+.salon-none, .salon-missing { margin: 2px 0 8px; font-size: 13px; color: var(--ink-2); }
+.salon-repick { margin: 0 0 8px; }
+.coupon-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 6px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.coupon-option span { min-width: 0; word-break: break-word; }
+.coupon-option input {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin: 3px 0 0;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  flex: none;
+}
+.coupon-option input:checked { background: radial-gradient(circle, currentColor 45%, transparent 50%); }
+.coupon-option:has(input:checked) { background: var(--ink); color: var(--paper); }
+.salon-savebar { display: flex; justify-content: space-between; gap: 8px; margin: 16px 0 8px; }
+.salon-savebar .btn { min-height: 40px; }
 .menu { display: flex; flex-direction: column; gap: 0; margin-bottom: 12px; }
 .menu-item {
   display: flex;

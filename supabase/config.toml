@@ -1,0 +1,11 @@
+# 米城さんの空き is public Hot Pepper data. The function allowlists three
+# salons and https://joze003.github.io. JWT verification stays off so the
+# screen works without a signed-in sync account.
+#
+# Deploy (do not commit a service key):
+#   supabase functions deploy salon-availability --project-ref yqglinogmwqhuahfhcrj
+#
+# If the dashboard is used instead, turn off "Enforce JWT" for this function.
+
+[functions.salon-availability]
+verify_jwt = false

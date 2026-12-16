@@ -77,3 +77,64 @@ Android, Chrome:
 別の端末や、記録を消したあとの端末では、同じメールでログインすると、サーバーに残っている家をさがす。見つかったら家のIDを見せて、合言葉でひらく。「家をつくる」には進まない。合言葉をわすれたときは、その家から出て、あたらしい家をつくれる。
 
 合言葉をわすれると、サーバー上の共有記録は復号できません。バックアップのあいことばは、合言葉とは別です。シークレットのカテゴリも、自分だけにしていなければ共有に含まれる。共有しても、サーバーが見るのは暗号文だけです。
+
+## 米城さんの空き
+
+歯車 → 髪　米城さんの空き。ブラウザからホットペッパーは直接読めない（`Access-Control-Allow-Origin` がない）ので、Supabase Edge Function が中継する。関数のソースは `supabase/functions/salon-availability/`。このリポジトリにはデプロイしない。
+
+アプリは、すでに入っている Supabase の URL と anon key を使う。別の環境変数は足さない。ビルド時の `VITE_SUPABASE_URL` があるときはそれを使い、無いときは 歯車 → ふたりで共有 に保存した URL を使う。呼び出し先は次のとおり。
+
+```text
+POST {VITE_SUPABASE_URL}/functions/v1/salon-availability
+apikey: {VITE_SUPABASE_ANON_KEY}
+Authorization: Bearer {VITE_SUPABASE_ANON_KEY}
+Content-Type: application/json
+```
+
+`supabase/config.toml` は `verify_jwt = false`。この画面はログインなしで開く。関数自身が、知っている3店舗以外と、`https://joze003.github.io` 以外の Origin を拒む。Origin の無いリクエスト（手元の curl など）は通す。ダッシュボードから載せるときは、この関数の JWT 検証をオフにする。
+
+```bash
+supabase functions deploy salon-availability --project-ref yqglinogmwqhuahfhcrj
+```
+
+秘密は置かない。ホットペッパーへの問い合わせは、画面を開いたとき、メンズカット／女性カットを切り替えたとき、更新を押したとき、クーポンを変えるを開いたときだけ。ポーリングはしない。端末は約4分、関数のメモリは約3分、結果を覚えておく。更新はその両方を飛ばす。表示は今週だけ。
+
+リクエストと応答:
+
+```json
+{ "action": "availability", "salon": "annan", "couponId": "CP00000006381472", "couponName": "", "refresh": false }
+```
+
+`salon` は `annan` / `toap` / `ruset`。`storeId` と `stylistId` を足すときは、その店舗の組と一致している必要がある。
+
+```json
+{
+  "salon": "annan",
+  "storeId": "H000397208",
+  "stylistId": "T000452019",
+  "couponId": "CP00000006381472",
+  "couponName": "★男性予約用★メンズカット ￥4000",
+  "missing": false,
+  "fetchedAt": "2026-12-16T15:10:00.000Z",
+  "week": "this",
+  "days": [{ "label": "12/19(土)", "times": ["9:00", "21:00"] }]
+}
+```
+
+`missing` が true のときは、選んだクーポンがページ上のクーポンと違うか、エラーページだった。`days` は空。
+
+```json
+{ "action": "coupons", "salon": "toap" }
+```
+
+```json
+{
+  "salon": "toap",
+  "storeId": "H000594252",
+  "stylistId": "T000785325",
+  "fetchedAt": "2026-12-16T15:10:00.000Z",
+  "coupons": [{ "couponId": "CP00000008554378", "name": "女性予約専用♪似合わせカット" }]
+}
+```
+
+知らない店舗やクーポン ID は 400。ホットペッパーが応答しないときは 502 `{ "error": "upstream" }`。選んだクーポンは端末の localStorage（`hibi-salon-coupons`）に残る。

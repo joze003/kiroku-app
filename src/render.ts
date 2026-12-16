@@ -14,8 +14,8 @@ import { renderHome } from './views/home';
 import { renderInstall } from './views/install';
 import { renderMigrate } from './views/lock';
 import { renderMenu } from './views/menu';
-import { renderSalon } from './views/salon';
-import { SALON_TITLE } from './salons';
+import { renderSalon, renderSalonCoupons } from './views/salon';
+import { SALON_COUPON_TITLE, SALON_PATH, SALON_TITLE } from './salons';
 import { renderSecurity } from './views/security';
 import { renderSync } from './views/sync-view';
 import { renderRecap } from './views/recap';
@@ -43,6 +43,7 @@ const EVA_TITLE_EN: Record<string, string> = {
   記録する: 'RECORD',
   招待をうける: 'JOIN',
   [SALON_TITLE]: 'SALON',
+  [SALON_COUPON_TITLE]: 'COUPON',
 };
 
 const TABS: { id: TabName; href: string; label: string }[] = [
@@ -198,6 +199,8 @@ function newEntryTitle(id: string): string {
   return `${stampFor(category)}を記す`;
 }
 
+let renderedRoute = '';
+
 export function render(): void {
   const root = document.getElementById('app');
   if (!root) return;
@@ -225,6 +228,8 @@ export function render(): void {
         return;
       }
     }
+    const entered = renderedRoute !== route.name;
+    renderedRoute = route.name;
     switch (route.name) {
       case 'home':
         mount(root, 'home', { kind: 'mast', gearBack: '/' }, renderHome);
@@ -289,7 +294,10 @@ export function render(): void {
         mount(root, null, { kind: 'title', title: 'ふたりで共有', back: '/menu' }, (body) => renderSync(body));
         break;
       case 'salon':
-        mount(root, null, { kind: 'title', title: SALON_TITLE, back: '/menu' }, renderSalon);
+        mount(root, null, { kind: 'title', title: SALON_TITLE, back: '/menu' }, (body) => renderSalon(body, entered));
+        break;
+      case 'salon-coupons':
+        mount(root, null, { kind: 'title', title: SALON_COUPON_TITLE, back: SALON_PATH }, (body) => renderSalonCoupons(body, entered));
         break;
       case 'join':
         mount(root, null, { kind: 'title', title: '招待をうける', back: '/menu' }, (body) => renderSync(body, route.code));
