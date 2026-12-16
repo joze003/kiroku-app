@@ -49,6 +49,55 @@ describe('Hot Pepper grid parser', () => {
     expect(parseAvailabilityPage(shampoo, { stylistName: '米城 雄太', couponName: '☆女性予約用☆小顔似合わせカット' }).missing).toBe(true);
   });
 
+  it('reads the day-number header that fetch returns, including a month rollover', () => {
+    const html = page(`
+      <table summary="予約時間一覧" class="dayTable upperDate">
+        <tr class="timeColor">
+          <th rowspan="2" scope="col" class="w16p">日時</th>
+          <th colspan="7">2026年12月</th>
+        </tr>
+        <tr class="timeColor">
+          <td class="w12p"><span class="calDate">17</span>(木)</td>
+          <td class="w12p"><span class="calDate">18</span>(金)</td>
+          <td class="w12p sat"><span class="calDate">19</span>(土)</td>
+        </tr>
+      </table>
+      <table id="jsiCalDayTable" summary="予約時間一覧">
+        <td class="w12p"><table class="timeTable">${marks([])}</table></td>
+        <td class="w12p"><table class="timeTable">${marks([])}</table></td>
+        <td class="w12p"><table class="timeTable">${marks([0, 24, 25])}</table></td>
+      </table>`);
+    const parsed = parseAvailabilityPage(html, { stylistName: '米城 雄太', couponName: '★男性予約用★メンズカット' });
+    expect(parsed.missing).toBe(false);
+    expect(parsed.days).toEqual([{ label: '12/19(土)', times: ['9:00', '21:00', '21:30'] }]);
+
+    const split = page(`
+      <table summary="予約時間一覧">
+        <th colspan="2">2026年12月</th>
+        <th colspan="2">2027年1月</th>
+        <td class="w12p"><span class="calDate">30</span>(水)</td>
+        <td class="w12p"><span class="calDate">31</span>(木)</td>
+        <td class="w12p"><span class="calDate">1</span>(金)</td>
+        <td class="w12p"><span class="calDate">2</span>(土)</td>
+      </table>
+      <table>
+        <td class="w12p close"><p class="closeColText">休業日</p></td>
+        <td class="w12p"><table class="timeTable">${marks([0])}</table></td>
+        <td class="w12p"><table class="timeTable">${marks([1])}</table></td>
+        <td class="w12p"><table class="timeTable">${marks([])}</table></td>
+      </table>`);
+    expect(parseAvailabilityPage(split, { stylistName: '米城 雄太' }).days).toEqual([
+      { label: '12/31(木)', times: ['9:00'] },
+      { label: '1/1(金)', times: ['9:30'] },
+    ]);
+
+    const implicit = split.replace('<th colspan="2">2026年12月</th>\n        <th colspan="2">2027年1月</th>', '<th colspan="4">2026年12月</th>');
+    expect(parseAvailabilityPage(implicit, { stylistName: '米城 雄太' }).days).toEqual([
+      { label: '12/31(木)', times: ['9:00'] },
+      { label: '1/1(金)', times: ['9:30'] },
+    ]);
+  });
+
   it('reads coupon ids and names from the reserve page', () => {
     const html = `
       <li class="couponMenuCassette">

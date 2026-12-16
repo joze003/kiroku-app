@@ -86,6 +86,18 @@ function w12pCells(html: string): string[] {
   return cells;
 }
 
+type DateToken = { kind: 'label'; label: string } | { kind: 'day'; day: number; weekday: string };
+
+function weekdayOf(year: number, month: number, day: number, hint: string): string {
+  const hinted = hint.replace(/[()]/g, '').trim();
+  if (WEEK.includes(hinted)) return hinted;
+  return WEEK[new Date(Date.UTC(year, month - 1, day)).getUTCDay()] ?? '';
+}
+
+function dayLabel(year: number, month: number, day: number, hint: string): string {
+  return `${month}/${day}(${weekdayOf(year, month, day, hint)})`;
+}
+
 function labelFromCalDate(raw: string, weekdayHint: string): string | null {
   const match = raw.trim().match(/^[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+\d{2}:\d{2}:\d{2}\s+\S+\s+(\d{4})$/);
   if (!match) return null;
@@ -93,15 +105,89 @@ function labelFromCalDate(raw: string, weekdayHint: string): string | null {
   const day = Number(match[2]);
   const year = Number(match[3]);
   if (!month || day < 1 || day > 31 || year < 2000) return null;
-  const hinted = weekdayHint.replace(/[()]/g, '').trim();
-  const weekday = WEEK.includes(hinted) ? hinted : WEEK[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
-  return `${month}/${day}(${weekday})`;
+  return dayLabel(year, month, day, weekdayHint);
 }
 
-function parseDateCell(inner: string): string | null {
+function parseDateCell(inner: string): DateToken | null {
   const match = inner.match(/<span\b[^>]*\bclass="[^"]*\bcalDate\b[^"]*"[^>]*>([^<]*)<\/span>\s*\(([^)]*)\)/i);
   if (!match) return null;
-  return labelFromCalDate(decodeHtml(match[1]), decodeHtml(match[2]));
+  const raw = decodeHtml(match[1]).trim();
+  const weekday = decodeHtml(match[2]);
+  const javaDate = labelFromCalDate(raw, weekday);
+  if (javaDate) return { kind: 'label', label: javaDate };
+  if (!/^\d{1,2}$/.test(raw)) return null;
+  const day = Number(raw);
+  if (day < 1 || day > 31) return null;
+  return { kind: 'day', day, weekday };
+}
+
+function firstTableContaining(html: string, needle: string): string {
+  const re = /<table\b[^>]*>/gi;
+  for (const match of html.matchAll(re)) {
+    const start = match.index ?? 0;
+    const inner = sliceBalanced(html.slice(start + match[0].length), 'table');
+    if (inner.includes(needle)) return `${match[0]}${inner}`;
+  }
+  return html;
+}
+
+type MonthSpan = { year: number; month: number; span: number };
+
+/** `<th colspan="7">2026年12月</th>`, in header order. */
+function monthSpans(html: string): MonthSpan[] {
+  const header = firstTableContaining(html, 'calDate');
+  const spans: MonthSpan[] = [];
+  for (const match of header.matchAll(/<th\b([^>]*)>([\s\S]*?)<\/th>/gi)) {
+    const text = decodeHtml(match[2].replace(/<[^>]+>/g, '')).replace(/\s+/g, '');
+    const found = text.match(/(\d{4})年(\d{1,2})月/);
+    if (!found) continue;
+    const year = Number(found[1]);
+    const month = Number(found[2]);
+    if (month < 1 || month > 12 || year < 2000) continue;
+    const spanMatch = match[1].match(/\bcolspan="(\d+)"/i);
+    const span = spanMatch ? Number(spanMatch[1]) : 1;
+    if (span < 1) continue;
+    spans.push({ year, month, span });
+  }
+  return spans;
+}
+
+function nextMonth(year: number, month: number): { year: number; month: number } {
+  return month === 12 ? { year: year + 1, month: 1 } : { year, month: month + 1 };
+}
+
+/**
+ * Bare day numbers take their month from the header colspan.
+ * A week that is still labeled as one month, but whose day number drops
+ * (31 then 1), rolls into the next month and year.
+ */
+function resolveDates(tokens: DateToken[], spans: MonthSpan[]): string[] | null {
+  let spanIndex = 0;
+  let left = 0;
+  let active: { year: number; month: number } | null = null;
+  let previousDay = 0;
+  const labels: string[] = [];
+  for (const token of tokens) {
+    if (token.kind === 'label') {
+      labels.push(token.label);
+      previousDay = 0;
+      continue;
+    }
+    let startedSpan = false;
+    if (left === 0 && spanIndex < spans.length) {
+      const span = spans[spanIndex];
+      spanIndex += 1;
+      active = { year: span.year, month: span.month };
+      left = span.span;
+      startedSpan = true;
+    }
+    if (!active) return null;
+    if (previousDay > 0 && token.day < previousDay && !startedSpan) active = nextMonth(active.year, active.month);
+    labels.push(dayLabel(active.year, active.month, token.day, token.weekday));
+    previousDay = token.day;
+    if (left > 0) left -= 1;
+  }
+  return labels;
 }
 
 function classList(tag: string): string[] {
@@ -137,18 +223,20 @@ function openTimes(columnHtml: string): string[] {
 }
 
 function readDays(html: string): OpenDay[] | null {
-  const dates: string[] = [];
+  const tokens: DateToken[] = [];
   const columns: string[] = [];
   for (const cell of w12pCells(html)) {
-    const label = parseDateCell(cell);
-    if (label) {
-      dates.push(label);
+    const token = parseDateCell(cell);
+    if (token) {
+      tokens.push(token);
       continue;
     }
     if (cell.includes('closeColText') || extractTimeTable(cell)) columns.push(cell);
   }
-  if (dates.length === 0 || dates.length !== columns.length) return null;
-  return dates.map((label, index) => ({ label, times: openTimes(columns[index] ?? '') }));
+  if (tokens.length === 0 || tokens.length !== columns.length) return null;
+  const labels = resolveDates(tokens, monthSpans(html));
+  if (!labels) return null;
+  return labels.map((label, index) => ({ label, times: openTimes(columns[index] ?? '') }));
 }
 
 function innerText(html: string, pattern: RegExp): string {
