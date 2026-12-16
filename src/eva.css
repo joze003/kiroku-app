@@ -190,6 +190,7 @@ html[data-display='eva'] .eva-panel,
 html[data-display='eva'] .eva-cat,
 html[data-display='eva'] .design-block,
 html[data-display='eva'] .menu,
+html[data-display='eva'] .salon-list,
 html[data-display='eva'] .eva-tallies > div,
 html[data-display='eva'] .deadline-soon,
 html[data-display='eva'] .field-card,
@@ -335,9 +336,16 @@ html[data-display='eva'] .eva-tallies b {
 }
 
 html[data-display='eva'] .design-block,
-html[data-display='eva'] .menu {
+html[data-display='eva'] .menu,
+html[data-display='eva'] .salon-list {
   padding: 8px 10px;
   margin: 0 0 12px;
+}
+
+html[data-display='eva'] .salon-list .eva-kicker { margin: 0 0 6px; }
+html[data-display='eva'] .salon-card h2 small {
+  font-family: var(--eva-mono), var(--gothic);
+  color: var(--eva-cyan);
 }
 
 html[data-display='eva'] .design-block > h2 { color: var(--eva-orange); }

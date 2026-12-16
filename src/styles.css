@@ -1008,6 +1008,18 @@ body:has(.entry-actions) #toast { bottom: calc(148px + env(safe-area-inset-botto
 .recap-actions { display: flex; margin: 18px 0 8px; }
 .recap-actions .btn { min-width: 9em; }
 .app-version { margin: 18px 0 8px; color: var(--ink-3); font-size: 12px; letter-spacing: 0.02em; }
+.salon-who {
+  margin: 2px 0 4px;
+  font-family: var(--mincho);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.salon-card { padding: 2px 0 4px; border-bottom: 1px solid var(--rule); }
+.salon-card:last-child { border-bottom: 0; }
+.salon-card h2 { margin-top: 12px; }
+.salon-links { display: flex; justify-content: flex-start; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.salon-links .btn { text-decoration: none; min-width: 7.5em; }
 .menu { display: flex; flex-direction: column; gap: 0; margin-bottom: 12px; }
 .menu-item {
   display: flex;
