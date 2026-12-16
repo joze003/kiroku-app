@@ -25,7 +25,8 @@ The home-screen name is **ぴぴのーと** and the icon is a notebook, so it do
 ```bash
 npm install
 npm run dev      # http://127.0.0.1:5173/kiroku-app/
-npm run test     # crypto, backup round-trip, stats
+npm run test     # unit tests, couple sync, and storage, encryption, and PIN laws
+npm run test:oracles
 npm run build
 npm run preview  # http://127.0.0.1:4173/kiroku-app/
 npm run e2e      # build plus browser checks, including offline
