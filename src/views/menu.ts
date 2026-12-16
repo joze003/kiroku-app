@@ -5,9 +5,11 @@ import { app, setShowSecrets } from '../state';
 import { versionLabel } from '../version';
 import { getSyncView } from '../sync/controller';
 import { menuHouseholdStatus } from '../sync/household-label';
+import { SALON_PATH, SALON_TITLE } from '../salons';
 import { setTheme, themeChoice, type ThemeChoice } from '../theme';
 
 export const MENU_LINKS: [string, string, string][] = [
+  [SALON_PATH, '髪', SALON_TITLE],
   ['/stats', '振', 'ふりかえり'],
   ['/categories', '類', 'カテゴリ編集'],
   ['/sync', '共', 'ふたりで共有'],

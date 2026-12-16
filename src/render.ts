@@ -14,6 +14,8 @@ import { renderHome } from './views/home';
 import { renderInstall } from './views/install';
 import { renderMigrate } from './views/lock';
 import { renderMenu } from './views/menu';
+import { renderSalon } from './views/salon';
+import { SALON_TITLE } from './salons';
 import { renderSecurity } from './views/security';
 import { renderSync } from './views/sync-view';
 import { renderRecap } from './views/recap';
@@ -40,6 +42,7 @@ const EVA_TITLE_EN: Record<string, string> = {
   追加で記す: 'MORE',
   記録する: 'RECORD',
   招待をうける: 'JOIN',
+  [SALON_TITLE]: 'SALON',
 };
 
 const TABS: { id: TabName; href: string; label: string }[] = [
@@ -284,6 +287,9 @@ export function render(): void {
         break;
       case 'sync':
         mount(root, null, { kind: 'title', title: 'ふたりで共有', back: '/menu' }, (body) => renderSync(body));
+        break;
+      case 'salon':
+        mount(root, null, { kind: 'title', title: SALON_TITLE, back: '/menu' }, renderSalon);
         break;
       case 'join':
         mount(root, null, { kind: 'title', title: '招待をうける', back: '/menu' }, (body) => renderSync(body, route.code));
