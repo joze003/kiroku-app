@@ -478,7 +478,7 @@ test('collapses search filters, tracks history completion, and exports CSV', asy
   await expect(page.locator('[data-complete]')).toHaveCount(1);
 
   const search = page.locator('.search-dock');
-  await expect(search.locator('[data-testid="search-count"]')).toHaveText('絞り込み結果 1件 / 1件');
+  await expect(search.locator('[data-testid="search-count"]')).toHaveText('');
   await expect(search.locator('details')).not.toHaveAttribute('open', '');
   await search.locator('summary').click();
   await search.getByRole('button', { name: '今週' }).click();
@@ -514,7 +514,7 @@ test('filters using an old record year and excludes it from current date ranges'
   await page.getByTestId('save-entry').click();
 
   const search = page.locator('.search-dock');
-  await expect(search.locator('[data-testid="search-count"]')).toHaveText('絞り込み結果 1件 / 1件');
+  await expect(search.locator('[data-testid="search-count"]')).toHaveText('');
   await search.locator('summary').click();
   await search.getByRole('button', { name: '今週' }).click();
   await expect(search.locator('[data-testid="search-count"]')).toHaveText('絞り込み結果 0件 / 1件');

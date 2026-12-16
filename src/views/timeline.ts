@@ -47,8 +47,8 @@ export function renderTimeline(root: HTMLElement): void {
       if (completion === 'completed' && (!category.history || !entry.completed)) return false;
       return entryMatches(entry, category, query, {}, range);
     });
-    const narrowed = query.trim() || range !== 'all' || year !== null || completion !== 'all';
-    if (count) count.textContent = `絞り込み結果 ${matched.length}件 / ${app.entries.length}件`;
+    const narrowed = Boolean(query.trim() || range !== 'all' || year !== null || completion !== 'all');
+    if (count) count.textContent = narrowed ? `絞り込み結果 ${matched.length}件 / ${app.entries.length}件` : '';
     renderDayGroups(feed, groupByDay(app.categories, matched), app.categories, narrowed ? '該当する記録はないよ' : '記録はまだないよ');
   };
   input.addEventListener('input', () => {

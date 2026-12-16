@@ -1,28 +1,11 @@
 import { quickField } from '../entry-plan';
-import { chevronSvg, esc, uid } from '../html';
+import { esc, uid } from '../html';
 import { nowLocalDatetime, todayISO } from '../model';
 import { stampFor, stampStyle, stampTone } from '../present';
 import { navigate } from '../router';
 import { app, reorderCategory, saveCategory, saveEntry } from '../state';
 import { toast } from '../toast';
 import type { Category, Entry, Value } from '../types';
-
-/** 記す sits on the left for the thumb. The line and category follow it. */
-export function quickEntryHtml(categories: { id: string; name: string }[], selected: string): string {
-  return `<form class="quick-entry" data-testid="quick-entry">
-    <div class="quick-entry-row">
-      <button type="submit" class="btn" data-testid="quick-save">記す</button>
-      <input data-testid="quick-input" type="text" enterkeyhint="done" autocomplete="off" />
-      <label class="quick-cat">
-        <select data-testid="quick-category" aria-label="カテゴリ">
-          ${categories.map((category) => `<option value="${esc(category.id)}" ${category.id === selected ? 'selected' : ''}>${esc(category.name)}</option>`).join('')}
-        </select>
-        ${chevronSvg}
-      </label>
-    </div>
-    <p class="pin-error" data-quick-error></p>
-  </form>`;
-}
 
 export function mountQuickEntry(host: HTMLElement): void {
   const categories = app.categories;

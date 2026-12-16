@@ -51,6 +51,43 @@ export function parseHash(hash: string): Route {
 }
 
 const returns = new Map<string, string>();
+let leaveGuard: (() => Promise<boolean>) | null = null;
+let leaveDirty: () => boolean = () => false;
+let revertingHash = false;
+
+export function setLeaveGuard(guard: (() => Promise<boolean>) | null, dirty: () => boolean = () => false): void {
+  leaveGuard = guard;
+  leaveDirty = guard ? dirty : () => false;
+}
+
+export function formIsDirty(): boolean {
+  return leaveDirty();
+}
+
+export async function confirmLeave(): Promise<boolean> {
+  if (!leaveGuard) return true;
+  const ok = await leaveGuard();
+  if (ok) setLeaveGuard(null);
+  return ok;
+}
+
+export function isRevertingHash(): boolean {
+  return revertingHash;
+}
+
+export function consumeRevertingHash(): boolean {
+  if (!revertingHash) return false;
+  revertingHash = false;
+  return true;
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeunload', (event) => {
+    if (!leaveDirty()) return;
+    event.preventDefault();
+    event.returnValue = '';
+  });
+}
 
 export function pathKey(path: string): string {
   let raw = path.trim();
@@ -66,6 +103,16 @@ export function returnPath(path: string, fallback: string): string {
 }
 
 export function navigate(path: string, back?: string): void {
+  if (!leaveGuard) {
+    go(path, back);
+    return;
+  }
+  void confirmLeave().then((ok) => {
+    if (ok) go(path, back);
+  });
+}
+
+function go(path: string, back?: string): void {
   const target = pathKey(path);
   if (back) returns.set(target, pathKey(back));
   else returns.delete(target);
@@ -78,4 +125,11 @@ export function navigate(path: string, back?: string): void {
   // Keep route rendering inside the original tap. This lets mobile Safari
   // carry the user gesture through to an input's synchronous focus call.
   window.dispatchEvent(new HashChangeEvent('hashchange'));
+}
+
+export function revertHash(hash: string): void {
+  const next = hash || '#/';
+  if (location.hash === next) return;
+  revertingHash = true;
+  location.hash = next;
 }

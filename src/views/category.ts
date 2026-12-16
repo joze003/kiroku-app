@@ -1,5 +1,5 @@
 import { esc } from '../html';
-import { entryMatches, entryYears, groupByDay, occurredAt, selectChoices, sortedEntries, type RangeFilter } from '../model';
+import { entryMatches, entryYears, groupByDay, occurredAt, selectChoices, sortedEntries, valueHas, type RangeFilter } from '../model';
 import { stampFor, stampStyle, stampTone } from '../present';
 import { navigate } from '../router';
 import { app, saveEntry, setPrefill } from '../state';
@@ -66,7 +66,7 @@ export function renderCategory(root: HTMLElement, id: string): void {
       return entryMatches(entry, category, query, filters, range);
     });
     const narrowed = Boolean(query.trim() || range !== 'all' || year !== null || completion !== 'all' || Object.values(filters).some(Boolean));
-    if (count) count.textContent = `絞り込み結果 ${matched.length}件 / ${entries.length}件`;
+    if (count) count.textContent = narrowed ? `絞り込み結果 ${matched.length}件 / ${entries.length}件` : '';
     if (!category.history) {
       completedList.innerHTML = '';
       renderDayGroups(openList, groupByDay([category], matched), app.categories, narrowed ? '該当する記録はないよ' : '記録はまだないよ');
@@ -133,7 +133,7 @@ export function renderWant(root: HTMLElement): void {
   }
   const wants = sortedEntries(
     [category],
-    app.entries.filter((entry) => entry.categoryId === category.id && entry.values.status === '歌いたい'),
+    app.entries.filter((entry) => entry.categoryId === category.id && valueHas(entry.values.status, '歌いたい')),
   );
   root.innerHTML = `<div class="row-actions"><button type="button" class="btn" data-testid="add-want">歌いたいを追加</button></div><div id="want-list"></div>`;
   const list = root.querySelector<HTMLElement>('#want-list');

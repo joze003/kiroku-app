@@ -250,15 +250,6 @@ export function formatMonth(year: number, month: number): string {
   return `${year}年${month + 1}月`;
 }
 
-export function greeting(date = new Date()): string {
-  const hour = date.getHours();
-  if (hour < 5) return 'こんばんは';
-  if (hour < 11) return 'おはよう';
-  if (hour < 17) return 'こんにちは';
-  if (hour < 22) return 'おつかれさま';
-  return 'こんばんは';
-}
-
 export function fold(value: string): string {
   return value
     .normalize('NFKC')
@@ -295,9 +286,22 @@ function formatField(field: FieldDef, value: Value): string {
   return String(value);
 }
 
+/** Password fields stay masked in lists. The edit screen shows the real value. */
+export function isPasswordField(field: Pick<FieldDef, 'id' | 'label'>): boolean {
+  if (field.id === 'password') return true;
+  return field.label.replace(/\s+/g, '') === 'パスワード';
+}
+
+/** Select values may be a string (older rows) or a string array (multi-select). */
+export function valueHas(value: Value | undefined, expected: string): boolean {
+  if (typeof value === 'string') return value === expected;
+  if (Array.isArray(value)) return value.includes(expected);
+  return false;
+}
+
 export function entryTitle(entry: Entry, category: Category): string {
   for (const field of category.fields) {
-    if (field.type !== 'text') continue;
+    if (field.type !== 'text' || isPasswordField(field)) continue;
     const value = entry.values[field.id];
     if (typeof value === 'string' && value.trim()) return value.trim();
   }
@@ -310,6 +314,7 @@ export function entrySubtitle(entry: Entry, category: Category): string {
   const title = entryTitle(entry, category);
   const parts: string[] = [];
   for (const field of category.fields) {
+    if (isPasswordField(field)) continue;
     const value = entry.values[field.id];
     if (value === undefined || value === '' || value === false || value === 0) continue;
     const text = formatField(field, value);
@@ -317,26 +322,6 @@ export function entrySubtitle(entry: Entry, category: Category): string {
     parts.push(text);
   }
   return parts.join(' · ');
-}
-
-export function templateLabel(entry: Entry, category: Category): string {
-  const title = entryTitle(entry, category);
-  const place = entry.values.place;
-  if (typeof place === 'string' && place && place !== title) return `${title} · ${place}`;
-  const artist = entry.values.artist;
-  if (typeof artist === 'string' && artist && artist !== title) return `${title} · ${artist}`;
-  return title;
-}
-
-export function templateKey(entry: Entry, category: Category): string {
-  const parts: string[] = [];
-  for (const field of category.fields) {
-    if (field.type === 'date' || field.quick || field.id === 'memo' || field.label === 'メモ') continue;
-    const value = entry.values[field.id];
-    if (value === undefined || value === '' || value === false) continue;
-    parts.push(`${field.id}=${String(value)}`);
-  }
-  return parts.join('|') || entry.id;
 }
 
 export function haystack(entry: Entry, category: Category): string {
@@ -500,8 +485,8 @@ export function computeStats(categories: Category[], entries: Entry[], now = Dat
     const grouped = new Map<string, number>();
     for (const entry of entries) {
       if (entry.categoryId !== karaoke.id) continue;
-      if (entry.values.status === '歌いたい') wantCount += 1;
-      if (entry.values.status !== '歌った') continue;
+      if (valueHas(entry.values.status, '歌いたい')) wantCount += 1;
+      if (!valueHas(entry.values.status, '歌った')) continue;
       const song = typeof entry.values.song === 'string' ? entry.values.song.trim() : '';
       if (!song) continue;
       const artist = typeof entry.values.artist === 'string' ? entry.values.artist.trim() : '';
@@ -553,19 +538,6 @@ export function sortedEntries(categories: Category[], entries: Entry[]): Entry[]
     const timeB = categoryB ? occurredAt(b, categoryB) : b.createdAt;
     return timeB - timeA;
   });
-}
-
-export function splitOptions(raw: string): string[] {
-  const seen = new Set<string>();
-  const options: string[] = [];
-  for (const part of raw.split(/[、,，]/)) {
-    const trimmed = part.trim().slice(0, 40);
-    if (!trimmed || seen.has(trimmed)) continue;
-    seen.add(trimmed);
-    options.push(trimmed);
-    if (options.length >= 24) break;
-  }
-  return options;
 }
 
 export function selectChoices(field: FieldDef, entries: Entry[]): string[] {

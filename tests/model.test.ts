@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeStats, dayKey, entryMatches, entryYears, fold, formatDayHeading, groupByDay, matchingEntries, occurredAt, parseFieldDate, relativeDayHeading, startOfWeek } from '../src/model';
+import { BUILTINS, computeStats, dayKey, entryMatches, entrySubtitle, entryTitle, entryYears, fold, formatDayHeading, groupByDay, isPasswordField, matchingEntries, occurredAt, parseFieldDate, relativeDayHeading, startOfWeek, valueHas } from '../src/model';
 import type { Category, Entry } from '../src/types';
 
 const alcohol: Category = {
@@ -135,5 +135,41 @@ describe('stats', () => {
     expect(stats.weekCount).toBe(2);
     expect(stats.monthCount).toBe(2);
     expect(stats.topDrinks[0]).toMatchObject({ label: 'ハイボール', sum: 3, count: 2 });
+  });
+
+  it('counts 歌いたい and 歌った when status is a string or an array', () => {
+    const karaoke = BUILTINS.find((category) => category.builtin === 'karaoke')!;
+    const now = new Date(2026, 11, 6, 21).getTime();
+    const entries: Entry[] = [
+      { id: 'want', categoryId: karaoke.id, createdAt: now, updatedAt: now, pinned: false, values: { song: '未来', status: ['歌いたい'] } },
+      { id: 'both', categoryId: karaoke.id, createdAt: now, updatedAt: now, pinned: false, values: { song: '夜に駆ける', artist: 'YOASOBI', status: ['歌った', '歌いたい'] } },
+      { id: 'old', categoryId: karaoke.id, createdAt: now, updatedAt: now, pinned: false, values: { song: '残酷な天使', status: '歌った' } },
+    ];
+    expect(valueHas(['歌いたい'], '歌いたい')).toBe(true);
+    expect(valueHas('歌った', '歌いたい')).toBe(false);
+    const stats = computeStats([karaoke], entries, now);
+    expect(stats.wantCount).toBe(2);
+    expect(stats.topSongs.map((row) => row.label).sort()).toEqual(['夜に駆ける / YOASOBI', '残酷な天使']);
+  });
+});
+
+describe('password fields', () => {
+  it('hides account passwords in list titles and subtitles', () => {
+    const accounts = BUILTINS.find((category) => category.builtin === 'accounts')!;
+    const entry: Entry = {
+      id: 'acct',
+      categoryId: accounts.id,
+      createdAt: 1,
+      updatedAt: 1,
+      pinned: false,
+      values: { service: '銀行', userId: '0099', password: 'Secret@Pass9', note: 'メモ' },
+    };
+    expect(isPasswordField(accounts.fields.find((field) => field.id === 'password')!)).toBe(true);
+    expect(isPasswordField({ id: 'hint', label: 'パスワード' })).toBe(true);
+    expect(isPasswordField({ id: 'note', label: 'メモ' })).toBe(false);
+    expect(entryTitle(entry, accounts)).toBe('銀行');
+    expect(entrySubtitle(entry, accounts)).not.toContain('Secret@Pass9');
+    expect(entrySubtitle(entry, accounts)).toContain('0099');
+    expect(entrySubtitle(entry, accounts)).toContain('メモ');
   });
 });

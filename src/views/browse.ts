@@ -10,6 +10,7 @@ export function renderBrowse(root: HTMLElement): void {
       <input data-testid="global-search" type="search" enterkeyhint="search" placeholder="記録をさがす" autocomplete="off" aria-label="記録をさがす" />
       <p class="search-count" data-testid="global-search-count" aria-live="polite"></p>
       <div class="chips">
+        <button type="button" class="chip" data-testid="open-recap">ふりかえり</button>
         <button type="button" class="chip" data-testid="all-records">すべての記録</button>
         <button type="button" class="chip" data-testid="open-calendar">暦</button>
       </div>
@@ -39,6 +40,7 @@ export function renderBrowse(root: HTMLElement): void {
     renderBoard(board, 'view');
   };
   input.addEventListener('input', draw);
+  root.querySelector('[data-testid="open-recap"]')?.addEventListener('click', () => navigate('/stats', '/view'));
   root.querySelector('[data-testid="all-records"]')?.addEventListener('click', () => navigate('/timeline', '/view'));
   root.querySelector('[data-testid="open-calendar"]')?.addEventListener('click', () => navigate('/calendar', '/view'));
   draw();

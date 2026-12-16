@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { recordsCsv } from '../src/csv';
+import { formatCsvTimestamp, recordsCsv } from '../src/csv';
 import { BUILTINS } from '../src/model';
 import type { Entry } from '../src/types';
 
@@ -20,5 +20,7 @@ describe('record CSV export', () => {
     expect(csv).toContain('"カテゴリ","記録日時","状態","お酒 / お酒の名前"');
     expect(csv).toContain(`"完了","'=HYPERLINK(""https://example.com"")"`);
     expect(csv).toContain(`"'=HYPERLINK(""https://example.com"")"`);
+    expect(csv).toContain(`"${formatCsvTimestamp(0)}"`);
+    expect(csv).not.toContain('.000Z');
   });
 });

@@ -1,5 +1,11 @@
-import { occurredAt } from './model';
+import { occurredAt, pad } from './model';
 import type { Category, Entry, Value } from './types';
+
+/** Device-local time, so a phone in Asia/Tokyo does not shift the clock to UTC. */
+export function formatCsvTimestamp(ts: number): string {
+  const date = new Date(ts);
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
 
 function cell(value: string | number): string {
   let text = String(value);
@@ -36,7 +42,7 @@ export function recordsCsv(categories: Category[], entries: Entry[]): string {
         const category = categoryById.get(entry.categoryId)!;
         return [
           category.name,
-          new Date(occurredAt(entry, category)).toISOString(),
+          formatCsvTimestamp(occurredAt(entry, category)),
           category.history ? (entry.completed ? '完了' : '未完了') : '',
           ...fields.map((field) => field.categoryId === category.id ? valueText(entry.values[field.fieldId]) : ''),
         ];

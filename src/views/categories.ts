@@ -3,7 +3,7 @@ import { quickField } from '../entry-plan';
 import { chevronSvg, esc, uid } from '../html';
 import { COLORS, ICON_OPTIONS, isSharedCategory, normalizeStamp } from '../model';
 import { stampFor, stampStyle, stampTone } from '../present';
-import { navigate } from '../router';
+import { navigate, setLeaveGuard } from '../router';
 import { app, deleteCategory, moveCategory, saveCategory } from '../state';
 import { toast } from '../toast';
 import type { Category, FieldDef, FieldType } from '../types';
@@ -328,6 +328,7 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
       draft.stamp = normalizeStamp(draft.stamp);
       await saveCategory({ ...draft, fields: draft.fields.map(persistableField) });
       toast('残したよ');
+      ignoreDirty = true;
       navigate('/categories');
     } catch {
       if (error) error.textContent = '残せなかった';
@@ -343,9 +344,41 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
     });
     if (!ok) return;
     await deleteCategory(draft.id);
+    ignoreDirty = true;
     navigate('/categories');
   };
+  let ignoreDirty = false;
+  let baseline = '';
+  const fingerprint = () =>
+    JSON.stringify({
+      name: draft.name,
+      icon: draft.icon,
+      stamp: draft.stamp ?? '',
+      color: draft.color,
+      secret: draft.secret,
+      history: !!draft.history,
+      sharing: draft.sharing === 'private' ? 'private' : 'shared',
+      fields: draft.fields.map(persistableField),
+    });
+  const dirty = () => {
+    if (ignoreDirty) return false;
+    if ([...root.querySelectorAll<HTMLInputElement>('[data-option-draft]')].some((input) => input.value.trim().length > 0)) return true;
+    read();
+    return fingerprint() !== baseline;
+  };
+  setLeaveGuard(async () => {
+    if (!dirty()) return true;
+    return confirmDialog({
+      title: '変更を破棄する？',
+      body: 'まだ残していない内容があるよ',
+      ok: '破棄する',
+      cancel: '編集にもどる',
+      danger: true,
+    });
+  }, dirty);
   paint();
+  read();
+  baseline = fingerprint();
 }
 
 function fieldId(): string {
