@@ -4,16 +4,20 @@ import { render } from './render';
 import { confirmLeave, consumeRevertingHash, formIsDirty, revertHash } from './router';
 import { bindGuards, boot, subscribe } from './state';
 import { bindSyncLifecycle } from './sync/controller';
+import { applyDisplay, subscribeDisplay } from './display';
 import { applyTheme } from './theme';
 import './tokens.css';
 import './fonts.css';
 import './styles.css';
+import './eva.css';
 
 applyTheme();
+applyDisplay();
 bindGuards();
 bindSyncLifecycle();
 bindInstallPrompt();
 subscribe(() => render());
+subscribeDisplay(() => render());
 let pendingHashChange: string | null = null;
 window.addEventListener('hashchange', (event) => {
   if (consumeRevertingHash()) return;

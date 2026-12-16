@@ -37,3 +37,12 @@
   font-display: swap;
   src: url("./fonts/zen-kaku-gothic-new-700.woff2") format("woff2");
 }
+/* DSEG7 Classic, unmodified (SIL OFL, reserved name DSEG). Digits for the Eva readout.
+   License: src/fonts/OFL-DSEG.txt. Bundled so the installed app can draw it offline. */
+@font-face {
+  font-family: "DSEG7 Classic";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/DSEG7Classic-Regular.woff2") format("woff2");
+}

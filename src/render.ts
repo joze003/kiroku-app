@@ -1,3 +1,4 @@
+import { isEva } from './display';
 import { esc } from './html';
 import { formatDayHeading } from './model';
 import { stampFor, stampStyle, warekiHeading, weekdayKanji } from './present';
@@ -21,8 +22,25 @@ import { renderTimeline } from './views/timeline';
 type HeaderAction = { href: string; label: string; testId?: string };
 
 type Header =
-  | { kind: 'mast'; gearBack: string }
+  | { kind: 'mast'; gearBack: string; caption?: 'record' | 'browse' }
   | { kind: 'title'; title: string; back?: string; action?: HeaderAction; gearBack?: string; stamp?: { text: string; color: string } };
+
+const EVA_TITLE_EN: Record<string, string> = {
+  設定: 'SETTINGS',
+  ふりかえり: 'RECAP',
+  カテゴリ編集: 'CATEGORIES',
+  バックアップ: 'BACKUP',
+  ふたりで共有: 'SYNC',
+  ホーム画面に追加: 'INSTALL',
+  この端末: 'DEVICE',
+  暦: 'CALENDAR',
+  すべての記録: 'RECORDS',
+  歌いたい: 'SONGS',
+  直す: 'EDIT',
+  追加で記す: 'MORE',
+  記録する: 'RECORD',
+  招待をうける: 'JOIN',
+};
 
 const TABS: { id: TabName; href: string; label: string }[] = [
   { id: 'home', href: '/', label: TAB_LABELS.home },
@@ -59,21 +77,43 @@ function toolsHtml(gearBack: string | undefined, action?: HeaderAction): string 
   return inner ? `<div class="tools">${inner}</div>` : '';
 }
 
-function dateMast(gearBack: string): string {
+function dateMast(gearBack: string, caption: 'record' | 'browse'): string {
   const now = new Date();
-  return `<header class="mast">
-      <div class="date"><div class="m">${esc(warekiHeading(now))}</div><div class="d-row"><span class="d">${now.getDate()}</span><span class="w">${esc(weekdayKanji(now))}</span></div></div>
+  const date = `<div class="date"><div class="m">${esc(warekiHeading(now))}</div><div class="d-row"><span class="d">${now.getDate()}</span><span class="w">${esc(weekdayKanji(now))}</span></div></div>`;
+  if (!isEva()) {
+    return `<header class="mast">
+      ${date}
       ${toolsHtml(gearBack)}
+    </header>`;
+  }
+  const [ja, en] = caption === 'browse' ? ['記録閲覧', 'BROWSE'] : ['記録管制盤', 'RECORD CONTROL'];
+  return `<header class="mast eva-mast">
+      <div class="eva-mast-top">
+        <span class="eva-brand">PIPI-NOTE</span>
+        <span class="eva-kicker">${esc(ja)} // ${esc(en)}</span>
+        ${toolsHtml(gearBack)}
+      </div>
+      <div class="eva-datebox">
+        ${date}
+        <div class="eva-status"><p>STATUS: <b>READY</b></p><p class="eva-kicker">TODAY // 本日</p></div>
+      </div>
     </header>`;
 }
 
+function titleText(title: string): string {
+  if (!isEva()) return esc(title);
+  const en = EVA_TITLE_EN[title];
+  if (!en) return esc(title);
+  return `${esc(title)}<small>// ${esc(en)}</small>`;
+}
+
 function headerHtml(header: Header): string {
-  if (header.kind === 'mast') return dateMast(header.gearBack);
+  if (header.kind === 'mast') return dateMast(header.gearBack, header.caption ?? 'record');
   const back = header.back
     ? `<button type="button" class="back" data-back="${esc(header.back)}" aria-label="戻る">‹ 戻る</button>`
     : '<span class="back-spacer"></span>';
   const stamp = header.stamp ? `<span class="header-stamp"${stampStyle({ icon: '', name: '', color: header.stamp.color })}>${esc(header.stamp.text)}</span> ` : '';
-  return `<header class="bar">${back}<h1>${stamp}${esc(header.title)}</h1>${toolsHtml(header.gearBack, header.action)}</header>`;
+  return `<header class="bar">${back}<h1>${stamp}${titleText(header.title)}</h1>${toolsHtml(header.gearBack, header.action)}</header>`;
 }
 
 function tabHtml(current: TabName | null): string {
@@ -187,7 +227,7 @@ export function render(): void {
         mount(root, 'home', { kind: 'mast', gearBack: '/' }, renderHome);
         break;
       case 'view':
-        mount(root, 'view', { kind: 'mast', gearBack: '/view' }, renderBrowse);
+        mount(root, 'view', { kind: 'mast', gearBack: '/view', caption: 'browse' }, renderBrowse);
         break;
       case 'timeline':
         mount(root, 'view', {

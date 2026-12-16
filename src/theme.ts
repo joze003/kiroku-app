@@ -23,6 +23,7 @@ export function resolvedDark(choice = themeChoice()): boolean {
 export function applyTheme(choice = themeChoice()): void {
   const root = document.documentElement;
   root.dataset.theme = choice;
+  if (root.dataset.display === 'eva') return;
   const dark = resolvedDark(choice);
   const paper = dark ? PAPER.dark : PAPER.light;
   const ink = dark ? INK.dark : INK.light;

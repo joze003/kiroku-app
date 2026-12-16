@@ -88,7 +88,8 @@ function singleSeal(icon: string): string | null {
 
 export function stampFor(category: StampSource, forceSeal = false): string {
   if (forceSeal && category.stamp) return category.stamp;
-  if (!forceSeal && typeof document !== 'undefined' && document.documentElement.dataset.theme === 'icons') return category.icon.trim() || '📝';
+  const root = typeof document === 'undefined' ? null : document.documentElement;
+  if (!forceSeal && root && root.dataset.display !== 'eva' && root.dataset.theme === 'icons') return category.icon.trim() || '📝';
   if (category.stamp) return category.stamp;
   const icon = category.icon.trim();
   if (EMOJI_STAMP[icon]) return EMOJI_STAMP[icon];
