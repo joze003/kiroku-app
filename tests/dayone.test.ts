@@ -1,15 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { normalizeBackup } from '../src/backup';
 import { importAesKey } from '../src/crypto';
 import {
   DIARY_TITLE_PREFIX,
   DAYONE_SHORTCUT_NAME,
+  clearDayOneMark,
+  dayOneBulkSend,
+  dayOneBulkShortcutUrl,
   dayOneDateStamp,
   dayOnePayload,
-  dayOneSendPlan,
   dayOneShortcutUrl,
+  discardDayOneQueue,
   isDayOneCategory,
   nextDiaryTitle,
+  peekDayOneMarks,
+  rememberDayOneMarks,
   trailingTitleNumber,
 } from '../src/dayone';
 import { BUILTINS } from '../src/model';
@@ -113,32 +118,105 @@ describe('pipinote shortcut payload', () => {
   });
 });
 
-describe('bulk send plan', () => {
-  it('hands the current shortcut one record and keeps the rest pending', () => {
-    const older = entry({
-      id: 'older',
-      updatedAt: 1,
-      values: { title: 'せーくんへ日記。5210', at: '2026-12-16T22:10', body: '本' },
-    });
-    const newer = entry({
-      id: 'newer',
-      updatedAt: 2,
-      values: { title: 'せーくんへ日記。5212', at: '2026-12-17T21:05', body: '散歩' },
-    });
-    const linked = entry({
-      id: 'linked',
-      updatedAt: 3,
-      dayOneLinked: true,
-      values: { title: 'せーくんへ日記。5213', at: '2026-12-17T22:00', body: '済' },
-    });
-    const plan = dayOneSendPlan([older, newer, linked], diary, new Set(['older', 'newer', 'linked']));
-    expect(plan.next?.id).toBe('newer');
-    expect(plan.pendingIds).toEqual(['older']);
-    const url = dayOneShortcutUrl(dayOnePayload(plan.next!, diary)!);
-    const text = JSON.parse(decodeURIComponent(url.slice(url.indexOf('text=') + 5))) as { title: string };
-    expect(text.title).toBe('せーくんへ日記。5212');
-    expect(url).not.toContain('5210');
+describe('bulk send', () => {
+  const older = entry({
+    id: 'older',
+    updatedAt: 1,
+    values: { title: 'せーくんへ日記。5210', at: '2026-12-16T22:10', body: '本' },
   });
+  const newer = entry({
+    id: 'newer',
+    updatedAt: 2,
+    values: { title: 'せーくんへ日記。5212', at: '2026-12-17T21:05', body: '散歩' },
+  });
+  const linked = entry({
+    id: 'linked',
+    updatedAt: 3,
+    dayOneLinked: true,
+    values: { title: 'せーくんへ日記。5213', at: '2026-12-17T22:00', body: '済' },
+  });
+  const undated = entry({
+    id: 'undated',
+    updatedAt: 4,
+    values: { title: '日付なし', body: '本文' },
+  });
+  const other = entry({
+    id: 'other',
+    updatedAt: 5,
+    categoryId: 'cat_event',
+    values: { title: '別', at: '2026-12-18T09:00', body: '対象外' },
+  });
+
+  function textOf(url: string): unknown {
+    return JSON.parse(decodeURIComponent(url.slice(url.indexOf('text=') + 5)));
+  }
+
+  it('sends every selected record as one JSON array, newest written datetime first', () => {
+    const now = 1_700_000_000_000;
+    const plan = dayOneBulkSend([older, newer, linked, undated, other], diary, new Set(['older', 'newer', 'linked', 'undated', 'other']), now);
+    expect(plan.payloads).toEqual([
+      { title: 'せーくんへ日記。5212', date: '2026-12-17T21:05:00', body: '散歩' },
+      { title: 'せーくんへ日記。5210', date: '2026-12-16T22:10:00', body: '本' },
+    ]);
+    expect(JSON.stringify(plan.payloads)).not.toContain('\\n---\\n');
+    expect(JSON.stringify(plan.payloads)).not.toContain('# ');
+    const url = dayOneBulkShortcutUrl(plan.payloads);
+    expect(url.startsWith(`shortcuts://run-shortcut?name=${DAYONE_SHORTCUT_NAME}&input=text&text=`)).toBe(true);
+    expect(textOf(url)).toEqual(plan.payloads);
+    expect(Array.isArray(textOf(dayOneBulkShortcutUrl([plan.payloads[0]!])))).toBe(true);
+    const single = textOf(dayOneShortcutUrl(plan.payloads[0]!));
+    expect(Array.isArray(single)).toBe(false);
+    expect(single).toEqual(plan.payloads[0]);
+  });
+
+  it('marks only the records handed to the shortcut', () => {
+    const now = 1_700_000_000_000;
+    const plan = dayOneBulkSend([older, newer, linked, undated], diary, new Set(['older', 'newer', 'linked', 'undated']), now);
+    expect(plan.linked.map((item) => item.id)).toEqual(['newer', 'older']);
+    expect(plan.linked.every((item) => item.dayOneLinked === true && item.updatedAt === now)).toBe(true);
+    expect(plan.skipped.map((item) => item.id)).toEqual(['undated']);
+    expect(plan.linked.some((item) => item.id === 'undated' || item.id === 'linked')).toBe(false);
+  });
+
+  it('sends nothing when every selected record lacks a datetime', () => {
+    const plan = dayOneBulkSend([undated, linked], diary, new Set(['undated', 'linked']));
+    expect(plan.payloads).toEqual([]);
+    expect(plan.linked).toEqual([]);
+    expect(plan.skipped.map((item) => item.id)).toEqual(['undated']);
+  });
+
+  it('keeps every handed record marked if the shortcut interrupts the save', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value);
+      },
+      removeItem: (key: string) => {
+        store.delete(key);
+      },
+    });
+    const plan = dayOneBulkSend([older, newer, undated], diary, new Set(['older', 'newer', 'undated']), 50);
+    store.set('hibi-dayone-queue', JSON.stringify({ categoryId: diary.id, pendingIds: ['older'] }));
+    rememberDayOneMarks(plan.linked);
+    discardDayOneQueue();
+    expect(store.has('hibi-dayone-queue')).toBe(false);
+    expect(peekDayOneMarks().map((item) => item.id)).toEqual(['newer', 'older']);
+    expect(peekDayOneMarks().every((item) => item.dayOneLinked === true)).toBe(true);
+    expect(peekDayOneMarks().some((item) => item.id === 'undated')).toBe(false);
+    clearDayOneMark('newer');
+    expect(peekDayOneMarks().map((item) => item.id)).toEqual(['older']);
+    store.set('hibi-dayone-mark', JSON.stringify(older));
+    expect(peekDayOneMarks().map((item) => item.id)).toEqual(['older']);
+    clearDayOneMark('missing');
+    expect(peekDayOneMarks().map((item) => item.id)).toEqual(['older']);
+    clearDayOneMark('older');
+    expect(peekDayOneMarks()).toEqual([]);
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe('day one link state', () => {

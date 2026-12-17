@@ -120,9 +120,22 @@ export function dayOnePayload(entry: Entry, category: Category): DayOnePayload |
   return { title, date, body };
 }
 
+function shortcutUrl(json: string): string {
+  return `shortcuts://run-shortcut?name=${DAYONE_SHORTCUT_NAME}&input=text&text=${encodeURIComponent(json)}`;
+}
+
+/** One JSON object. The edit screen keeps this shape so the installed shortcut still accepts a single send. */
 export function dayOneShortcutUrl(payload: DayOnePayload): string {
-  const text = encodeURIComponent(JSON.stringify({ title: payload.title, date: payload.date, body: payload.body }));
-  return `shortcuts://run-shortcut?name=${DAYONE_SHORTCUT_NAME}&input=text&text=${text}`;
+  return shortcutUrl(JSON.stringify({ title: payload.title, date: payload.date, body: payload.body }));
+}
+
+/**
+ * One JSON array, in the order given. A single selected record is still an array.
+ * The shortcut adds the heading and the rule for each item.
+ */
+export function dayOneBulkShortcutUrl(payloads: readonly DayOnePayload[]): string {
+  const rows = payloads.map((payload) => ({ title: payload.title, date: payload.date, body: payload.body }));
+  return shortcutUrl(JSON.stringify(rows));
 }
 
 /** Opens the shortcut in the same turn as the tap. An await before this drops the iOS gesture. */
@@ -144,27 +157,42 @@ export function dayOneStatusHtml(linked: boolean): string {
   return `<div class="dayone-status" data-testid="dayone-status">${dayOneBadgeHtml(false)}<p class="dayone-note">まだDay Oneに送っていないよ</p></div>`;
 }
 
-export interface DayOneSendPlan {
-  next: Entry | null;
-  pendingIds: string[];
+export interface DayOneBulkSend {
+  /** Newest written datetime first. Only records the shortcut will receive. */
+  payloads: DayOnePayload[];
+  /** Same records as payloads, already flagged 連携済み. Skipped rows are not here. */
+  linked: Entry[];
+  /** Selected unlinked records that have no written datetime. */
+  skipped: Entry[];
 }
 
 /**
- * One record for this tap, in the order shown on screen (newest written datetime first).
- * The rest stay pending. Linked rows are not included. Nothing is dropped.
+ * Every selected unlinked record that has a written datetime, in the order shown
+ * on screen (newest written datetime first). A row with no datetime is skipped.
+ * Already linked rows are left out. Nothing else is dropped.
  */
-export function dayOneSendPlan(entries: Entry[], category: Category, selectedIds: ReadonlySet<string>): DayOneSendPlan {
+export function dayOneBulkSend(
+  entries: Entry[],
+  category: Category,
+  selectedIds: ReadonlySet<string>,
+  now = Date.now(),
+): DayOneBulkSend {
   const chosen = entries.filter(
     (entry) => entry.categoryId === category.id && selectedIds.has(entry.id) && entry.dayOneLinked !== true,
   );
-  const ordered = sortedEntries([category], chosen);
-  const next = ordered[0] ?? null;
-  return { next, pendingIds: ordered.slice(1).map((entry) => entry.id) };
-}
-
-export interface DayOneQueue {
-  categoryId: string;
-  pendingIds: string[];
+  const payloads: DayOnePayload[] = [];
+  const linked: Entry[] = [];
+  const skipped: Entry[] = [];
+  for (const entry of sortedEntries([category], chosen)) {
+    const payload = dayOnePayload(entry, category);
+    if (!payload) {
+      skipped.push(entry);
+      continue;
+    }
+    payloads.push(payload);
+    linked.push({ ...entry, updatedAt: now, dayOneLinked: true, values: { ...entry.values } });
+  }
+  return { payloads, linked, skipped };
 }
 
 function storage(): Storage | null {
@@ -176,70 +204,64 @@ function storage(): Storage | null {
   }
 }
 
-export function readDayOneQueue(): DayOneQueue | null {
-  const store = storage();
-  if (!store) return null;
-  try {
-    const raw = store.getItem(QUEUE_KEY);
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return null;
-    const row = parsed as { categoryId?: unknown; pendingIds?: unknown };
-    if (typeof row.categoryId !== 'string' || !Array.isArray(row.pendingIds)) return null;
-    const pendingIds = row.pendingIds.filter((id): id is string => typeof id === 'string' && id.length > 0);
-    if (!pendingIds.length) return null;
-    return { categoryId: row.categoryId, pendingIds };
-  } catch {
-    return null;
-  }
-}
-
-export function writeDayOneQueue(queue: DayOneQueue | null): void {
+/** Drop a leftover one-at-a-time queue. Bulk send no longer reads it. */
+export function discardDayOneQueue(): void {
   const store = storage();
   if (!store) return;
   try {
-    if (!queue || !queue.pendingIds.length) store.removeItem(QUEUE_KEY);
-    else store.setItem(QUEUE_KEY, JSON.stringify(queue));
+    store.removeItem(QUEUE_KEY);
   } catch {
-    /* the current record can still open the shortcut */
+    /* a leftover queue is ignored */
   }
 }
 
-export function rememberDayOneMark(entry: Entry): void {
+function markFromUnknown(parsed: unknown): Entry | null {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const row = parsed as Partial<Entry>;
+  if (typeof row.id !== 'string' || typeof row.categoryId !== 'string') return null;
+  if (!row.values || typeof row.values !== 'object') return null;
+  return {
+    id: row.id,
+    categoryId: row.categoryId,
+    createdAt: typeof row.createdAt === 'number' ? row.createdAt : Date.now(),
+    updatedAt: typeof row.updatedAt === 'number' ? row.updatedAt : Date.now(),
+    pinned: !!row.pinned,
+    completed: row.completed === true || undefined,
+    dayOneLinked: true,
+    values: row.values,
+    authorId: typeof row.authorId === 'string' ? row.authorId : undefined,
+    authorName: typeof row.authorName === 'string' ? row.authorName : undefined,
+  };
+}
+
+/** Remember every record handed to the shortcut, so a save interrupted by the shortcut can finish later. */
+export function rememberDayOneMarks(entries: readonly Entry[]): void {
   const store = storage();
   if (!store) return;
   try {
-    store.setItem(MARK_KEY, JSON.stringify(entry));
+    if (!entries.length) store.removeItem(MARK_KEY);
+    else store.setItem(MARK_KEY, JSON.stringify(entries));
   } catch {
     /* IndexedDB is still asked to save the flag */
   }
 }
 
-export function peekDayOneMark(): Entry | null {
+export function rememberDayOneMark(entry: Entry): void {
+  rememberDayOneMarks([entry]);
+}
+
+/** Pending marks. A single object left by an older send is still read. */
+export function peekDayOneMarks(): Entry[] {
   const store = storage();
-  if (!store) return null;
+  if (!store) return [];
   try {
     const raw = store.getItem(MARK_KEY);
-    if (!raw) return null;
+    if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return null;
-    const row = parsed as Partial<Entry>;
-    if (typeof row.id !== 'string' || typeof row.categoryId !== 'string') return null;
-    if (!row.values || typeof row.values !== 'object') return null;
-    return {
-      id: row.id,
-      categoryId: row.categoryId,
-      createdAt: typeof row.createdAt === 'number' ? row.createdAt : Date.now(),
-      updatedAt: typeof row.updatedAt === 'number' ? row.updatedAt : Date.now(),
-      pinned: !!row.pinned,
-      completed: row.completed === true || undefined,
-      dayOneLinked: true,
-      values: row.values,
-      authorId: typeof row.authorId === 'string' ? row.authorId : undefined,
-      authorName: typeof row.authorName === 'string' ? row.authorName : undefined,
-    };
+    const rows = Array.isArray(parsed) ? parsed : [parsed];
+    return rows.map(markFromUnknown).filter((entry): entry is Entry => entry !== null);
   } catch {
-    return null;
+    return [];
   }
 }
 
@@ -247,11 +269,13 @@ export function clearDayOneMark(id?: string): void {
   const store = storage();
   if (!store) return;
   try {
-    if (id) {
-      const pending = peekDayOneMark();
-      if (pending && pending.id !== id) return;
+    if (!id) {
+      store.removeItem(MARK_KEY);
+      return;
     }
-    store.removeItem(MARK_KEY);
+    const rest = peekDayOneMarks().filter((entry) => entry.id !== id);
+    if (!rest.length) store.removeItem(MARK_KEY);
+    else store.setItem(MARK_KEY, JSON.stringify(rest));
   } catch {
     /* leaving the mark only retries the same save */
   }
