@@ -468,6 +468,9 @@ html[data-theme="icons"] .c { font-family: var(--gothic); font-size: 19px; line-
 .dayone-tools .btn { flex: none; min-height: 34px; padding: 0 12px; }
 .dayone-count, .dayone-selected { color: var(--ink-2); font-size: 13px; white-space: nowrap; }
 .dayone-hint { margin: 4px 0 8px; color: var(--ink-3); font-size: 12px; }
+.dayone-download { margin: 0 0 10px; text-align: left; }
+.dayone-download-link { color: var(--ink-3); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
+.dayone-download-note { margin: 2px 0 0; color: var(--ink-3); font-size: 12px; line-height: 1.45; }
 .dayone-status { display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 2px 0 10px; margin-bottom: 4px; border-bottom: 1px solid var(--rule); }
 .dayone-status .text-btn { width: auto; min-height: 32px; padding: 0; }
 .dayone-note { margin: 0; color: var(--ink-2); font-size: 13px; }

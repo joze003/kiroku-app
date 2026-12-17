@@ -5,9 +5,12 @@ import {
   DIARY_TITLE_PREFIX,
   DAYONE_SHORTCUT_NAME,
   clearDayOneMark,
+  DAYONE_SHORTCUT_DOWNLOAD_NOTE,
   dayOneBulkSend,
   dayOneBulkShortcutUrl,
   dayOneDateStamp,
+  dayOneShortcutDownloadHtml,
+  dayOneShortcutFileUrl,
   dayOnePayload,
   dayOneShortcutUrl,
   discardDayOneQueue,
@@ -115,6 +118,19 @@ describe('pipinote shortcut payload', () => {
 
   it('refuses a record with no written datetime', () => {
     expect(dayOnePayload(entry({ id: 'x', updatedAt: 1, values: { title: 'せーくんへ日記。1', body: '本文' } }), diary)).toBeNull();
+  });
+});
+
+describe('shortcut file download', () => {
+  it('points at pipinote.shortcut under the pages base path', () => {
+    expect(dayOneShortcutFileUrl('/kiroku-app/')).toBe('/kiroku-app/pipinote.shortcut');
+    expect(dayOneShortcutFileUrl('/kiroku-app')).toBe('/kiroku-app/pipinote.shortcut');
+    expect(dayOneShortcutFileUrl('/')).toBe('/pipinote.shortcut');
+    const html = dayOneShortcutDownloadHtml('/kiroku-app/');
+    expect(html).toContain('href="/kiroku-app/pipinote.shortcut"');
+    expect(html).toContain('pipinoteショートカットをダウンロード');
+    expect(html).toContain(DAYONE_SHORTCUT_DOWNLOAD_NOTE);
+    expect(html).not.toContain('class="btn');
   });
 });
 

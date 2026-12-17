@@ -3,6 +3,7 @@ import {
   dayOneBadgeHtml,
   dayOneBulkSend,
   dayOneBulkShortcutUrl,
+  dayOneShortcutDownloadHtml,
   discardDayOneQueue,
   openDayOneShortcut,
   rememberDayOneMarks,
@@ -70,6 +71,7 @@ export function renderDayOneBulk(root: HTMLElement, categoryId: string): void {
       <span class="dayone-count" data-testid="dayone-unlinked-count">未連携 ${unlinked.length}件</span>
     </div>
     <p class="dayone-hint" aria-live="polite">${esc(pendingNotice || BULK_HINT)}</p>
+    ${dayOneShortcutDownloadHtml()}
     ${list}
     <div class="entry-actions dayone-sendbar">
       <div class="entry-actions-row">

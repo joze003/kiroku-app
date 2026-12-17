@@ -1,3 +1,4 @@
+import { esc } from './html';
 import { sortedEntries } from './model';
 import type { Category, Entry, FieldDef } from './types';
 
@@ -136,6 +137,23 @@ export function dayOneShortcutUrl(payload: DayOnePayload): string {
 export function dayOneBulkShortcutUrl(payloads: readonly DayOnePayload[]): string {
   const rows = payloads.map((payload) => ({ title: payload.title, date: payload.date, body: payload.body }));
   return shortcutUrl(JSON.stringify(rows));
+}
+
+export const DAYONE_SHORTCUT_DOWNLOAD_LABEL = 'pipinoteショートカットをダウンロード';
+
+export const DAYONE_SHORTCUT_DOWNLOAD_NOTE =
+  '古い pipinote があるときは消してから追加してね。名前が pipinote 2 になったら pipinote に直してね。';
+
+/** Path of the signed shortcut. BASE_URL keeps the link working under /kiroku-app/. */
+export function dayOneShortcutFileUrl(base = import.meta.env.BASE_URL || '/'): string {
+  const root = base.endsWith('/') ? base : `${base}/`;
+  return `${root}pipinote.shortcut`;
+}
+
+/** A quiet link. The send button stays the primary action. */
+export function dayOneShortcutDownloadHtml(base = import.meta.env.BASE_URL || '/'): string {
+  const href = esc(dayOneShortcutFileUrl(base));
+  return `<div class="dayone-download"><a class="dayone-download-link" data-testid="dayone-shortcut-download" href="${href}">${esc(DAYONE_SHORTCUT_DOWNLOAD_LABEL)}</a><p class="dayone-download-note">${esc(DAYONE_SHORTCUT_DOWNLOAD_NOTE)}</p></div>`;
 }
 
 /** Opens the shortcut in the same turn as the tap. An await before this drops the iOS gesture. */
