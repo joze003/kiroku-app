@@ -1,3 +1,4 @@
+import { linkedFlag } from '../dayone';
 import type { Account, Category, Entry, FieldDef, FieldType, Value } from '../types';
 import { openSyncPayload, sealSyncPayload } from './crypto';
 import { mergeHousehold } from './merge';
@@ -106,6 +107,7 @@ function entryFromPayload(value: Entry, id: string, updatedAt: number): Entry | 
     updatedAt,
     pinned: !!value.pinned,
     completed: value.completed === true || undefined,
+    dayOneLinked: linkedFlag(value.dayOneLinked),
     values,
     authorId: typeof value.authorId === 'string' ? value.authorId.slice(0, 80) : undefined,
     authorName: authorName || undefined,

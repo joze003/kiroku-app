@@ -1,3 +1,4 @@
+import { isDayOneCategory } from './dayone';
 import { isEva } from './display';
 import { esc } from './html';
 import { formatDayHeading } from './model';
@@ -8,6 +9,7 @@ import { renderBackup } from './views/backup-view';
 import { renderCalendar, renderDay } from './views/calendar';
 import { CATEGORIES_TITLE, renderCategories, renderCategoryEdit } from './views/categories';
 import { renderCategory, renderWant } from './views/category';
+import { renderDayOneBulk } from './views/dayone-bulk';
 import { renderForm } from './views/form';
 import { renderBrowse } from './views/browse';
 import { renderHome } from './views/home';
@@ -25,7 +27,7 @@ type HeaderAction = { href: string; label: string; testId?: string };
 
 type Header =
   | { kind: 'mast'; gearBack: string; caption?: 'record' | 'browse' }
-  | { kind: 'title'; title: string; back?: string; action?: HeaderAction; gearBack?: string; stamp?: { text: string; color: string } };
+  | { kind: 'title'; title: string; back?: string; backLabel?: string; action?: HeaderAction; gearBack?: string; stamp?: { text: string; color: string } };
 
 const EVA_TITLE_EN: Record<string, string> = {
   設定: 'SETTINGS',
@@ -58,6 +60,11 @@ function resolve(route: Route): Route {
   if (route.name === 'entry-new' && !app.categories.some((category) => category.id === route.categoryId)) return { name: 'home' };
   if (route.name === 'category-edit' && route.id !== 'new' && !app.categories.some((category) => category.id === route.id)) return { name: 'categories' };
   if (route.name === 'entry-edit' && !app.entries.some((entry) => entry.id === route.id)) return { name: 'home' };
+  if (route.name === 'dayone-send') {
+    const category = app.categories.find((item) => item.id === route.categoryId);
+    if (!category) return { name: 'home' };
+    if (!isDayOneCategory(category)) return { name: 'category', id: category.id };
+  }
   return route;
 }
 
@@ -113,8 +120,9 @@ function titleText(title: string): string {
 
 function headerHtml(header: Header): string {
   if (header.kind === 'mast') return dateMast(header.gearBack, header.caption ?? 'record');
+  const backLabel = header.backLabel || '戻る';
   const back = header.back
-    ? `<button type="button" class="back" data-back="${esc(header.back)}" aria-label="戻る">‹ 戻る</button>`
+    ? `<button type="button" class="back" data-back="${esc(header.back)}" aria-label="${esc(backLabel)}">‹ ${esc(backLabel)}</button>`
     : '<span class="back-spacer"></span>';
   const stamp = header.stamp ? `<span class="header-stamp"${stampStyle({ icon: '', name: '', color: header.stamp.color })}>${esc(header.stamp.text)}</span> ` : '';
   return `<header class="bar">${back}<h1>${stamp}${titleText(header.title)}</h1>${toolsHtml(header.gearBack, header.action)}</header>`;
@@ -268,6 +276,11 @@ export function render(): void {
       case 'entry-edit':
         mount(root, null, { kind: 'title', title: route.continueAfterSave ? '追加で記す' : '直す', back: backForEntry(route.id) }, (body) =>
           renderForm(body, { entryId: route.id, continueAfterSave: route.continueAfterSave }),
+        );
+        break;
+      case 'dayone-send':
+        mount(root, 'view', { kind: 'title', title: 'まとめて送る', back: `/c/${route.categoryId}`, backLabel: 'やめる' }, (body) =>
+          renderDayOneBulk(body, route.categoryId),
         );
         break;
       case 'want':

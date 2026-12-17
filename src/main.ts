@@ -2,7 +2,7 @@ import { bindAppUpdate } from './app-update';
 import { bindInstallPrompt } from './pwa';
 import { render } from './render';
 import { confirmLeave, consumeRevertingHash, formIsDirty, revertHash } from './router';
-import { bindGuards, boot, subscribe } from './state';
+import { bindGuards, boot, resumeDayOneMark, subscribe } from './state';
 import { bindSyncLifecycle } from './sync/controller';
 import { applyDisplay, subscribeDisplay } from './display';
 import { applyTheme } from './theme';
@@ -42,6 +42,12 @@ window.addEventListener('hashchange', (event) => {
 
 void boot().then(() => render());
 bindAppUpdate();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') void resumeDayOneMark();
+});
+window.addEventListener('pageshow', () => {
+  void resumeDayOneMark();
+});
 
 function previousHash(url: string): string {
   try {

@@ -1,4 +1,5 @@
 import { openBackup, sealBackup } from './backup';
+import { clearDayOneMark, isDayOneCategory, peekDayOneMark } from './dayone';
 import * as db from './db';
 import { BUILTINS } from './model';
 import { createDeviceKey, deviceKeyFromB64, isLegacyPinSettings, isOpenSettings, migrateVault } from './open-vault';
@@ -95,8 +96,26 @@ export async function boot(): Promise<void> {
   }
 }
 
+const DAYONE_ENSURED_KEY = 'dayone-ensured';
+
+/** Add 日記 once for notebooks that were created before the Day One category existed. */
+async function ensureDayOneCategory(): Promise<void> {
+  const stored = await db.listCategories();
+  if (stored.some((row) => row.builtin === 'dayone' || row.id === 'cat_diary')) {
+    await db.kvSet(DAYONE_ENSURED_KEY, true);
+    return;
+  }
+  if (await db.kvGet<boolean>(DAYONE_ENSURED_KEY)) return;
+  const seed = structuredClone(BUILTINS.find((item) => item.builtin === 'dayone'));
+  if (!seed) return;
+  seed.updatedAt = 0;
+  await db.putCategory(categoryToStored(seed));
+  await db.kvSet(DAYONE_ENSURED_KEY, true);
+}
+
 export async function reload(): Promise<void> {
   await migrateLegacyAccounts();
+  await ensureDayOneCategory();
   const [storedCategories, storedEntries] = await Promise.all([db.listCategories(), db.listEntries()]);
   app.secretCategoryCount = storedCategories.filter((category) => category.secret).length;
   app.secretEntryCount = storedEntries.filter((entry) => entry.secret).length;
@@ -201,6 +220,11 @@ async function enterApp(settings: Settings, key: CryptoKey): Promise<void> {
   }
   try {
     await reload();
+  } catch (error) {
+    console.error(error);
+  }
+  try {
+    await resumeDayOneMark();
   } catch (error) {
     console.error(error);
   }
@@ -510,6 +534,13 @@ export async function commitImport(data: BackupPlain): Promise<void> {
     settings.seeded = true;
     const categories = [...data.categories];
     const entries = [...data.entries];
+    if (!categories.some((category) => category.builtin === 'dayone' || category.id === 'cat_diary')) {
+      const seed = structuredClone(BUILTINS.find((item) => item.builtin === 'dayone'));
+      if (seed) {
+        seed.updatedAt = 0;
+        categories.push(seed);
+      }
+    }
     if (data.accounts?.length) {
       let accountCategory = categories.find((category) => category.id === 'cat_accounts');
       if (!accountCategory) {
@@ -571,6 +602,29 @@ bindSyncRefresh(async () => {
   await reload();
   emit();
 });
+
+let applyingDayOneMark = false;
+
+/** Finish a Day One link that was interrupted when the shortcut took the screen. */
+export async function resumeDayOneMark(): Promise<void> {
+  if (!app.unlocked || applyingDayOneMark) return;
+  const pending = peekDayOneMark();
+  if (!pending) return;
+  const category = app.categories.find((item) => item.id === pending.categoryId);
+  if (!category || !isDayOneCategory(category)) {
+    clearDayOneMark();
+    return;
+  }
+  applyingDayOneMark = true;
+  try {
+    await saveEntry({ ...pending, dayOneLinked: true, values: { ...pending.values } });
+    clearDayOneMark(pending.id);
+  } catch (error) {
+    console.error(error);
+  } finally {
+    applyingDayOneMark = false;
+  }
+}
 
 async function rememberPersist(): Promise<void> {
   try {

@@ -1,4 +1,5 @@
 import { decryptJson, encryptJson } from './crypto';
+import { linkedFlag } from './dayone';
 import { normalizeStamp, resolveCategorySharing } from './model';
 import type { Account, Category, Entry, FieldDef, StoredAccount, StoredCategory, StoredEntry } from './types';
 
@@ -20,6 +21,7 @@ interface SecretEntryPayload {
   values: Record<string, Entry['values'][string]>;
   authorId?: string;
   authorName?: string;
+  dayOneLinked?: boolean;
 }
 
 function sharingOf(stored: {
@@ -126,6 +128,7 @@ export function entryToStored(entry: Entry): StoredEntry {
     authorId: entry.authorId,
     authorName: entry.authorName,
     completed: entry.completed === true || undefined,
+    dayOneLinked: linkedFlag(entry.dayOneLinked),
   };
 }
 
@@ -138,6 +141,7 @@ export async function encryptEntry(entry: Entry, key: CryptoKey): Promise<Stored
     values: entry.values,
     authorId: entry.authorId,
     authorName: entry.authorName,
+    dayOneLinked: linkedFlag(entry.dayOneLinked),
   };
   const sealed = await encryptJson(payload, key);
   return {
@@ -163,6 +167,7 @@ export async function decryptEntry(stored: StoredEntry, key: CryptoKey | null): 
       values: stored.values ?? {},
       authorId: stored.authorId,
       authorName: stored.authorName,
+      dayOneLinked: linkedFlag(stored.dayOneLinked),
     };
   }
   if (!key || !stored.iv || !stored.ct) throw new Error('locked');
@@ -177,6 +182,7 @@ export async function decryptEntry(stored: StoredEntry, key: CryptoKey | null): 
     values: payload.values ?? {},
     authorId: payload.authorId,
     authorName: payload.authorName,
+    dayOneLinked: linkedFlag(payload.dayOneLinked),
   };
 }
 

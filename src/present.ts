@@ -78,6 +78,7 @@ const BUILTIN_STAMP: Record<string, string> = {
   karaoke: '歌',
   event: '催',
   night: '夜',
+  dayone: '日',
 };
 
 function singleSeal(icon: string): string | null {

@@ -1,3 +1,4 @@
+import { isDayOneCategory } from './dayone';
 import { occurredAt, pad } from './model';
 import type { Category, Entry, Value } from './types';
 
@@ -43,7 +44,7 @@ export function recordsCsv(categories: Category[], entries: Entry[]): string {
         return [
           category.name,
           formatCsvTimestamp(occurredAt(entry, category)),
-          category.history ? (entry.completed ? '完了' : '未完了') : '',
+          category.history ? (entry.completed ? '完了' : '未完了') : isDayOneCategory(category) ? (entry.dayOneLinked === true ? '連携済み' : '未連携') : '',
           ...fields.map((field) => field.categoryId === category.id ? valueText(entry.values[field.fieldId]) : ''),
         ];
       }),

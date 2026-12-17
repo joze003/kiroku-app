@@ -1,3 +1,4 @@
+import { dayOneBadgeHtml, isDayOneCategory } from './dayone';
 import { esc, linkify } from './html';
 import { entrySubtitle, entryTitle, formatTime, isPasswordField, occurredAt, relativeDayHeading, type DayGroup } from './model';
 import { stampFor, stampStyle, stampTone } from './present';
@@ -80,7 +81,7 @@ function textCopyButtons(entry: Entry, category: Category): string {
     .join('');
 }
 
-function rowHtml(entry: Entry, category: Category): string {
+function rowHtml(entry: Entry, category: Category, showDayOne: boolean): string {
   const when = occurredAt(entry, category);
   const figure = figureOf(entry, category);
   const meta = metaLine(entry, category, figure);
@@ -89,7 +90,10 @@ function rowHtml(entry: Entry, category: Category): string {
   const who = authorName && authorName !== 'なまえ' ? `<span class="card-who">${esc(authorName)}</span>` : '';
   const value = figure ? `${esc(figure.num)}${figure.unit ? `<small>${esc(figure.unit)}</small>` : ''}` : '';
   const copyButtons = textCopyButtons(entry, category);
-  return `<li class="ruled-row swipe-row ${category.secret ? 'is-secret' : ''} ${category.history ? 'has-history' : ''}">
+  const dayOne = showDayOne && isDayOneCategory(category);
+  const copies = copyButtons ? `<span class="text-copy-list">${copyButtons}</span>` : '';
+  const side = dayOne ? `<span class="entry-side">${dayOneBadgeHtml(entry.dayOneLinked === true)}${copies}</span>` : copies;
+  return `<li class="ruled-row swipe-row ${category.secret ? 'is-secret' : ''} ${category.history ? 'has-history' : ''} ${dayOne ? 'has-dayone' : ''}">
     <div class="entry-front">
       <div class="ruled-main" role="button" tabindex="0" data-entry="${esc(entry.id)}" aria-label="${esc(entryTitle(entry, category))}">
         <span class="t">${esc(formatTime(when))}</span>
@@ -98,13 +102,13 @@ function rowHtml(entry: Entry, category: Category): string {
         <span class="v">${value}</span>
       </div>
       ${passwordButtons(entry, category)}
-      ${copyButtons ? `<span class="text-copy-list">${copyButtons}</span>` : ''}
+      ${side}
       ${category.history ? `<button type="button" class="history-btn" data-complete="${esc(entry.id)}" aria-pressed="${entry.completed ? 'true' : 'false'}" aria-label="${entry.completed ? '未完了にする' : '完了にする'}">${entry.completed ? '完了' : '未完'}</button>` : ''}
     </div>
   </li>`;
 }
 
-export function renderEntryList(container: HTMLElement, entries: Entry[], categories: Category[], empty: string): void {
+export function renderEntryList(container: HTMLElement, entries: Entry[], categories: Category[], empty: string, showDayOne = false): void {
   if (!entries.length) {
     container.innerHTML = `<div class="empty"><p>${esc(empty)}</p></div>`;
     return;
@@ -113,7 +117,7 @@ export function renderEntryList(container: HTMLElement, entries: Entry[], catego
   container.innerHTML = `<ul class="ruled">${entries
     .map((entry) => {
       const category = byId.get(entry.categoryId);
-      return category ? rowHtml(entry, category) : '';
+      return category ? rowHtml(entry, category, showDayOne) : '';
     })
     .join('')}</ul>`;
   container.querySelectorAll<HTMLElement>('[data-entry]').forEach((button) => {
@@ -234,7 +238,7 @@ export function renderEntryList(container: HTMLElement, entries: Entry[], catego
   });
 }
 
-export function renderDayGroups(container: HTMLElement, groups: DayGroup[], categories: Category[], empty: string, now = Date.now()): void {
+export function renderDayGroups(container: HTMLElement, groups: DayGroup[], categories: Category[], empty: string, now = Date.now(), showDayOne = false): void {
   if (!groups.length) {
     container.innerHTML = `<div class="empty"><p>${esc(empty)}</p></div>`;
     return;
@@ -248,6 +252,6 @@ export function renderDayGroups(container: HTMLElement, groups: DayGroup[], cate
   for (const group of groups) {
     const host = container.querySelector<HTMLElement>(`[data-day="${CSS.escape(group.key)}"]`);
     if (!host) continue;
-    renderEntryList(host, group.entries, categories, '');
+    renderEntryList(host, group.entries, categories, '', showDayOne);
   }
 }

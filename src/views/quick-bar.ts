@@ -1,3 +1,4 @@
+import { isDayOneCategory, nextDiaryTitle } from '../dayone';
 import { isEva } from '../display';
 import { quickField } from '../entry-plan';
 import { esc, uid } from '../html';
@@ -27,6 +28,7 @@ export function mountQuickEntry(host: HTMLElement): void {
     const category = categories.find((item) => item.id === categoryId);
     if (!category) return;
     const input = form.querySelector<HTMLInputElement | HTMLTextAreaElement>('[data-quick-input]');
+    if (isDayOneCategory(category) && input && !input.value.trim()) input.value = nextDiaryTitle(app.entries, category);
     const selected = form.querySelector<HTMLInputElement>('[data-quick-selected]');
     const error = form.querySelector<HTMLElement>('[data-quick-error]');
     const button = form.querySelector<HTMLButtonElement>('[data-quick-save]');
