@@ -115,6 +115,22 @@ export const BUILTINS: Category[] = [
     ],
   },
   {
+    id: 'cat_diary',
+    builtin: 'dayone',
+    name: '日記',
+    icon: '日',
+    stamp: '日',
+    color: '#D4A373',
+    secret: false,
+    sharing: 'shared',
+    sort: 35,
+    fields: [
+      { id: 'title', label: '題名', type: 'text', required: true, quick: true, placeholder: 'せーくんへ日記。' },
+      { id: 'at', label: '日時', type: 'date', withTime: true },
+      { id: 'body', label: '内容', type: 'text', placeholder: '今日あったこと' },
+    ],
+  },
+  {
     id: 'cat_night',
     builtin: 'night',
     name: '夜の記録',

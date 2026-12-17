@@ -40,6 +40,11 @@ export interface Entry {
   authorId?: string;
   authorName?: string;
   completed?: boolean;
+  /**
+   * Day One diary only. True after the record was handed to the pipinote shortcut.
+   * False when the person put it back to 未連携. Absent on every other category.
+   */
+  dayOneLinked?: boolean;
 }
 
 export interface StoredCategory {
@@ -70,6 +75,7 @@ export interface StoredEntry {
   authorId?: string;
   authorName?: string;
   completed?: boolean;
+  dayOneLinked?: boolean;
   iv?: string;
   ct?: string;
 }

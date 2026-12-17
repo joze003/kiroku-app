@@ -1,5 +1,16 @@
 import { confirmDialog } from '../dialog';
 import { confirmDeleteEntry } from '../delete-entry';
+import {
+  clearDayOneMark,
+  dayOnePayload,
+  dayOneShortcutUrl,
+  dayOneStatusHtml,
+  diaryTitleField,
+  isDayOneCategory,
+  nextDiaryTitle,
+  openDayOneShortcut,
+  rememberDayOneMark,
+} from '../dayone';
 import { focusField } from '../entry-plan';
 import { esc, uid } from '../html';
 import { nowLocalDatetime, selectChoices, todayISO } from '../model';
@@ -8,12 +19,15 @@ import { app, saveCategory, saveEntry, takePrefill } from '../state';
 import { toast } from '../toast';
 import type { Category, Entry, FieldDef, Value } from '../types';
 
-/** Left thumb reaches 記す. The continuation action stays on the right. */
-export function entryActionsHtml(editing: boolean, continueAfterSave = false): string {
+/** Left thumb reaches the primary action. 記す stays left, except when Day One send takes that side. */
+export function entryActionsHtml(editing: boolean, continueAfterSave = false, dayOne = false): string {
+  const send = editing && dayOne && !continueAfterSave
+    ? '<button type="button" class="btn ghost" data-testid="dayone-send">Day Oneに送る</button>'
+    : '';
   const again = !editing || continueAfterSave
     ? '<button type="button" class="btn ghost" data-testid="save-continue">連続で記す</button>'
     : '';
-  return `<div class="entry-actions"><p class="pin-error" data-form-error></p><div class="entry-actions-row"><button type="submit" class="btn" data-testid="save-entry" form="entry-form">記す</button>${again}</div></div>`;
+  return `<div class="entry-actions"><p class="pin-error" data-form-error></p><div class="entry-actions-row">${send}<button type="submit" class="btn" data-testid="save-entry" form="entry-form">記す</button>${again}</div></div>`;
 }
 
 export function renderForm(root: HTMLElement, mode: { categoryId?: string; entryId?: string; continueAfterSave?: boolean }): void {
@@ -31,13 +45,19 @@ export function renderForm(root: HTMLElement, mode: { categoryId?: string; entry
     for (const field of category.fields) {
       if (field.type === 'date' && !initial[field.id]) initial[field.id] = field.withTime ? nowLocalDatetime() : todayISO();
     }
+    if (isDayOneCategory(category)) {
+      const title = diaryTitleField(category);
+      if (title && (initial[title.id] === undefined || initial[title.id] === '')) initial[title.id] = nextDiaryTitle(app.entries, category);
+    }
   }
   const focusId = existing ? undefined : focusField(category, initial)?.id;
+  const dayOne = isDayOneCategory(category);
   root.innerHTML = `<form id="entry-form" class="entry-form record-form slip" data-testid="entry-form">
     ${existing?.authorName && existing.authorName.trim() !== 'なまえ' ? `<p class="hint" data-testid="entry-author">${esc(existing.authorName)} の記録</p>` : ''}
+    ${existing && dayOne ? dayOneStatusHtml(existing.dayOneLinked === true) : ''}
     ${categoryDraft.fields.map((field) => fieldBlock(field, initial[field.id], selectChoices(field, app.entries.filter((entry) => entry.categoryId === category.id)), focusId === field.id)).join('')}
     ${existing ? '<button type="button" class="text-btn danger-text" data-testid="delete-entry">この記録をけす</button>' : ''}
-    ${entryActionsHtml(!!existing, mode.continueAfterSave)}
+    ${entryActionsHtml(!!existing, mode.continueAfterSave, dayOne)}
   </form>`;
   bind(root, categoryDraft, existing ?? null, !!mode.continueAfterSave);
   if (!existing) focusEntry(root, categoryDraft, initial);
@@ -227,6 +247,44 @@ function bind(root: HTMLElement, category: Category, existing: Entry | null, con
       ignoreDirty = true;
     });
   });
+  root.querySelector('[data-testid="dayone-send"]')?.addEventListener('click', () => {
+    if (!currentEntry) return;
+    const built = entryFromForm(root, category, currentEntry, true);
+    if (!built) return;
+    const payload = dayOnePayload(built, category);
+    const error = surface(root).querySelector<HTMLElement>('[data-form-error]');
+    if (!payload) {
+      if (error) error.textContent = '日時を入れてから送ってね';
+      return;
+    }
+    ignoreDirty = true;
+    rememberDayOneMark(built);
+    if (optionsChanged) void saveCategory(category);
+    void saveEntry(built).then(
+      () => clearDayOneMark(built.id),
+      (saveError: unknown) => {
+        console.error(saveError);
+        toast('連携済みにできなかった');
+      },
+    );
+    openDayOneShortcut(dayOneShortcutUrl(payload));
+  });
+  root.querySelector('[data-testid="dayone-unlink"]')?.addEventListener('click', () => {
+    if (!currentEntry) return;
+    const built = entryFromForm(root, category, currentEntry, false);
+    if (!built) return;
+    ignoreDirty = true;
+    const buttons = [...surface(root).querySelectorAll<HTMLButtonElement>('.entry-actions button, [data-testid="dayone-unlink"]')];
+    for (const button of buttons) button.disabled = true;
+    if (optionsChanged) void saveCategory(category);
+    void saveEntry(built)
+      .then(() => toast('未連携に戻したよ'))
+      .catch(() => {
+        for (const button of buttons) button.disabled = false;
+        const error = surface(root).querySelector<HTMLElement>('[data-form-error]');
+        if (error) error.textContent = '戻せなかった';
+      });
+  });
   const actions = root.querySelector<HTMLElement>('.entry-actions');
   const screen = root.closest('.screen');
   const tabbar = screen?.querySelector('.tabbar');
@@ -278,7 +336,7 @@ function readValues(root: HTMLElement, category: Category): Record<string, Value
   return values;
 }
 
-async function persist(root: HTMLElement, category: Category, existing: Entry | null, mode: 'close' | 'again', optionsChanged: () => boolean, onContinueSaved?: () => void, onSaved?: (mode: 'close' | 'again') => void): Promise<void> {
+function entryFromForm(root: HTMLElement, category: Category, existing: Entry | null, dayOneLinked: boolean | undefined): Entry | null {
   root.querySelectorAll<HTMLInputElement>('[data-select-add-input]').forEach((input) => {
     if (input.value.trim()) root.querySelector<HTMLButtonElement>(`[data-add-select-option="${CSS.escape(input.dataset.selectAddInput || '')}"]`)?.click();
   });
@@ -292,20 +350,28 @@ async function persist(root: HTMLElement, category: Category, existing: Entry | 
     if (error) error.textContent = `${missing.label}を入れてね`;
     const input = root.querySelector<HTMLElement>(`#fld-${CSS.escape(missing.id)}`);
     input?.focus({ preventScroll: true });
-    return;
+    return null;
   }
-  const buttons = [...surface(root).querySelectorAll<HTMLButtonElement>('.entry-actions button')];
-  for (const button of buttons) button.disabled = true;
+  if (error) error.textContent = '';
   const now = Date.now();
-  const entry: Entry = {
+  return {
     id: existing?.id ?? uid(),
     categoryId: category.id,
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
     pinned: existing?.pinned ?? false,
     completed: existing?.completed,
+    dayOneLinked: dayOneLinked === undefined ? existing?.dayOneLinked : dayOneLinked,
     values,
   };
+}
+
+async function persist(root: HTMLElement, category: Category, existing: Entry | null, mode: 'close' | 'again', optionsChanged: () => boolean, onContinueSaved?: () => void, onSaved?: (mode: 'close' | 'again') => void): Promise<void> {
+  const entry = entryFromForm(root, category, existing, undefined);
+  if (!entry) return;
+  const error = surface(root).querySelector('[data-form-error]');
+  const buttons = [...surface(root).querySelectorAll<HTMLButtonElement>('.entry-actions button')];
+  for (const button of buttons) button.disabled = true;
   try {
     if (optionsChanged()) await saveCategory(category);
     await saveEntry(entry, false);
@@ -353,6 +419,16 @@ function resetForNext(root: HTMLElement, category: Category): void {
       const fresh = field.withTime ? nowLocalDatetime(now) : todayISO(now);
       input.value = fresh;
       values[field.id] = fresh;
+      continue;
+    }
+    if (isDayOneCategory(category) && diaryTitleField(category)?.id === field.id) {
+      const fresh = nextDiaryTitle(app.entries, category);
+      input.value = fresh;
+      values[field.id] = fresh;
+      if (input instanceof HTMLTextAreaElement) {
+        input.style.height = 'auto';
+        input.style.height = `${input.scrollHeight}px`;
+      }
       continue;
     }
     input.value = '';

@@ -1,5 +1,6 @@
 import { sanitizeAccount } from './accounts';
 import { BackupFormatError, PassphraseError, openWithPassphrase, sealWithPassphrase } from './crypto';
+import { linkedFlag } from './dayone';
 import { normalizeStamp, resolveCategorySharing } from './model';
 import type { Account, BackupPlain, Category, Entry, FieldDef, FieldType, Value } from './types';
 
@@ -113,6 +114,7 @@ function normalizeEntry(raw: Partial<Entry>, index: number): Entry | null {
     updatedAt: typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) ? raw.updatedAt : now,
     pinned: !!raw.pinned,
     completed: raw.completed === true || undefined,
+    dayOneLinked: linkedFlag(raw.dayOneLinked),
     values,
     authorId: typeof raw.authorId === 'string' && raw.authorId.trim() ? raw.authorId.trim().slice(0, 80) : undefined,
     authorName: typeof raw.authorName === 'string' && raw.authorName.trim() ? raw.authorName.trim().slice(0, 40) : undefined,

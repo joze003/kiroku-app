@@ -1,9 +1,11 @@
+import { isDayOneCategory } from '../dayone';
 import { esc } from '../html';
 import { entryMatches, entryYears, groupByDay, occurredAt, selectChoices, sortedEntries, valueHas, type RangeFilter } from '../model';
 import { stampFor, stampStyle, stampTone } from '../present';
 import { navigate } from '../router';
 import { app, saveEntry, setPrefill } from '../state';
 import { renderDayGroups } from '../ui';
+import { prepareDayOneBulk } from './dayone-bulk';
 
 export function renderCategory(root: HTMLElement, id: string): void {
   const category = app.categories.find((item) => item.id === id);
@@ -18,7 +20,9 @@ export function renderCategory(root: HTMLElement, id: string): void {
   let year: number | null = null;
   let completion: 'all' | 'open' | 'completed' = 'all';
   const filters: Record<string, string> = {};
-  root.innerHTML = `<div class="cat-tools">
+  const dayOne = isDayOneCategory(category);
+  const unlinked = entries.filter((entry) => entry.dayOneLinked !== true).length;
+  root.innerHTML = `${dayOne ? `<div class="dayone-tools"><button type="button" class="btn ghost" data-testid="dayone-bulk">まとめて送る</button><span class="dayone-count">未連携 ${unlinked}件</span></div>` : ''}<div class="cat-tools">
       <input data-testid="search" type="search" enterkeyhint="search" placeholder="さがす" autocomplete="off" aria-label="さがす" />
       <p class="search-count" data-testid="search-count" aria-live="polite"></p>
       <details class="search-filters">
@@ -69,16 +73,16 @@ export function renderCategory(root: HTMLElement, id: string): void {
     if (count) count.textContent = narrowed ? `絞り込み結果 ${matched.length}件 / ${entries.length}件` : '';
     if (!category.history) {
       completedList.innerHTML = '';
-      renderDayGroups(openList, groupByDay([category], matched), app.categories, narrowed ? '該当する記録はないよ' : '記録はまだないよ');
+      renderDayGroups(openList, groupByDay([category], matched), app.categories, narrowed ? '該当する記録はないよ' : '記録はまだないよ', Date.now(), dayOne);
       return;
     }
     const open = matched.filter((entry) => !entry.completed);
     const completed = matched.filter((entry) => entry.completed);
     openList.innerHTML = '<section class="section"><h2>未完了</h2><div data-entry-groups></div></section>';
-    renderDayGroups(openList.querySelector<HTMLElement>('[data-entry-groups]')!, groupByDay([category], open), app.categories, narrowed ? '該当する記録はないよ' : '記録はまだないよ');
+    renderDayGroups(openList.querySelector<HTMLElement>('[data-entry-groups]')!, groupByDay([category], open), app.categories, narrowed ? '該当する記録はないよ' : '記録はまだないよ', Date.now(), dayOne);
     if (completed.length) {
       completedList.innerHTML = '<section class="section"><h2>完了項目</h2><div data-entry-groups></div></section>';
-      renderDayGroups(completedList.querySelector<HTMLElement>('[data-entry-groups]')!, groupByDay([category], completed), app.categories, '');
+      renderDayGroups(completedList.querySelector<HTMLElement>('[data-entry-groups]')!, groupByDay([category], completed), app.categories, '', Date.now(), dayOne);
     } else {
       completedList.innerHTML = '';
     }
@@ -121,6 +125,10 @@ export function renderCategory(root: HTMLElement, id: string): void {
         draw();
       });
     });
+  });
+  root.querySelector('[data-testid="dayone-bulk"]')?.addEventListener('click', () => {
+    prepareDayOneBulk(category.id);
+    navigate(`/c/${category.id}/send`, `/c/${category.id}`);
   });
   draw();
 }
