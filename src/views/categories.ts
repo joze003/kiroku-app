@@ -434,6 +434,10 @@ export function persistableField(field: FieldDef): FieldDef {
   return next;
 }
 
+export function categoryEditorMarkup(draft: Category): string {
+  return editorHtml(draft, true, new Set());
+}
+
 function editorHtml(draft: Category, existing: boolean, openIds: ReadonlySet<string>): string {
   const colorOptions = [...new Set([...COLORS, draft.color])];
   const selectedIcon = ICON_OPTIONS.find((option) => option.icon === draft.icon);
@@ -443,18 +447,20 @@ function editorHtml(draft: Category, existing: boolean, openIds: ReadonlySet<str
     <p class="hint">印</p>
     <p class="stamp-preview" aria-hidden="true" style="color:${esc(draft.color)}">${esc(stampFor(draft, true))}</p>
     <label class="field stamp-input" for="cat-stamp"><span>印の文字</span><input id="cat-stamp" data-stamp maxlength="2" value="${esc(draft.stamp ?? stampFor(draft, true))}" aria-label="印の文字（1文字）" /></label>
-    <p class="hint">印の色</p>
-    <div class="color-row">${colorOptions.map((color) => `<button type="button" class="color-pick" data-color="${esc(color)}" aria-label="印の色 ${esc(color)}" aria-pressed="${draft.color === color ? 'true' : 'false'}" style="background-color:${esc(color)}"></button>`).join('')}</div>
     <p class="hint">アイコン</p>
     <details class="icon-options"><summary><span class="emoji-mark">${esc(draft.icon)}</span> ${esc(selectedIcon?.name ?? 'アイコン')}を変更</summary>
       <div class="emoji-row">${ICON_OPTIONS.map((option) => `<button type="button" class="emoji-pick" data-icon="${esc(option.icon)}" aria-pressed="${draft.icon === option.icon ? 'true' : 'false'}" aria-label="${esc(option.name)}" title="${esc(option.name)}"><span class="emoji-mark">${option.icon}</span><span class="emoji-name">${esc(option.name)}</span></button>`).join('')}</div>
     </details>
-    <label class="switch-row"><span>シークレット<small>一覧や集計では、表示するまで隠して暗号化する</small></span><input type="checkbox" id="cat-secret" ${draft.secret ? 'checked' : ''} /></label>
-    <label class="switch-row"><span>履歴を管理する<small>記録ごとに完了・未完了を切り替えられる</small></span><input type="checkbox" id="cat-history" data-testid="cat-history" ${draft.history ? 'checked' : ''} /></label>
-    <label class="switch-row"><span>自分だけにする（ふたりで共有しない）<small>オフのままなら、ふたりで共有する。オンにすると、この端末から出ない</small></span><input type="checkbox" id="cat-share" data-testid="cat-share" ${draft.sharing === 'private' ? 'checked' : ''} /></label>
     <h2>項目</h2>
     ${draft.fields.map((field, index) => fieldCardHtml(field, index, draft.fields.length, openIds.has(field.id))).join('')}
     <button type="button" class="btn ghost block field-add" data-testid="add-field">＋ 項目を追加</button>
+    <p class="hint">印の色</p>
+    <details class="color-options"><summary><span class="color-mark" style="background-color:${esc(draft.color)}"></span> 色を変更</summary>
+      <div class="color-row">${colorOptions.map((color) => `<button type="button" class="color-pick" data-color="${esc(color)}" aria-label="印の色 ${esc(color)}" aria-pressed="${draft.color === color ? 'true' : 'false'}" style="background-color:${esc(color)}"></button>`).join('')}</div>
+    </details>
+    <label class="switch-row"><span>シークレット<small>一覧や集計では、表示するまで隠して暗号化する</small></span><input type="checkbox" id="cat-secret" ${draft.secret ? 'checked' : ''} /></label>
+    <label class="switch-row"><span>履歴を管理する<small>記録ごとに完了・未完了を切り替えられる</small></span><input type="checkbox" id="cat-history" data-testid="cat-history" ${draft.history ? 'checked' : ''} /></label>
+    <label class="switch-row"><span>自分だけにする（ふたりで共有しない）<small>オフのままなら、ふたりで共有する。オンにすると、この端末から出ない</small></span><input type="checkbox" id="cat-share" data-testid="cat-share" ${draft.sharing === 'private' ? 'checked' : ''} /></label>
     ${existing ? '<button type="button" class="text-btn danger-text" data-testid="delete-category">このカテゴリをけす</button>' : ''}
     ${categorySaveBarHtml()}`;
 }

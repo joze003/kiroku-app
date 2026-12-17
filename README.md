@@ -97,12 +97,12 @@ Content-Type: application/json
 supabase functions deploy salon-availability --project-ref yqglinogmwqhuahfhcrj
 ```
 
-秘密は置かない。ホットペッパーへの問い合わせは、画面を開いたとき、メンズカット／女性カットを切り替えたとき、更新を押したとき、クーポンを変えるを開いたときだけ。ポーリングはしない。端末は約4分、関数のメモリは約3分、結果を覚えておく。更新はその両方を飛ばす。表示は今週だけ。
+秘密は置かない。ホットペッパーへの問い合わせは、画面を開いたとき、調べる週を変えたとき、メンズカット／女性カットを切り替えたとき、更新を押したとき、クーポンを変えるを開いたときだけ。ポーリングはしない。端末は約4分、関数のメモリは約3分、選んだ週の結果を覚えておく。更新はその両方を飛ばす。週はカレンダーで選ぶ。`week` は 0 が今日から7日間、1 が次の7日間で、最大 8。
 
 リクエストと応答:
 
 ```json
-{ "action": "availability", "salon": "annan", "couponId": "CP00000006381472", "couponName": "", "refresh": false }
+{ "action": "availability", "salon": "annan", "couponId": "CP00000006381472", "couponName": "", "refresh": false, "week": 0 }
 ```
 
 `salon` は `annan` / `toap` / `ruset`。`storeId` と `stylistId` を足すときは、その店舗の組と一致している必要がある。
@@ -116,7 +116,7 @@ supabase functions deploy salon-availability --project-ref yqglinogmwqhuahfhcrj
   "couponName": "★男性予約用★メンズカット ￥4000",
   "missing": false,
   "fetchedAt": "2026-12-16T15:10:00.000Z",
-  "week": "this",
+  "week": 0,
   "days": [{ "label": "12/19(土)", "times": ["9:00", "21:00"] }]
 }
 ```

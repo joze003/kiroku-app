@@ -5,7 +5,6 @@ import {
   DIARY_TITLE_PREFIX,
   DAYONE_SHORTCUT_NAME,
   clearDayOneMark,
-  DAYONE_SHORTCUT_DOWNLOAD_NOTE,
   dayOneBulkSend,
   dayOneBulkShortcutUrl,
   dayOneDateStamp,
@@ -129,7 +128,8 @@ describe('shortcut file download', () => {
     const html = dayOneShortcutDownloadHtml('/kiroku-app/');
     expect(html).toContain('href="/kiroku-app/pipinote.shortcut"');
     expect(html).toContain('pipinoteショートカットをダウンロード');
-    expect(html).toContain(DAYONE_SHORTCUT_DOWNLOAD_NOTE);
+    expect(html).not.toContain('古い pipinote');
+    expect(html).not.toContain('dayone-download-note');
     expect(html).not.toContain('class="btn');
   });
 });

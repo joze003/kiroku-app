@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { appendOption, categorySaveBarHtml, fieldCardHtml, fieldTypeBadge, moveOption, persistableField, removeOption } from '../src/views/categories';
-import type { FieldDef } from '../src/types';
+import { appendOption, categoryEditorMarkup, categorySaveBarHtml, fieldCardHtml, fieldTypeBadge, moveOption, persistableField, removeOption } from '../src/views/categories';
+import type { Category, FieldDef } from '../src/types';
 
 const amount: FieldDef = { id: 'amount', label: '杯数', type: 'number', quick: true, unit: '杯', required: true };
 const kind: FieldDef = {
@@ -100,6 +100,33 @@ describe('option chips', () => {
     expect(removeOption(['ビール', 'ワイン'], 0)).toEqual(['ワイン']);
     expect(moveOption(['ビール', 'ワイン', '日本酒'], 0, 1)).toEqual(['ワイン', 'ビール', '日本酒']);
     expect(moveOption(['ビール', 'ワイン'], 0, -1)).toEqual(['ビール', 'ワイン']);
+  });
+});
+
+describe('category editor order', () => {
+  const draft: Category = {
+    id: 'cat',
+    name: 'お酒',
+    icon: '🍺',
+    color: '#F4A261',
+    secret: false,
+    sort: 10,
+    fields: [{ id: 'memo', label: 'メモ', type: 'text' }],
+  };
+
+  it('keeps the color picker closed and puts 項目 immediately after the icon', () => {
+    const html = categoryEditorMarkup(draft);
+    const icon = html.indexOf('<details class="icon-options">');
+    const fields = html.indexOf('<h2>項目</h2>');
+    const color = html.indexOf('color-options');
+    expect(icon).toBeGreaterThan(-1);
+    expect(fields).toBeGreaterThan(icon);
+    expect(color).toBeGreaterThan(fields);
+    expect(html.indexOf('id="cat-secret"')).toBeGreaterThan(color);
+    expect(html).toContain('色を変更');
+    expect(html).not.toContain('<details class="icon-options" open');
+    expect(html).not.toContain('<details class="color-options" open');
+    expect(html).toContain('class="color-row"');
   });
 });
 

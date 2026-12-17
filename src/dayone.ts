@@ -141,19 +141,16 @@ export function dayOneBulkShortcutUrl(payloads: readonly DayOnePayload[]): strin
 
 export const DAYONE_SHORTCUT_DOWNLOAD_LABEL = 'pipinoteショートカットをダウンロード';
 
-export const DAYONE_SHORTCUT_DOWNLOAD_NOTE =
-  '古い pipinote があるときは消してから追加してね。名前が pipinote 2 になったら pipinote に直してね。';
-
 /** Path of the signed shortcut. BASE_URL keeps the link working under /kiroku-app/. */
 export function dayOneShortcutFileUrl(base = import.meta.env.BASE_URL || '/'): string {
   const root = base.endsWith('/') ? base : `${base}/`;
   return `${root}pipinote.shortcut`;
 }
 
-/** A quiet link. The send button stays the primary action. */
+/** Settings row. The shortcut file is downloaded once, so the writing screens do not repeat it. */
 export function dayOneShortcutDownloadHtml(base = import.meta.env.BASE_URL || '/'): string {
   const href = esc(dayOneShortcutFileUrl(base));
-  return `<div class="dayone-download"><a class="dayone-download-link" data-testid="dayone-shortcut-download" href="${href}">${esc(DAYONE_SHORTCUT_DOWNLOAD_LABEL)}</a><p class="dayone-download-note">${esc(DAYONE_SHORTCUT_DOWNLOAD_NOTE)}</p></div>`;
+  return `<a class="menu-item" data-testid="dayone-shortcut-download" href="${href}"><span class="mi-icon">短</span><span>${esc(DAYONE_SHORTCUT_DOWNLOAD_LABEL)}</span></a>`;
 }
 
 /** Opens the shortcut in the same turn as the tap. An await before this drops the iOS gesture. */

@@ -21,10 +21,14 @@ import {
   couponPickerHtml,
   formatAsOf,
   salonListHtml,
+  salonWeekIndex,
+  salonWeekNote,
+  tokyoTodayISO,
   type CutId,
   type OpenDay,
   type PickerSalonState,
   type SalonCardState,
+  type SalonWeekPicker,
 } from '../salons';
 
 type AvState = {
@@ -38,13 +42,27 @@ type AvState = {
 type ScreenKind = 'list' | 'coupons';
 
 let cut: CutId = 'mens';
+let weekIndex = 0;
+let weekYear = 0;
+let weekMonth = 0;
+let weekViewReady = false;
 let active: { kind: ScreenKind; root: HTMLElement } | null = null;
 let couponDraft: Choices | null = null;
 const availability = new Map<string, AvState>();
 const couponLists = new Map<string, { status: PickerSalonState['status']; coupons: CouponsBody['coupons']; fetchedAt: number | null; attemptedAt: number }>();
 
-function avKey(which: CutId, salonId: string, couponId: string): string {
-  return `${which}:${salonId}:${couponId}`;
+function avKey(which: CutId, salonId: string, couponId: string, week: number): string {
+  return `${which}:${salonId}:${couponId}:${week}`;
+}
+
+function ensureWeekView(today: string): SalonWeekPicker {
+  if (!weekViewReady) {
+    const [year, month] = today.split('-').map(Number);
+    weekYear = year ?? 1970;
+    weekMonth = (month ?? 1) - 1;
+    weekViewReady = true;
+  }
+  return { today, index: weekIndex, year: weekYear, month: weekMonth };
 }
 
 function paintIf(kind: ScreenKind): void {
@@ -65,10 +83,10 @@ function hydrateAvailability(): void {
   if (!salonRelayTarget()) return;
   for (const salon of YONEKI_SALONS) {
     const choice = choiceFor(cut, salon.id);
-    const key = avKey(cut, salon.id, choice.couponId);
+    const key = avKey(cut, salon.id, choice.couponId, weekIndex);
     const existing = availability.get(key);
     if (freshReady(existing) || existing?.status === 'loading') continue;
-    const cached = readCachedAvailability(salon.id, choice.couponId);
+    const cached = readCachedAvailability(salon.id, choice.couponId, weekIndex);
     if (!cached) continue;
     availability.set(key, {
       status: 'ready',
@@ -83,7 +101,7 @@ function hydrateAvailability(): void {
 function cardFor(salonId: string): SalonCardState {
   if (!salonRelayTarget()) return { status: 'config' };
   const choice = choiceFor(cut, salonId);
-  const row = availability.get(avKey(cut, salonId, choice.couponId));
+  const row = availability.get(avKey(cut, salonId, choice.couponId, weekIndex));
   if (!row) return { status: 'loading' };
   return { status: row.status, missing: row.missing, days: row.days };
 }
@@ -92,12 +110,12 @@ function asOfLabel(): string {
   if (!salonRelayTarget()) return '';
   const rows = YONEKI_SALONS.map((salon) => {
     const choice = choiceFor(cut, salon.id);
-    return availability.get(avKey(cut, salon.id, choice.couponId));
+    return availability.get(avKey(cut, salon.id, choice.couponId, weekIndex));
   });
   if (rows.some((row) => !row || row.status === 'loading')) return '見ているよ';
   const times = rows.flatMap((row) => (row?.status === 'ready' && row.fetchedAt != null ? [row.fetchedAt] : []));
   if (times.length === 0) return '取れなかった';
-  return formatAsOf(Math.min(...times));
+  return formatAsOf(Math.min(...times), salonWeekNote(weekIndex, tokyoTodayISO()));
 }
 
 function paintList(): void {
@@ -107,6 +125,7 @@ function paintList(): void {
     cut,
     asOf: asOfLabel(),
     unconfigured: !salonRelayTarget(),
+    week: ensureWeekView(tokyoTodayISO()),
     cards: Object.fromEntries(YONEKI_SALONS.map((salon) => [salon.id, cardFor(salon.id)])),
   });
   bindList(root);
@@ -127,8 +146,8 @@ function bindList(root: HTMLElement): void {
   root.querySelector('[data-testid="salon-refresh"]')?.addEventListener('click', () => {
     for (const salon of YONEKI_SALONS) {
       const choice = choiceFor(cut, salon.id);
-      availability.delete(avKey(cut, salon.id, choice.couponId));
-      forgetCachedAvailability(salon.id, choice.couponId);
+      availability.delete(avKey(cut, salon.id, choice.couponId, weekIndex));
+      forgetCachedAvailability(salon.id, choice.couponId, weekIndex);
     }
     paintList();
     watchAvailability(true);
@@ -138,6 +157,27 @@ function bindList(root: HTMLElement): void {
   root.querySelectorAll<HTMLButtonElement>('[data-salon-repick]').forEach((button) => {
     button.addEventListener('click', openPicker);
   });
+  root.querySelectorAll<HTMLButtonElement>('[data-salon-month]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const delta = Number(button.dataset.salonMonth);
+      if (delta !== -1 && delta !== 1) return;
+      const next = new Date(weekYear, weekMonth + delta, 1);
+      weekYear = next.getFullYear();
+      weekMonth = next.getMonth();
+      paintList();
+    });
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-salon-day]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const day = button.dataset.salonDay || '';
+      const next = salonWeekIndex(day, tokyoTodayISO());
+      if (next === null || next === weekIndex) return;
+      weekIndex = next;
+      hydrateAvailability();
+      paintList();
+      watchAvailability(false);
+    });
+  });
 }
 
 function watchAvailability(refresh: boolean): void {
@@ -145,12 +185,12 @@ function watchAvailability(refresh: boolean): void {
   const cutNow = cut;
   for (const salon of YONEKI_SALONS) {
     const choice = choiceFor(cutNow, salon.id);
-    const key = avKey(cutNow, salon.id, choice.couponId);
+    const key = avKey(cutNow, salon.id, choice.couponId, weekIndex);
     const existing = availability.get(key);
     if (!refresh && (freshReady(existing) || existing?.status === 'loading')) continue;
     if (!refresh && existing?.status === 'error' && Date.now() - existing.attemptedAt < SALON_CACHE_MS) continue;
     availability.set(key, { status: 'loading', missing: false, days: [], fetchedAt: null, attemptedAt: Date.now() });
-    void loadAvailability(salon.id, choice, refresh)
+    void loadAvailability(salon.id, choice, refresh, weekIndex)
       .then((body) => {
         availability.set(key, {
           status: 'ready',

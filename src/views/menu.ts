@@ -2,7 +2,8 @@ import { displayMode, isEva, setDisplayMode, type DisplayMode } from '../display
 import { esc } from '../html';
 import { navigate } from '../router';
 import { app, setShowSecrets } from '../state';
-import { versionLabel } from '../version';
+import { dayOneShortcutDownloadHtml } from '../dayone';
+import { releaseNotesHtml, versionLabel } from '../version';
 import { getSyncView } from '../sync/controller';
 import { menuHouseholdStatus } from '../sync/household-label';
 import { SALON_PATH, SALON_TITLE } from '../salons';
@@ -77,8 +78,10 @@ export function renderMenu(root: HTMLElement): void {
       const text = status ? `${esc(label)}<small class="menu-home" data-testid="menu-household">${esc(status)}</small>` : esc(label);
       return `<button type="button" class="menu-item"${testId} data-href="${esc(href)}"><span class="mi-icon">${icon}</span><span>${text}</span><span class="chev">›</span></button>`;
     }).join('')}
+    ${dayOneShortcutDownloadHtml()}
   </div>
-  <p class="app-version" data-testid="app-version">${esc(versionLabel())}</p>`;
+  <p class="app-version" data-testid="app-version">${esc(versionLabel())}</p>
+  ${releaseNotesHtml()}`;
   root.querySelectorAll<HTMLButtonElement>('[data-href]').forEach((button) => {
     button.addEventListener('click', () => navigate(button.dataset.href || '/', '/menu'));
   });

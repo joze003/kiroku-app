@@ -90,18 +90,116 @@ export type SalonCardState = {
   days?: OpenDay[];
 };
 
+export type SalonWeekPicker = {
+  today: string;
+  index: number;
+  year: number;
+  month: number;
+};
+
 export type SalonListState = {
   cut?: CutId;
   asOf?: string;
   unconfigured?: boolean;
   cards?: Record<string, SalonCardState>;
+  week?: SalonWeekPicker;
 };
 
 const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
 const WEEK_EN: Record<string, string> = { Sun: '日', Mon: '月', Tue: '火', Wed: '水', Thu: '木', Fri: '金', Sat: '土' };
 
-/** `12/17(木) 0:10 時点　今週` in Asia/Tokyo. */
-export function formatAsOf(epochMs: number): string {
+/** Furthest Hot Pepper week offset the picker requests. 0 is the 7 days starting today in Tokyo. */
+export const SALON_WEEK_MAX = 8;
+
+export function tokyoTodayISO(now = Date.now()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
+}
+
+export function addIsoDays(iso: string, days: number): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return iso;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  date.setUTCDate(date.getUTCDate() + days);
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  return `${date.getUTCFullYear()}-${month}-${day}`;
+}
+
+function isoDayNumber(iso: string): number {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return Number.NaN;
+  return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+}
+
+export function salonWeekIndex(day: string, today: string, max = SALON_WEEK_MAX): number | null {
+  const diff = Math.round((isoDayNumber(day) - isoDayNumber(today)) / 86400000);
+  if (!Number.isFinite(diff) || diff < 0) return null;
+  const index = Math.floor(diff / 7);
+  if (index > max) return null;
+  return index;
+}
+
+export function salonWeekBounds(index: number, today: string): { start: string; end: string } {
+  const start = addIsoDays(today, index * 7);
+  return { start, end: addIsoDays(start, 6) };
+}
+
+function isoWeekday(iso: string): string {
+  return WEEK[new Date(isoDayNumber(iso)).getUTCDay()] ?? '';
+}
+
+function monthDay(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return iso;
+  return `${Number(match[2])}/${Number(match[3])}（${isoWeekday(iso)}）`;
+}
+
+/** Full range under the calendar. Week 0 also says 今週. */
+export function salonWeekRangeLabel(index: number, today: string): string {
+  const { start, end } = salonWeekBounds(index, today);
+  const range = `${monthDay(start)}–${monthDay(end)}`;
+  return index <= 0 ? `今週　${range}` : range;
+}
+
+/** Short note for the fetched-at line. Week 0 stays 今週. */
+export function salonWeekNote(index: number, today: string): string {
+  if (index <= 0) return '今週';
+  const { start, end } = salonWeekBounds(index, today);
+  return `${monthDay(start)}–${monthDay(end)}`;
+}
+
+function salonWeekHtml(week: SalonWeekPicker): string {
+  const { start, end } = salonWeekBounds(week.index, week.today);
+  const monthKey = `${week.year}-${String(week.month + 1).padStart(2, '0')}`;
+  const firstIso = `${monthKey}-01`;
+  const pad = (new Date(isoDayNumber(firstIso)).getUTCDay() + 6) % 7;
+  const gridStart = addIsoDays(firstIso, -pad);
+  const cells: string[] = [];
+  for (let i = 0; i < 42; i += 1) {
+    const iso = addIsoDays(gridStart, i);
+    const inMonth = iso.startsWith(monthKey);
+    const inWeek = iso >= start && iso <= end;
+    const selectable = salonWeekIndex(iso, week.today) !== null;
+    const classes = ['daycell', inMonth ? '' : 'out', iso === week.today ? 'today' : '', inWeek ? 'is-week' : ''].filter(Boolean).join(' ');
+    cells.push(
+      `<button type="button" class="${classes}" data-salon-day="${esc(iso)}" aria-label="${esc(monthDay(iso))}" aria-pressed="${inWeek ? 'true' : 'false'}" ${selectable ? '' : 'disabled'}>${Number(iso.slice(8))}</button>`,
+    );
+  }
+  const weekdays = ['月', '火', '水', '木', '金', '土', '日'].map((day) => `<span>${day}</span>`).join('');
+  return `<div class="salon-week" data-testid="salon-week">
+    <div class="cal-head">
+      <button type="button" class="icon-btn" data-salon-month="-1" aria-label="前の月">‹</button>
+      <h2>${week.year}年${week.month + 1}月</h2>
+      <button type="button" class="icon-btn" data-salon-month="1" aria-label="次の月">›</button>
+    </div>
+    <div class="weekdays">${weekdays}</div>
+    <div class="month salon-month">${cells.join('')}</div>
+    <p class="salon-week-label" data-testid="salon-week-label">${esc(salonWeekRangeLabel(week.index, week.today))}</p>
+  </div>`;
+}
+
+/** `12/17(木) 0:10 時点　今週` in Asia/Tokyo. `weekNote` replaces 今週 when another week is open. */
+export function formatAsOf(epochMs: number, weekNote = '今週'): string {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Tokyo',
     month: 'numeric',
@@ -116,7 +214,7 @@ export function formatAsOf(epochMs: number): string {
   if (hour === '24') hour = '0';
   const minute = pick('minute').padStart(2, '0');
   const weekday = WEEK_EN[pick('weekday')] ?? WEEK[new Date(epochMs).getDay()] ?? '';
-  return `${Number(pick('month'))}/${Number(pick('day'))}(${weekday}) ${Number(hour)}:${minute} 時点\u3000今週`;
+  return `${Number(pick('month'))}/${Number(pick('day'))}(${weekday}) ${Number(hour)}:${minute} 時点\u3000${weekNote}`;
 }
 
 function externalLink(href: string, label: string, aria: string, testId: string, ghost = false): string {
@@ -174,6 +272,7 @@ export function salonListHtml(salons: readonly Salon[] = YONEKI_SALONS, eva = fa
     ${kicker}
     <p class="salon-who">${esc(STYLIST_NAME)}</p>
     <p class="hint">3つのお店の空きを、クーポンを選んで確認できます。</p>
+    ${state.week ? salonWeekHtml(state.week) : ''}
     ${cutToggle(cut, 'クーポンの種類')}
     <div class="salon-tools">
       <div class="salon-tools-actions">

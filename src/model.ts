@@ -245,17 +245,18 @@ export function addDays(ts: number, days: number): number {
 export function formatDayHeading(ts: number): string {
   const date = new Date(ts);
   const weekday = new Intl.DateTimeFormat('ja-JP', { weekday: 'short' }).format(date);
-  return `${date.getMonth() + 1}月${date.getDate()}日（${weekday}）`;
+  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日（${weekday}）`;
 }
 
-/** 今日 / 昨日, otherwise the calendar day with its weekday. */
+/** 今日 / 昨日, with the calendar day and year so an older list stays readable. */
 export function relativeDayHeading(ts: number, now = Date.now()): string {
+  const dated = formatDayHeading(ts);
   const key = dayKey(ts);
-  if (key === todayISO(new Date(now))) return '今日';
+  if (key === todayISO(new Date(now))) return `今日 · ${dated}`;
   const previous = new Date(now);
   previous.setDate(previous.getDate() - 1);
-  if (key === todayISO(previous)) return '昨日';
-  return formatDayHeading(ts);
+  if (key === todayISO(previous)) return `昨日 · ${dated}`;
+  return dated;
 }
 
 export function formatTime(ts: number): string {

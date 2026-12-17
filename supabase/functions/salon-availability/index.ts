@@ -4,11 +4,12 @@ import { parseAvailabilityPage, parseCoupons } from './parse.ts';
  * Relay for 米城さんの空き. Deploy with the repo's supabase/config.toml
  * (verify_jwt = false). The browser cannot call Hot Pepper directly.
  *
- * POST { "action": "availability", "salon": "annan", "couponId": "CP...", "couponName"?: "...", "refresh"?: false }
+ * POST { "action": "availability", "salon": "annan", "couponId": "CP...", "couponName"?: "...", "refresh"?: false, "week"?: 0 }
  * POST { "action": "coupons", "salon": "annan" }
  *
  * Unknown salons, stylist pairs, and browser origins are rejected.
- * This week only: one session request plus one calendar request per salon.
+ * `week` is the Hot Pepper offset: 0 is the 7 days starting today, 1 is the next 7.
+ * One session request plus one calendar request per salon.
  */
 
 const PAGE_ORIGIN = 'https://joze003.github.io';
@@ -27,6 +28,7 @@ type SalonId = keyof typeof SALONS;
 type Salon = (typeof SALONS)[SalonId];
 
 const COUPON_ID = /^CP\d{6,20}$/;
+const WEEK_MAX = 8;
 
 type CacheEntry = { at: number; body: unknown };
 const cache = new Map<string, CacheEntry>();
@@ -39,6 +41,7 @@ type Body = {
   couponId?: unknown;
   couponName?: unknown;
   refresh?: unknown;
+  week?: unknown;
 };
 
 function corsHeaders(origin: string | null): Headers {
@@ -153,11 +156,19 @@ function fetchedAt(): string {
   return new Date().toISOString();
 }
 
-async function loadAvailability(id: SalonId, salon: Salon, couponId: string, couponName: string): Promise<unknown> {
+function weekOffset(value: unknown): number | null {
+  if (value === undefined || value === null || value === '' || value === 'this' || value === 0 || value === '0') return 0;
+  const parsed = typeof value === 'number' ? value : typeof value === 'string' && /^\d{1,2}$/.test(value) ? Number(value) : Number.NaN;
+  if (!Number.isInteger(parsed) || parsed < 0 || parsed > WEEK_MAX) return null;
+  return parsed;
+}
+
+async function loadAvailability(id: SalonId, salon: Salon, couponId: string, couponName: string, week: number): Promise<unknown> {
   const sessionUrl = `${UPSTREAM}/CSP/bt/reserve/?storeId=${salon.storeId}&stylistId=${salon.stylistId}`;
   const session = await fetchHtml(sessionUrl, '');
   if (session.status !== 200 || !session.cookie) throw new Error('session');
-  const calendarUrl = `${UPSTREAM}/CSP/bt/reserve/afterCoupon?storeId=${salon.storeId}&couponId=${couponId}&add=0&stylistId=${salon.stylistId}`;
+  const weekQuery = week > 0 ? `&week=${week}` : '';
+  const calendarUrl = `${UPSTREAM}/CSP/bt/reserve/afterCoupon?storeId=${salon.storeId}&couponId=${couponId}&add=0&stylistId=${salon.stylistId}${weekQuery}`;
   const calendar = await fetchHtml(calendarUrl, session.cookie);
   if (calendar.status !== 200 || !calendar.html) throw new Error('calendar');
   const parsed = parseAvailabilityPage(calendar.html, { stylistName: salon.stylistName, couponName });
@@ -169,7 +180,7 @@ async function loadAvailability(id: SalonId, salon: Salon, couponId: string, cou
     couponName: parsed.couponName,
     missing: parsed.missing,
     fetchedAt: fetchedAt(),
-    week: 'this',
+    week,
     days: parsed.days,
   };
 }
@@ -221,13 +232,15 @@ Deno.serve(async (req) => {
     if (body.action === 'availability') {
       const couponId = typeof body.couponId === 'string' ? body.couponId : '';
       if (!COUPON_ID.test(couponId)) return json({ error: 'bad coupon' }, 400, headers);
+      const week = weekOffset(body.week);
+      if (week === null) return json({ error: 'bad week' }, 400, headers);
       const couponName = typeof body.couponName === 'string' ? body.couponName.slice(0, 200) : '';
-      const key = `availability:${resolved.id}:${couponId}:${couponName}`;
+      const key = `availability:${resolved.id}:${couponId}:${couponName}:${week}`;
       if (!refresh) {
         const hit = recall(key);
         if (hit) return json(hit, 200, headers);
       }
-      const payload = await loadAvailability(resolved.id, resolved.salon, couponId, couponName);
+      const payload = await loadAvailability(resolved.id, resolved.salon, couponId, couponName, week);
       remember(key, payload);
       return json(payload, 200, headers);
     }

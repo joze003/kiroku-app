@@ -238,17 +238,48 @@ export function renderEntryList(container: HTMLElement, entries: Entry[], catego
   });
 }
 
-export function renderDayGroups(container: HTMLElement, groups: DayGroup[], categories: Category[], empty: string, now = Date.now(), showDayOne = false): void {
-  if (!groups.length) {
-    container.innerHTML = `<div class="empty"><p>${esc(empty)}</p></div>`;
-    return;
+/** Year and month folds. The newest year and its newest month start open, unless every fold should stay open. */
+export function dayGroupsMarkup(groups: DayGroup[], empty: string, now = Date.now(), openAll = false): string {
+  if (!groups.length) return `<div class="empty"><p>${esc(empty)}</p></div>`;
+  type MonthFold = { key: string; label: string; days: string };
+  type YearFold = { year: number; months: MonthFold[] };
+  const years: YearFold[] = [];
+  for (const group of groups) {
+    const date = new Date(group.ts);
+    const year = date.getFullYear();
+    const month = date.getMonth() + 1;
+    let yearFold = years.find((item) => item.year === year);
+    if (!yearFold) {
+      yearFold = { year, months: [] };
+      years.push(yearFold);
+    }
+    const key = `${year}-${month}`;
+    let monthFold = yearFold.months.find((item) => item.key === key);
+    if (!monthFold) {
+      monthFold = { key, label: `${month}月`, days: '' };
+      yearFold.months.push(monthFold);
+    }
+    monthFold.days += `<section class="section"><h2>${esc(relativeDayHeading(group.ts, now))}</h2><div data-day="${esc(group.key)}"></div></section>`;
   }
-  container.innerHTML = groups
-    .map(
-      (group) =>
-        `<section class="section"><h2>${esc(relativeDayHeading(group.ts, now))}</h2><div data-day="${esc(group.key)}"></div></section>`,
-    )
+  const openYear = years[0]?.year;
+  const openMonth = years[0]?.months[0]?.key;
+  return years
+    .map((year) => {
+      const months = year.months
+        .map((month) => {
+          const open = openAll || month.key === openMonth;
+          return `<details class="fold-month"${open ? ' open' : ''}><summary>${esc(month.label)}</summary>${month.days}</details>`;
+        })
+        .join('');
+      const open = openAll || year.year === openYear;
+      return `<details class="fold-year"${open ? ' open' : ''}><summary>${year.year}年</summary>${months}</details>`;
+    })
     .join('');
+}
+
+export function renderDayGroups(container: HTMLElement, groups: DayGroup[], categories: Category[], empty: string, now = Date.now(), showDayOne = false, openAll = false): void {
+  container.innerHTML = dayGroupsMarkup(groups, empty, now, openAll);
+  if (!groups.length) return;
   for (const group of groups) {
     const host = container.querySelector<HTMLElement>(`[data-day="${CSS.escape(group.key)}"]`);
     if (!host) continue;

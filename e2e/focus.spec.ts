@@ -232,6 +232,7 @@ test('shows and saves a select field from the quick list', async ({ page }) => {
   await expect(status.locator('.opt-chip').first()).toContainText('歌った');
   await status.getByRole('button', { name: '歌いたいを上へ' }).click();
   await expect(status.locator('.opt-chip').first()).toContainText('歌いたい');
+  await page.locator('.color-options summary').click();
   await expect(page.locator('.color-row')).toBeVisible();
   await page.getByLabel('印の文字（1文字）').fill('歌');
   await page.getByRole('button', { name: '印の色 #E07A5F' }).click();

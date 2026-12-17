@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BUILTINS, computeStats, dayKey, entryMatches, entrySubtitle, entryTitle, entryYears, fold, formatDayHeading, groupByDay, isPasswordField, matchingEntries, occurredAt, parseFieldDate, relativeDayHeading, startOfWeek, valueHas } from '../src/model';
+import { dayGroupsMarkup } from '../src/ui';
 import type { Category, Entry } from '../src/types';
 
 const alcohol: Category = {
@@ -46,8 +47,9 @@ describe('dates and search', () => {
     const today = new Date(2026, 11, 12, 8).getTime();
     const yesterday = new Date(2026, 11, 11, 23).getTime();
     const older = new Date(2026, 11, 10, 12).getTime();
-    expect(relativeDayHeading(today, now)).toBe('今日');
-    expect(relativeDayHeading(yesterday, now)).toBe('昨日');
+    expect(formatDayHeading(older)).toBe('2026年12月10日（木）');
+    expect(relativeDayHeading(today, now)).toBe(`今日 · ${formatDayHeading(today)}`);
+    expect(relativeDayHeading(yesterday, now)).toBe(`昨日 · ${formatDayHeading(yesterday)}`);
     expect(relativeDayHeading(older, now)).toBe(formatDayHeading(older));
   });
 
@@ -60,7 +62,42 @@ describe('dates and search', () => {
     ];
     const groups = groupByDay([alcohol], entries);
     expect(groups.map((group) => group.entries.map((entry) => entry.id))).toEqual([['new'], ['old']]);
-    expect(relativeDayHeading(groups[0]!.ts, now)).toBe('今日');
+    expect(relativeDayHeading(groups[0]!.ts, now)).toBe(`今日 · ${formatDayHeading(groups[0]!.ts)}`);
+  });
+
+  it('folds record lists by year and month, opening the newest ones', () => {
+    const now = new Date(2026, 11, 18, 12).getTime();
+    const older = new Date(2024, 0, 2, 9).getTime();
+    const html = dayGroupsMarkup(
+      [
+        { key: '2026-12-18', ts: now, entries: [] },
+        { key: '2026-11-02', ts: new Date(2026, 10, 2, 9).getTime(), entries: [] },
+        { key: '2024-01-02', ts: older, entries: [] },
+      ],
+      'ない',
+      now,
+    );
+    expect(html).toContain('今日 · 2026年12月18日');
+    expect(html).toContain('2026年11月2日');
+    expect(html).toContain('2024年1月2日');
+    const newest = html.indexOf('<details class="fold-year" open><summary>2026年</summary>');
+    const olderYear = html.indexOf('<details class="fold-year"><summary>2024年</summary>');
+    expect(newest).toBeGreaterThan(-1);
+    expect(olderYear).toBeGreaterThan(newest);
+    expect(html.indexOf('<details class="fold-month" open><summary>12月</summary>')).toBeGreaterThan(-1);
+    expect(html).toContain('<details class="fold-month"><summary>11月</summary>');
+    expect(html).toContain('<details class="fold-month"><summary>1月</summary>');
+    const opened = dayGroupsMarkup(
+      [
+        { key: '2026-12-18', ts: now, entries: [] },
+        { key: '2024-01-02', ts: older, entries: [] },
+      ],
+      'ない',
+      now,
+      true,
+    );
+    expect(opened).toContain('<details class="fold-year" open><summary>2024年</summary>');
+    expect(opened).toContain('<details class="fold-month" open><summary>1月</summary>');
   });
 
   it('starts weeks on Monday', () => {

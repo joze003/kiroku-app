@@ -1,6 +1,6 @@
 import { normalizeServerUrl } from './sync/crypto';
 import { builtinServer, getSyncView } from './sync/controller';
-import { YONEKI_SALONS, type CouponChoice, type CutId, type OpenDay } from './salons';
+import { SALON_WEEK_MAX, YONEKI_SALONS, type CouponChoice, type CutId, type OpenDay } from './salons';
 
 /** Phone cache. The relay keeps its own shorter memory cache. 更新 skips both. */
 export const SALON_CACHE_MS = 4 * 60 * 1000;
@@ -16,6 +16,8 @@ export type AvailabilityBody = {
   missing: boolean;
   fetchedAt: string;
   days: OpenDay[];
+  /** 0 is the 7 days starting today in Tokyo. */
+  week: number;
 };
 
 export type CouponsBody = {
@@ -137,19 +139,19 @@ function writeCache(file: CacheFile): void {
   storageSet(CACHE_KEY, JSON.stringify(next));
 }
 
-function availabilityKey(salonId: string, couponId: string): string {
-  return `${salonId}:${couponId}`;
+function availabilityKey(salonId: string, couponId: string, week = 0): string {
+  return `${salonId}:${couponId}:${week}`;
 }
 
-export function readCachedAvailability(salonId: string, couponId: string): AvailabilityBody | null {
-  const body = loadCache().availability[availabilityKey(salonId, couponId)];
-  if (!body || body.salon !== salonId || body.couponId !== couponId || !fresh(body.fetchedAt)) return null;
+export function readCachedAvailability(salonId: string, couponId: string, week = 0): AvailabilityBody | null {
+  const body = loadCache().availability[availabilityKey(salonId, couponId, week)];
+  if (!body || body.salon !== salonId || body.couponId !== couponId || body.week !== week || !fresh(body.fetchedAt)) return null;
   return body;
 }
 
-export function forgetCachedAvailability(salonId: string, couponId: string): void {
+export function forgetCachedAvailability(salonId: string, couponId: string, week = 0): void {
   const file = loadCache();
-  delete file.availability[availabilityKey(salonId, couponId)];
+  delete file.availability[availabilityKey(salonId, couponId, week)];
   writeCache(file);
 }
 
@@ -160,12 +162,21 @@ function isDay(value: unknown): value is OpenDay {
   return row.times.every((time) => typeof time === 'string' && /^\d{1,2}:\d{2}$/.test(time));
 }
 
-function asAvailability(value: unknown, salonId: string, couponId: string): AvailabilityBody {
+function reportedWeek(value: unknown): number | null {
+  if (value === 'this') return 0;
+  if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= SALON_WEEK_MAX) return value;
+  return null;
+}
+
+function asAvailability(value: unknown, salonId: string, couponId: string, week: number): AvailabilityBody {
   if (!value || typeof value !== 'object') throw new SalonRelayError('upstream');
   const row = value as Record<string, unknown>;
   if (row.salon !== salonId || row.couponId !== couponId || typeof row.missing !== 'boolean') throw new SalonRelayError('upstream');
   if (typeof row.fetchedAt !== 'string' || !Number.isFinite(Date.parse(row.fetchedAt))) throw new SalonRelayError('upstream');
   if (!Array.isArray(row.days) || !row.days.every(isDay)) throw new SalonRelayError('upstream');
+  const reported = reportedWeek(row.week);
+  const resolved = reported === null && week === 0 ? 0 : reported;
+  if (resolved !== week) throw new SalonRelayError('upstream');
   const couponName = typeof row.couponName === 'string' ? row.couponName : '';
   return {
     salon: salonId,
@@ -174,6 +185,7 @@ function asAvailability(value: unknown, salonId: string, couponId: string): Avai
     missing: row.missing,
     fetchedAt: row.fetchedAt,
     days: row.missing ? [] : row.days,
+    week,
   };
 }
 
@@ -233,10 +245,11 @@ async function postRelay(payload: unknown): Promise<unknown> {
   }
 }
 
-export function loadAvailability(salonId: string, choice: CouponChoice, refresh = false): Promise<AvailabilityBody> {
-  const flightKey = availabilityKey(salonId, choice.couponId);
+export function loadAvailability(salonId: string, choice: CouponChoice, refresh = false, week = 0): Promise<AvailabilityBody> {
+  const safeWeek = Number.isInteger(week) && week >= 0 && week <= SALON_WEEK_MAX ? week : 0;
+  const flightKey = availabilityKey(salonId, choice.couponId, safeWeek);
   if (!refresh) {
-    const cached = readCachedAvailability(salonId, choice.couponId);
+    const cached = readCachedAvailability(salonId, choice.couponId, safeWeek);
     if (cached) return Promise.resolve(cached);
   }
   const existing = inflightAvailability.get(flightKey);
@@ -247,9 +260,10 @@ export function loadAvailability(salonId: string, choice: CouponChoice, refresh 
     couponId: choice.couponId,
     couponName: choice.name,
     refresh,
+    week: safeWeek,
   })
     .then((body) => {
-      const parsed = asAvailability(body, salonId, choice.couponId);
+      const parsed = asAvailability(body, salonId, choice.couponId, safeWeek);
       const file = loadCache();
       file.availability[flightKey] = parsed;
       writeCache(file);

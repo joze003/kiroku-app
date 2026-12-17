@@ -1,7 +1,7 @@
-import { matchingEntries } from '../model';
+import { groupByDay, matchingEntries } from '../model';
 import { navigate } from '../router';
 import { app } from '../state';
-import { renderEntryList } from '../ui';
+import { renderDayGroups } from '../ui';
 import { renderBoard } from './board';
 
 export function renderBrowse(root: HTMLElement): void {
@@ -10,9 +10,9 @@ export function renderBrowse(root: HTMLElement): void {
       <input data-testid="global-search" type="search" enterkeyhint="search" placeholder="記録をさがす" autocomplete="off" aria-label="記録をさがす" />
       <p class="search-count" data-testid="global-search-count" aria-live="polite"></p>
       <div class="chips">
-        <button type="button" class="chip" data-testid="open-recap">ふりかえり</button>
         <button type="button" class="chip" data-testid="all-records">すべての記録</button>
         <button type="button" class="chip" data-testid="open-calendar">暦</button>
+        <button type="button" class="chip" data-testid="open-recap">ふりかえり</button>
       </div>
     </div>
     ${hidden}
@@ -30,7 +30,7 @@ export function renderBrowse(root: HTMLElement): void {
       if (count) count.textContent = `検索結果 ${matched.length}件`;
       board.hidden = true;
       hits.hidden = false;
-      renderEntryList(hits, matched, app.categories, '該当する記録はないよ');
+      renderDayGroups(hits, groupByDay(app.categories, matched), app.categories, '該当する記録はないよ', Date.now(), false, true);
       return;
     }
     if (count) count.textContent = '';

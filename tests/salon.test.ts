@@ -8,8 +8,12 @@ import {
   STYLIST_NAME,
   YONEKI_SALONS,
   couponPickerHtml,
+  SALON_WEEK_MAX,
   formatAsOf,
   salonListHtml,
+  salonWeekIndex,
+  salonWeekRangeLabel,
+  tokyoTodayISO,
 } from '../src/salons';
 
 describe('米城さんの空き', () => {
@@ -96,5 +100,36 @@ describe('米城さんの空き', () => {
 
   it('formats the fetched time in Tokyo', () => {
     expect(formatAsOf(Date.parse('2026-12-16T15:10:00Z'))).toBe('12/17(木) 0:10 時点\u3000今週');
+    expect(formatAsOf(Date.parse('2026-12-16T15:10:00Z'), '12/25（金）–12/31（木）')).toBe('12/17(木) 0:10 時点\u300012/25（金）–12/31（木）');
+  });
+
+  it('picks the 7-day window that contains the chosen day', () => {
+    const today = '2026-12-17';
+    expect(tokyoTodayISO(Date.parse('2026-12-16T15:10:00Z'))).toBe(today);
+    expect(salonWeekIndex(today, today)).toBe(0);
+    expect(salonWeekIndex('2026-12-23', today)).toBe(0);
+    expect(salonWeekIndex('2026-12-24', today)).toBe(1);
+    expect(salonWeekIndex('2026-12-16', today)).toBeNull();
+    expect(salonWeekIndex('2027-02-11', today)).toBe(SALON_WEEK_MAX);
+    expect(salonWeekIndex('2027-02-18', today)).toBeNull();
+    expect(salonWeekRangeLabel(1, '2026-12-18')).toBe('12/25（金）–12/31（木）');
+
+    const html = salonListHtml(YONEKI_SALONS, false, {
+      week: { today: '2026-12-18', index: 1, year: 2026, month: 11 },
+    });
+    expect(html).toContain('data-testid="salon-week"');
+    expect(html).toContain('data-testid="salon-week-label"');
+    expect(html).toContain('12/25（金）–12/31（木）');
+    expect(html.indexOf('data-salon-month="-1"')).toBeLessThan(html.indexOf('data-salon-month="1"'));
+    const tag = (day: string) => {
+      const at = html.indexOf(`data-salon-day="${day}"`);
+      return html.slice(html.lastIndexOf('<button', at), html.indexOf('>', at) + 1);
+    };
+    const past = tag('2026-12-17');
+    const chosen = tag('2026-12-25');
+    expect(past).toContain('disabled');
+    expect(chosen).toContain('is-week');
+    expect(chosen).not.toContain('disabled');
+    expect(html).not.toMatch(/fetch\(|XMLHttpRequest|hotpepper\.jp\/api/i);
   });
 });
