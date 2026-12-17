@@ -1,5 +1,5 @@
 import { openBackup, sealBackup } from './backup';
-import { clearDayOneMark, isDayOneCategory, peekDayOneMark } from './dayone';
+import { clearDayOneMark, isDayOneCategory, peekDayOneMarks } from './dayone';
 import * as db from './db';
 import { BUILTINS } from './model';
 import { createDeviceKey, deviceKeyFromB64, isLegacyPinSettings, isOpenSettings, migrateVault } from './open-vault';
@@ -605,22 +605,26 @@ bindSyncRefresh(async () => {
 
 let applyingDayOneMark = false;
 
-/** Finish a Day One link that was interrupted when the shortcut took the screen. */
+/** Finish Day One links that were interrupted when the shortcut took the screen. */
 export async function resumeDayOneMark(): Promise<void> {
   if (!app.unlocked || applyingDayOneMark) return;
-  const pending = peekDayOneMark();
-  if (!pending) return;
-  const category = app.categories.find((item) => item.id === pending.categoryId);
-  if (!category || !isDayOneCategory(category)) {
-    clearDayOneMark();
-    return;
-  }
+  const pending = peekDayOneMarks();
+  if (!pending.length) return;
   applyingDayOneMark = true;
   try {
-    await saveEntry({ ...pending, dayOneLinked: true, values: { ...pending.values } });
-    clearDayOneMark(pending.id);
-  } catch (error) {
-    console.error(error);
+    for (const entry of pending) {
+      const category = app.categories.find((item) => item.id === entry.categoryId);
+      if (!category || !isDayOneCategory(category)) {
+        clearDayOneMark(entry.id);
+        continue;
+      }
+      try {
+        await saveEntry({ ...entry, dayOneLinked: true, values: { ...entry.values } });
+        clearDayOneMark(entry.id);
+      } catch (error) {
+        console.error(error);
+      }
+    }
   } finally {
     applyingDayOneMark = false;
   }

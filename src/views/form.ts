@@ -3,6 +3,7 @@ import { confirmDeleteEntry } from '../delete-entry';
 import {
   clearDayOneMark,
   dayOnePayload,
+  dayOneShortcutDownloadHtml,
   dayOneShortcutUrl,
   dayOneStatusHtml,
   diaryTitleField,
@@ -55,6 +56,7 @@ export function renderForm(root: HTMLElement, mode: { categoryId?: string; entry
   root.innerHTML = `<form id="entry-form" class="entry-form record-form slip" data-testid="entry-form">
     ${existing?.authorName && existing.authorName.trim() !== 'なまえ' ? `<p class="hint" data-testid="entry-author">${esc(existing.authorName)} の記録</p>` : ''}
     ${existing && dayOne ? dayOneStatusHtml(existing.dayOneLinked === true) : ''}
+    ${existing && dayOne ? dayOneShortcutDownloadHtml() : ''}
     ${categoryDraft.fields.map((field) => fieldBlock(field, initial[field.id], selectChoices(field, app.entries.filter((entry) => entry.categoryId === category.id)), focusId === field.id)).join('')}
     ${existing ? '<button type="button" class="text-btn danger-text" data-testid="delete-entry">この記録をけす</button>' : ''}
     ${entryActionsHtml(!!existing, mode.continueAfterSave, dayOne)}

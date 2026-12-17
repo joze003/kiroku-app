@@ -102,6 +102,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,ico,woff2}'],
         navigateFallback: 'index.html',
+        navigateFallbackDenylist: [/\/pipinote\.shortcut$/],
         clientsClaim: true,
         skipWaiting: false,
       },
