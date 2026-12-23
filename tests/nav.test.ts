@@ -29,6 +29,7 @@ describe('two-tab board', () => {
     expect(parseHash('#/timeline')).toEqual({ name: 'timeline' });
     expect(parseHash('#/timeline/fav')).toEqual({ name: 'timeline' });
     expect(parseHash('#/menu')).toEqual({ name: 'menu' });
+    expect(parseHash('#/notifications')).toEqual({ name: 'notifications' });
   });
 
   it('makes every 記す tile add something, and every 見る tile open a list', () => {

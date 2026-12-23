@@ -5,6 +5,7 @@ import { categoryToStored, decryptAccount, decryptCategory, decryptEntry, encryp
 import { coupleKeyFromPassphrase, keyCheckMatches, makeInviteCode, normalizeInviteCode, normalizeServerUrl, sealKeyCheck, unwrapRawKey, wrapRawKey } from './crypto';
 import { runSyncCycle, type CycleResult } from './engine';
 import { explainSyncError } from './errors';
+import { bindNotifyView, queueNotificationRefresh } from '../notify-sync';
 import { isSharedAccount, isSharedCategory } from './merge';
 import {
   createHousehold,
@@ -380,6 +381,7 @@ async function cycle(): Promise<void> {
       }
     }
     notifyStatus();
+    queueNotificationRefresh();
   } catch (error) {
     console.error(error);
     lastError = explainSyncError(error);
@@ -393,6 +395,7 @@ export function syncNow(): Promise<void> {
 
 export async function unlockSync(key: CryptoKey): Promise<void> {
   vaultKey = key;
+  bindNotifyView(getSyncView);
   await loadSyncSettings();
   if (settings?.wrappedKeyIv && settings.wrappedKeyCt) {
     try {
@@ -436,6 +439,7 @@ export async function forgetSync(): Promise<void> {
   disarm();
   coupleKey = null;
   vaultKey = null;
+  bindNotifyView(getSyncView);
   tombstones.clear();
   members = [];
   settings = null;

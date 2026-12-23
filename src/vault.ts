@@ -1,7 +1,8 @@
 import { decryptJson, encryptJson } from './crypto';
 import { linkedFlag } from './dayone';
 import { normalizeStamp, resolveCategorySharing } from './model';
-import type { Account, Category, Entry, FieldDef, StoredAccount, StoredCategory, StoredEntry } from './types';
+import { normalizeNotify } from './notify';
+import type { Account, Category, CategoryNotify, Entry, FieldDef, StoredAccount, StoredCategory, StoredEntry } from './types';
 
 interface SecretCategoryPayload {
   name: string;
@@ -11,6 +12,7 @@ interface SecretCategoryPayload {
   fields: FieldDef[];
   history?: boolean;
   builtin?: string;
+  notify?: CategoryNotify;
 }
 
 interface SecretEntryPayload {
@@ -51,6 +53,7 @@ export function categoryToStored(cat: Category): StoredCategory {
     history: cat.history === true || undefined,
     sharing: resolveCategorySharing(cat),
     updatedAt: cat.updatedAt ?? 0,
+    notify: normalizeNotify(cat.notify, false),
   };
 }
 
@@ -63,6 +66,7 @@ export async function encryptCategory(cat: Category, key: CryptoKey): Promise<St
     fields: cat.fields,
     history: cat.history === true || undefined,
     builtin: cat.builtin,
+    notify: normalizeNotify(cat.notify, true),
   };
   const sealed = await encryptJson(payload, key);
   return {
@@ -91,6 +95,7 @@ export async function decryptCategory(stored: StoredCategory, key: CryptoKey | n
       history: stored.history === true || undefined,
       sharing: sharingOf({ ...stored, updatedAt: updatedOf(stored) }),
       updatedAt: updatedOf(stored),
+      notify: normalizeNotify(stored.notify, false),
     };
   }
   if (!key || !stored.iv || !stored.ct) throw new Error('locked');
@@ -113,6 +118,7 @@ export async function decryptCategory(stored: StoredCategory, key: CryptoKey | n
       updatedAt: updatedOf(stored),
     }),
     updatedAt: updatedOf(stored),
+    notify: normalizeNotify(payload.notify, true),
   };
 }
 

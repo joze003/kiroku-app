@@ -779,6 +779,15 @@ body:has(.entry-actions) #toast { bottom: calc(148px + env(safe-area-inset-botto
 .switch-row { justify-content: space-between; color: var(--ink); font-weight: 500; }
 .switch-row small, .menu-item small { display: block; font-weight: 400; color: var(--ink-2); font-size: 12px; }
 .switch-row input, .checkline input { width: 18px; height: 18px; accent-color: var(--ink); }
+.notify-block, .notify-device { margin: 8px 0 4px; }
+.notify-block h2, .notify-device h2 { margin: 12px 0 0; font-size: 15px; }
+.notify-status { margin: 8px 0 12px; color: var(--ink-2); font-size: 13px; }
+.notify-timing { padding: 4px 0 8px; }
+.notify-chips { display: flex; flex-wrap: wrap; gap: 10px 14px; padding: 4px 0 8px; }
+.notify-time { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.notify-time .select-shell { max-width: none; }
+.notify-time small { color: var(--ink-3); font-size: 11px; }
+.notify-block .switch-row input:disabled { opacity: 0.45; }
 .cat-tools { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 .cat-tools input[type="search"], .view-find input[type="search"] { border-bottom: 1px solid var(--ink); border-radius: 0; }
 .view-find { display: flex; flex-direction: column; margin: 4px 0 0; }

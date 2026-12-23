@@ -1,4 +1,5 @@
 import { linkedFlag } from '../dayone';
+import { normalizeNotify } from '../notify';
 import type { Account, Category, Entry, FieldDef, FieldType, Value } from '../types';
 import { openSyncPayload, sealSyncPayload } from './crypto';
 import { mergeHousehold } from './merge';
@@ -63,6 +64,7 @@ function categoryFromPayload(value: Category, id: string, updatedAt: number): Ca
     history: value.history === true || undefined,
     sharing: 'shared',
     updatedAt,
+    notify: normalizeNotify(value.notify, !!value.secret),
   };
 }
 

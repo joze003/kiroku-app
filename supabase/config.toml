@@ -9,3 +9,8 @@
 
 [functions.salon-availability]
 verify_jwt = false
+
+# 通知。vapid は公開鍵だけ返す。test / partner-update は関数内で JWT を見る。
+# cron は x-cron-secret で照合する。ダッシュボードでは JWT 検証をオフにする。
+[functions.push-notify]
+verify_jwt = false

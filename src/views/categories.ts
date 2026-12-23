@@ -2,11 +2,13 @@ import { confirmDialog } from '../dialog';
 import { quickField } from '../entry-plan';
 import { chevronSvg, esc, uid } from '../html';
 import { COLORS, ICON_OPTIONS, isSharedCategory, normalizeStamp } from '../model';
+import { DEFAULT_NOTIFY, normalizeNotify } from '../notify';
 import { stampFor, stampStyle, stampTone } from '../present';
 import { navigate, setLeaveGuard } from '../router';
 import { app, deleteCategory, moveCategory, saveCategory } from '../state';
 import { toast } from '../toast';
 import type { Category, FieldDef, FieldType } from '../types';
+import { categoryNotifyHtml, readCategoryNotify } from './category-notify';
 
 const TYPES: { id: FieldType; label: string }[] = [
   { id: 'text', label: 'テキスト' },
@@ -87,7 +89,11 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
     return;
   }
   const draft: Category = existing
-    ? { ...structuredClone(existing), sharing: isSharedCategory(existing) ? 'shared' : 'private' }
+    ? {
+        ...structuredClone(existing),
+        sharing: isSharedCategory(existing) ? 'shared' : 'private',
+        notify: existing.secret ? undefined : (normalizeNotify(existing.notify) ?? { ...DEFAULT_NOTIFY, deadlineDays: [...DEFAULT_NOTIFY.deadlineDays] }),
+      }
     : {
         id: uid(),
         name: '',
@@ -97,6 +103,7 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
         sort: Math.max(0, ...app.categories.map((category) => category.sort)) + 10,
         fields: [{ id: fieldId(), label: 'メモ', type: 'text', quick: true }],
         sharing: 'shared',
+        notify: { ...DEFAULT_NOTIFY, deadlineDays: [...DEFAULT_NOTIFY.deadlineDays] },
       };
   if (!/^#[0-9a-fA-F]{6}$/.test(draft.color)) draft.color = COLORS[3] || '#81B29A';
   if (!draft.fields.some((field) => field.quick && ['text', 'number', 'select', 'select-add', 'date'].includes(field.type))) {
@@ -120,6 +127,7 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
     draft.secret = root.querySelector<HTMLInputElement>('#cat-secret')?.checked ?? draft.secret;
     draft.history = root.querySelector<HTMLInputElement>('#cat-history')?.checked || undefined;
     draft.sharing = root.querySelector<HTMLInputElement>('#cat-share')?.checked ? 'private' : 'shared';
+    draft.notify = readCategoryNotify(root, draft.notify, draft.secret);
     const previous = new Map(draft.fields.map((field) => [field.id, field]));
     const next: FieldDef[] = [];
     root.querySelectorAll<HTMLElement>('.field-card[data-fid]').forEach((row) => {
@@ -270,6 +278,37 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
     root.querySelector('[data-testid="delete-category"]')?.addEventListener('click', () => {
       void remove();
     });
+    root.querySelector<HTMLInputElement>('#cat-secret')?.addEventListener('change', () => {
+      read();
+      if (draft.secret) draft.notify = undefined;
+      else if (!draft.notify) draft.notify = { ...DEFAULT_NOTIFY, deadlineDays: [...DEFAULT_NOTIFY.deadlineDays] };
+      paint();
+    });
+    root.querySelector<HTMLInputElement>('#cat-notify')?.addEventListener('change', () => {
+      read();
+      paint();
+    });
+    root.querySelector<HTMLInputElement>('#cat-notify-deadline')?.addEventListener('change', () => {
+      read();
+      paint();
+    });
+    root.querySelector<HTMLInputElement>('#cat-notify-daily')?.addEventListener('change', () => {
+      read();
+      paint();
+    });
+    root.querySelectorAll<HTMLButtonElement>('[data-deadline-day]').forEach((button) => {
+      button.addEventListener('click', () => {
+        read();
+        const day = Number(button.dataset.deadlineDay);
+        const current = draft.notify ?? { ...DEFAULT_NOTIFY, deadlineDays: [...DEFAULT_NOTIFY.deadlineDays] };
+        const selected = new Set(current.deadlineDays);
+        if (selected.has(day)) selected.delete(day);
+        else selected.add(day);
+        current.deadlineDays = selected.size ? [...selected].sort((a, b) => a - b) : [day];
+        draft.notify = current;
+        paint();
+      });
+    });
   };
   const addOption = (card: HTMLElement | null) => {
     const id = card?.dataset.fid;
@@ -326,7 +365,7 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
     }
     try {
       draft.stamp = normalizeStamp(draft.stamp);
-      await saveCategory({ ...draft, fields: draft.fields.map(persistableField) });
+      await saveCategory({ ...draft, notify: draft.secret ? undefined : draft.notify, fields: draft.fields.map(persistableField) });
       toast('残したよ');
       ignoreDirty = true;
       navigate('/categories');
@@ -358,6 +397,7 @@ export function renderCategoryEdit(root: HTMLElement, id: string): void {
       secret: draft.secret,
       history: !!draft.history,
       sharing: draft.sharing === 'private' ? 'private' : 'shared',
+      notify: draft.secret ? null : (draft.notify ?? null),
       fields: draft.fields.map(persistableField),
     });
   const dirty = () => {
@@ -461,6 +501,7 @@ function editorHtml(draft: Category, existing: boolean, openIds: ReadonlySet<str
     <label class="switch-row"><span>シークレット<small>一覧や集計では、表示するまで隠して暗号化する</small></span><input type="checkbox" id="cat-secret" ${draft.secret ? 'checked' : ''} /></label>
     <label class="switch-row"><span>履歴を管理する<small>記録ごとに完了・未完了を切り替えられる</small></span><input type="checkbox" id="cat-history" data-testid="cat-history" ${draft.history ? 'checked' : ''} /></label>
     <label class="switch-row"><span>自分だけにする（ふたりで共有しない）<small>オフのままなら、ふたりで共有する。オンにすると、この端末から出ない</small></span><input type="checkbox" id="cat-share" data-testid="cat-share" ${draft.sharing === 'private' ? 'checked' : ''} /></label>
+    ${categoryNotifyHtml(draft)}
     ${existing ? '<button type="button" class="text-btn danger-text" data-testid="delete-category">このカテゴリをけす</button>' : ''}
     ${categorySaveBarHtml()}`;
 }

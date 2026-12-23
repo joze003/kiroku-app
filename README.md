@@ -78,6 +78,19 @@ Android, Chrome:
 
 合言葉をわすれると、サーバー上の共有記録は復号できません。バックアップのあいことばは、合言葉とは別です。シークレットのカテゴリも、自分だけにしていなければ共有に含まれる。共有しても、サーバーが見るのは暗号文だけです。
 
+## 通知（1.5.0）
+
+歯車 → 通知設定。ふたり同期がつながっているとき、この端末で Web Push を受け取れる。カテゴリを直す画面で、期限リマインド・毎日リマインド・相手の更新通知をカテゴリごとに決める。シークレットは常にオフ。
+
+暗号化同期の `sync_records` はそのまま。通知に出すカテゴリ名と題名だけ、通知オンのカテゴリに限って `notification_categories` と `reminder_items` に置く。
+
+このリポジトリは関数もマイグレーションも自動では載せない。動かすときは次を一度行う。
+
+1. SQL Editor で `supabase/migrations/004_notifications.sql` を実行する。
+2. Vault に `VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`、`VAPID_SUBJECT`、`PUSH_CRON_SECRET` を入れる。Edge Function の Secrets に同じ名前を入れてもよい。関数は環境変数を先に見る。
+3. `supabase functions deploy push-notify --project-ref yqglinogmwqhuahfhcrj`。`verify_jwt` はオフ。
+4. 15分ごとに `push-notify` の `{ "action": "cron" }` を、`x-cron-secret` 付きで呼ぶ。
+
 ## 米城さんの空き
 
 歯車 → 髪　米城さんの空き。ブラウザからホットペッパーは直接読めない（`Access-Control-Allow-Origin` がない）ので、Supabase Edge Function が中継する。関数のソースは `supabase/functions/salon-availability/`。このリポジトリにはデプロイしない。

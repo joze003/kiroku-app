@@ -12,6 +12,18 @@ export interface FieldDef {
   placeholder?: string;
 }
 
+/** Per-category reminder settings. Synced with the category through couple encryption. */
+export interface CategoryNotify {
+  enabled: boolean;
+  deadlineEnabled: boolean;
+  deadlineDays: number[];
+  deadlineTime: string;
+  dailyEnabled: boolean;
+  dailyTime: string;
+  dailySkipIfRecorded: boolean;
+  partnerUpdateEnabled: boolean;
+}
+
 export interface Category {
   id: string;
   name: string;
@@ -26,6 +38,7 @@ export interface Category {
   /** private stays on this phone. Absent or shared leaves the device, encrypted. */
   sharing?: 'shared' | 'private';
   updatedAt?: number;
+  notify?: CategoryNotify;
 }
 
 export type Value = string | number | boolean | string[];
@@ -60,6 +73,7 @@ export interface StoredCategory {
   history?: boolean;
   sharing?: 'shared' | 'private';
   updatedAt?: number;
+  notify?: CategoryNotify;
   iv?: string;
   ct?: string;
 }

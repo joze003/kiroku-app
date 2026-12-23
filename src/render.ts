@@ -16,6 +16,7 @@ import { renderHome } from './views/home';
 import { renderInstall } from './views/install';
 import { renderMigrate } from './views/lock';
 import { renderMenu } from './views/menu';
+import { NOTIFICATIONS_TITLE, renderNotifications } from './views/notifications';
 import { renderSalon, renderSalonCoupons } from './views/salon';
 import { SALON_COUPON_TITLE, SALON_PATH, SALON_TITLE } from './salons';
 import { renderSecurity } from './views/security';
@@ -35,6 +36,7 @@ const EVA_TITLE_EN: Record<string, string> = {
   カテゴリ編集: 'CATEGORIES',
   バックアップ: 'BACKUP',
   ふたりで共有: 'SYNC',
+  通知設定: 'NOTIFY',
   ホーム画面に追加: 'INSTALL',
   この端末: 'DEVICE',
   暦: 'CALENDAR',
@@ -305,6 +307,9 @@ export function render(): void {
         break;
       case 'sync':
         mount(root, null, { kind: 'title', title: 'ふたりで共有', back: '/menu' }, (body) => renderSync(body));
+        break;
+      case 'notifications':
+        mount(root, null, { kind: 'title', title: NOTIFICATIONS_TITLE, back: '/menu' }, renderNotifications);
         break;
       case 'salon':
         mount(root, null, { kind: 'title', title: SALON_TITLE, back: '/menu' }, (body) => renderSalon(body, entered));
