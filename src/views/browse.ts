@@ -30,7 +30,7 @@ export function renderBrowse(root: HTMLElement): void {
       if (count) count.textContent = `検索結果 ${matched.length}件`;
       board.hidden = true;
       hits.hidden = false;
-      renderDayGroups(hits, groupByDay(app.categories, matched), app.categories, '該当する記録はないよ', Date.now(), false, true);
+      renderDayGroups(hits, groupByDay(app.categories, matched), app.categories, '該当する記録はないよ', false, true);
       return;
     }
     if (count) count.textContent = '';

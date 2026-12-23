@@ -1,6 +1,6 @@
 import { dayOneBadgeHtml, isDayOneCategory } from './dayone';
 import { esc, linkify } from './html';
-import { entrySubtitle, entryTitle, formatTime, isPasswordField, occurredAt, relativeDayHeading, type DayGroup } from './model';
+import { entrySubtitle, entryTitle, isPasswordField, relativeDayHeading, type DayGroup } from './model';
 import { stampFor, stampStyle, stampTone } from './present';
 import { navigate } from './router';
 import { confirmDeleteEntry } from './delete-entry';
@@ -82,7 +82,6 @@ function textCopyButtons(entry: Entry, category: Category): string {
 }
 
 function rowHtml(entry: Entry, category: Category, showDayOne: boolean): string {
-  const when = occurredAt(entry, category);
   const figure = figureOf(entry, category);
   const meta = metaLine(entry, category, figure);
   const rating = ratingOf(entry, category);
@@ -96,7 +95,6 @@ function rowHtml(entry: Entry, category: Category, showDayOne: boolean): string 
   return `<li class="ruled-row swipe-row ${category.secret ? 'is-secret' : ''} ${category.history ? 'has-history' : ''} ${dayOne ? 'has-dayone' : ''}">
     <div class="entry-front">
       <div class="ruled-main" role="button" tabindex="0" data-entry="${esc(entry.id)}" aria-label="${esc(entryTitle(entry, category))}">
-        <span class="t">${esc(formatTime(when))}</span>
         <span class="c ${stampTone(category)}"${stampStyle(category)}>${esc(stampFor(category))}</span>
         <span class="ti">${linkify(entryTitle(entry, category))}<span class="me">${linkify(meta)}${diamonds(rating)}${who}</span></span>
         <span class="v">${value}</span>
@@ -239,7 +237,7 @@ export function renderEntryList(container: HTMLElement, entries: Entry[], catego
 }
 
 /** Year and month folds. The newest year and its newest month start open, unless every fold should stay open. */
-export function dayGroupsMarkup(groups: DayGroup[], empty: string, now = Date.now(), openAll = false): string {
+export function dayGroupsMarkup(groups: DayGroup[], empty: string, openAll = false): string {
   if (!groups.length) return `<div class="empty"><p>${esc(empty)}</p></div>`;
   type MonthFold = { key: string; label: string; days: string };
   type YearFold = { year: number; months: MonthFold[] };
@@ -259,7 +257,7 @@ export function dayGroupsMarkup(groups: DayGroup[], empty: string, now = Date.no
       monthFold = { key, label: `${month}月`, days: '' };
       yearFold.months.push(monthFold);
     }
-    monthFold.days += `<section class="section"><h2>${esc(relativeDayHeading(group.ts, now))}</h2><div data-day="${esc(group.key)}"></div></section>`;
+    monthFold.days += `<section class="section"><h2>${esc(relativeDayHeading(group.ts))}</h2><div data-day="${esc(group.key)}"></div></section>`;
   }
   const openYear = years[0]?.year;
   const openMonth = years[0]?.months[0]?.key;
@@ -277,8 +275,8 @@ export function dayGroupsMarkup(groups: DayGroup[], empty: string, now = Date.no
     .join('');
 }
 
-export function renderDayGroups(container: HTMLElement, groups: DayGroup[], categories: Category[], empty: string, now = Date.now(), showDayOne = false, openAll = false): void {
-  container.innerHTML = dayGroupsMarkup(groups, empty, now, openAll);
+export function renderDayGroups(container: HTMLElement, groups: DayGroup[], categories: Category[], empty: string, showDayOne = false, openAll = false): void {
+  container.innerHTML = dayGroupsMarkup(groups, empty, openAll);
   if (!groups.length) return;
   for (const group of groups) {
     const host = container.querySelector<HTMLElement>(`[data-day="${CSS.escape(group.key)}"]`);
