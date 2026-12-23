@@ -2,6 +2,7 @@ import { sanitizeAccount } from './accounts';
 import { BackupFormatError, PassphraseError, openWithPassphrase, sealWithPassphrase } from './crypto';
 import { linkedFlag } from './dayone';
 import { normalizeStamp, resolveCategorySharing } from './model';
+import { normalizeNotify } from './notify';
 import type { Account, BackupPlain, Category, Entry, FieldDef, FieldType, Value } from './types';
 
 const FIELD_TYPES = new Set<FieldType>(['text', 'number', 'rating', 'date', 'deadline', 'select', 'select-add', 'checkbox']);
@@ -78,6 +79,7 @@ function normalizeCategory(raw: Partial<Category>, index: number): Category {
       updatedAt,
     }),
     updatedAt,
+    notify: normalizeNotify(raw.notify, !!raw.secret),
   };
 }
 

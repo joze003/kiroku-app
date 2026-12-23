@@ -14,6 +14,7 @@ export const MENU_LINKS: [string, string, string][] = [
   ['/stats', '振', 'ふりかえり'],
   ['/categories', '類', 'カテゴリ編集'],
   ['/sync', '共', 'ふたりで共有'],
+  ['/notifications', '通', '通知設定'],
   ['/backup', '控', 'バックアップ'],
 ];
 

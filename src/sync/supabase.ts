@@ -83,6 +83,12 @@ export async function sessionUserId(client: SupabaseClient): Promise<string | nu
   return identity?.id ?? null;
 }
 
+export async function sessionAccessToken(client: SupabaseClient): Promise<string | null> {
+  const { data, error } = await client.auth.getSession();
+  raise(error);
+  return data.session?.access_token ?? null;
+}
+
 export interface OwnHousehold {
   id: string;
   inviteCode: string;

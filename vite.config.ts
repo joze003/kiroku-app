@@ -105,6 +105,7 @@ export default defineConfig({
         navigateFallbackDenylist: [/\/pipinote\.shortcut$/],
         clientsClaim: true,
         skipWaiting: false,
+        importScripts: ['push-sw.js'],
       },
       devOptions: { enabled: false },
     }),

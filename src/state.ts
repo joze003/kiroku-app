@@ -22,6 +22,7 @@ import { SYNC_SETTINGS_KEY } from './sync/types';
 import { toast } from './toast';
 import type { Account, BackupPlain, Category, Entry, Settings, StoredCategory, Value } from './types';
 import { categoryToStored, decryptAccount, decryptCategory, decryptEntry, encryptCategory, encryptEntry, entryToStored, materialize } from './vault';
+import { bindNotifyVault, queueNotificationRefresh, queuePartnerUpdate } from './notify-sync';
 
 export const app = {
   booted: false,
@@ -229,6 +230,8 @@ async function enterApp(settings: Settings, key: CryptoKey): Promise<void> {
     console.error(error);
   }
   await unlockSync(key);
+  bindNotifyVault(key);
+  queueNotificationRefresh();
   void rememberPersist();
   emit();
 }
@@ -356,6 +359,8 @@ export async function setShowSecrets(on: boolean): Promise<void> {
 }
 
 export async function saveEntry(entry: Entry, refresh = true, options?: { dropTombstone?: boolean }): Promise<void> {
+  let savedCategory: Category | undefined;
+  let savedEntry: Entry | undefined;
   await withSyncLock(async () => {
     if (options?.dropTombstone) await dropEntryTombstone(entry.id);
     const storedCategory = await db.getCategory(entry.categoryId);
@@ -371,8 +376,12 @@ export async function saveEntry(entry: Entry, refresh = true, options?: { dropTo
     next = assignAuthor(next, category);
     const stored = storedCategory.secret ? await encryptEntry(next, requireKey()) : entryToStored(next);
     await db.putEntry(stored);
+    savedCategory = category;
+    savedEntry = next;
   });
   void syncNow();
+  queueNotificationRefresh();
+  if (savedCategory && savedEntry) queuePartnerUpdate(savedCategory, savedEntry);
   if (refresh) {
     await reload();
     emit();
@@ -396,6 +405,7 @@ export async function deleteEntry(id: string, sync = true): Promise<void> {
     if (plain && category) await afterEntryDeleted(plain, category);
   });
   if (sync) void syncNow();
+  queueNotificationRefresh();
   await reload();
   emit();
 }
@@ -432,6 +442,7 @@ export async function saveCategory(category: Category): Promise<void> {
     await afterCategorySaved(next, previous);
   });
   void syncNow();
+  queueNotificationRefresh();
   await reload();
   emit();
 }
@@ -446,6 +457,7 @@ export async function deleteCategory(id: string): Promise<void> {
     if (plain) await afterCategoryDeleted(plain, storedEntries.map((entry) => entry.id));
   });
   void syncNow();
+  queueNotificationRefresh();
   await reload();
   emit();
 }
@@ -489,6 +501,7 @@ async function reorderCategoryToIndex(id: string, targetIndex: number): Promise<
     await db.putCategories(rewritten);
   });
   void syncNow();
+  queueNotificationRefresh();
   await reload();
   emit();
 }
@@ -565,6 +578,7 @@ export async function commitImport(data: BackupPlain): Promise<void> {
     app.showSecrets = false;
   });
   void syncNow();
+  queueNotificationRefresh();
   await reload();
   emit();
 }
@@ -572,6 +586,7 @@ export async function commitImport(data: BackupPlain): Promise<void> {
 export async function wipeAll(): Promise<void> {
   await withSyncLock(async () => {
     await forgetSync();
+    bindNotifyVault(null);
     await db.deleteDatabase();
   });
   app.settings = null;

@@ -2,11 +2,19 @@ import { esc } from './html';
 
 /** What changed in this version. Shown under the version line in 設定. */
 export const RELEASE_NOTES = [
-  'パソコン画面で横幅と本文欄を広くして、書きやすくした',
+  '設定に通知設定を足して、このiPhoneで通知を受け取れるようにした',
+  'カテゴリごとに期限リマインド、毎日リマインド、相手の更新通知を選べるようにした',
+  'シークレットのカテゴリは通知を常にオフにした',
 ];
 
 /** Earlier versions, kept collapsed under the latest notes. */
 export const PREVIOUS_RELEASES = [
+  {
+    version: '1.4.4',
+    notes: [
+      'パソコン画面で横幅と本文欄を広くして、書きやすくした',
+    ],
+  },
   {
     version: '1.4.3',
     notes: [

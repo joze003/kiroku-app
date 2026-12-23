@@ -360,7 +360,9 @@ html[data-display='eva'] .coupon-option:has(input:checked) {
   border-color: var(--eva-orange);
 }
 
-html[data-display='eva'] .design-block > h2 { color: var(--eva-orange); }
+html[data-display='eva'] .design-block > h2,
+html[data-display='eva'] .notify-block > h2,
+html[data-display='eva'] .notify-device > h2 { color: var(--eva-orange); }
 html[data-display='eva'] .menu .eva-kicker { margin: 0 0 4px; }
 html[data-display='eva'] .menu-item:last-child { border-bottom: 0; }
 
