@@ -42,15 +42,16 @@ describe('dates and search', () => {
     expect(dayKey(parseFieldDate('2026-12-06'))).toBe('2026-12-06');
   });
 
-  it('labels today and yesterday, and keeps older days on the calendar', () => {
-    const now = new Date(2026, 11, 12, 21).getTime();
+  it('labels each day with the calendar date', () => {
     const today = new Date(2026, 11, 12, 8).getTime();
     const yesterday = new Date(2026, 11, 11, 23).getTime();
     const older = new Date(2026, 11, 10, 12).getTime();
     expect(formatDayHeading(older)).toBe('2026年12月10日（木）');
-    expect(relativeDayHeading(today, now)).toBe(`今日 · ${formatDayHeading(today)}`);
-    expect(relativeDayHeading(yesterday, now)).toBe(`昨日 · ${formatDayHeading(yesterday)}`);
-    expect(relativeDayHeading(older, now)).toBe(formatDayHeading(older));
+    expect(relativeDayHeading(today)).toBe(formatDayHeading(today));
+    expect(relativeDayHeading(yesterday)).toBe(formatDayHeading(yesterday));
+    expect(relativeDayHeading(older)).toBe(formatDayHeading(older));
+    expect(relativeDayHeading(today)).not.toContain('今日');
+    expect(relativeDayHeading(yesterday)).not.toContain('昨日');
   });
 
   it('groups entries under their day, newest first', () => {
@@ -62,7 +63,7 @@ describe('dates and search', () => {
     ];
     const groups = groupByDay([alcohol], entries);
     expect(groups.map((group) => group.entries.map((entry) => entry.id))).toEqual([['new'], ['old']]);
-    expect(relativeDayHeading(groups[0]!.ts, now)).toBe(`今日 · ${formatDayHeading(groups[0]!.ts)}`);
+    expect(relativeDayHeading(groups[0]!.ts)).toBe(formatDayHeading(groups[0]!.ts));
   });
 
   it('folds record lists by year and month, opening the newest ones', () => {
@@ -75,9 +76,9 @@ describe('dates and search', () => {
         { key: '2024-01-02', ts: older, entries: [] },
       ],
       'ない',
-      now,
     );
-    expect(html).toContain('今日 · 2026年12月18日');
+    expect(html).toContain('2026年12月18日');
+    expect(html).not.toContain('今日');
     expect(html).toContain('2026年11月2日');
     expect(html).toContain('2024年1月2日');
     const newest = html.indexOf('<details class="fold-year" open><summary>2026年</summary>');
@@ -93,7 +94,6 @@ describe('dates and search', () => {
         { key: '2024-01-02', ts: older, entries: [] },
       ],
       'ない',
-      now,
       true,
     );
     expect(opened).toContain('<details class="fold-year" open><summary>2024年</summary>');

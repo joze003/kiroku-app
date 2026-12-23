@@ -73,16 +73,16 @@ export function renderCategory(root: HTMLElement, id: string): void {
     if (count) count.textContent = narrowed ? `絞り込み結果 ${matched.length}件 / ${entries.length}件` : '';
     if (!category.history) {
       completedList.innerHTML = '';
-      renderDayGroups(openList, groupByDay([category], matched), app.categories, narrowed ? '該当する記録はないよ' : '記録はまだないよ', Date.now(), dayOne, narrowed);
+      renderDayGroups(openList, groupByDay([category], matched), app.categories, narrowed ? '該当する記録はないよ' : '記録はまだないよ', dayOne, narrowed);
       return;
     }
     const open = matched.filter((entry) => !entry.completed);
     const completed = matched.filter((entry) => entry.completed);
     openList.innerHTML = '<section class="section"><h2>未完了</h2><div data-entry-groups></div></section>';
-    renderDayGroups(openList.querySelector<HTMLElement>('[data-entry-groups]')!, groupByDay([category], open), app.categories, narrowed ? '該当する記録はないよ' : '記録はまだないよ', Date.now(), dayOne, narrowed);
+    renderDayGroups(openList.querySelector<HTMLElement>('[data-entry-groups]')!, groupByDay([category], open), app.categories, narrowed ? '該当する記録はないよ' : '記録はまだないよ', dayOne, narrowed);
     if (completed.length) {
       completedList.innerHTML = '<section class="section"><h2>完了項目</h2><div data-entry-groups></div></section>';
-      renderDayGroups(completedList.querySelector<HTMLElement>('[data-entry-groups]')!, groupByDay([category], completed), app.categories, '', Date.now(), dayOne, narrowed);
+      renderDayGroups(completedList.querySelector<HTMLElement>('[data-entry-groups]')!, groupByDay([category], completed), app.categories, '', dayOne, narrowed);
     } else {
       completedList.innerHTML = '';
     }
@@ -155,7 +155,6 @@ export function renderWant(root: HTMLElement): void {
         const artist = typeof entry.values.artist === 'string' ? entry.values.artist : '';
         return `<li class="ruled-row has-action">
           <button type="button" class="ruled-main" data-entry="${esc(entry.id)}">
-            <span class="t"></span>
             <span class="c ${stampTone(category)}"${stampStyle(category)}>${esc(stampFor(category))}</span>
             <span class="ti">${esc(song)}<span class="me">${esc(artist)}</span></span>
             <span class="v"></span>

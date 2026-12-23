@@ -8,7 +8,7 @@ import {
   rememberDayOneMarks,
 } from '../dayone';
 import { esc } from '../html';
-import { entrySubtitle, entryTitle, formatTime, groupByDay, occurredAt, relativeDayHeading } from '../model';
+import { entrySubtitle, entryTitle, groupByDay, relativeDayHeading } from '../model';
 import { stampFor, stampStyle, stampTone } from '../present';
 import { app, saveEntry } from '../state';
 import { toast } from '../toast';
@@ -147,11 +147,9 @@ export function renderDayOneBulk(root: HTMLElement, categoryId: string): void {
 
 function rowHtml(entry: Entry, category: Category): string {
   const linked = entry.dayOneLinked === true;
-  const when = occurredAt(entry, category);
   return `<li class="ruled-row">
     <label class="dayone-pick${linked ? ' is-linked' : ''}">
       <input type="checkbox" class="dayone-check" data-pick="${esc(entry.id)}" ${linked ? 'disabled' : ''} aria-label="${esc(entryTitle(entry, category))}を選ぶ" />
-      <span class="t">${esc(formatTime(when))}</span>
       <span class="c ${stampTone(category)}"${stampStyle(category)}>${esc(stampFor(category))}</span>
       <span class="ti">${esc(entryTitle(entry, category))}<span class="me">${esc(entrySubtitle(entry, category))}</span></span>
       ${dayOneBadgeHtml(linked)}

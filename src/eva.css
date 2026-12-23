@@ -405,8 +405,11 @@ html[data-display='eva'] .app-version {
   letter-spacing: 0.04em;
 }
 html[data-display='eva'] .release-notes { color: #e09840; }
+html[data-display='eva'] .past-release > summary { color: #e09840; }
 html[data-display='eva'] .fold-year > summary,
 html[data-display='eva'] .fold-month > summary { color: var(--eva-orange); }
+html[data-display='eva'] .fold-year .section h2,
+html[data-display='eva'] .fold-month .section h2 { color: #e09840; }
 html[data-display='eva'] .salon-month .daycell.is-week {
   background: var(--eva-orange);
   color: #140c06;

@@ -248,15 +248,9 @@ export function formatDayHeading(ts: number): string {
   return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日（${weekday}）`;
 }
 
-/** 今日 / 昨日, with the calendar day and year so an older list stays readable. */
-export function relativeDayHeading(ts: number, now = Date.now()): string {
-  const dated = formatDayHeading(ts);
-  const key = dayKey(ts);
-  if (key === todayISO(new Date(now))) return `今日 · ${dated}`;
-  const previous = new Date(now);
-  previous.setDate(previous.getDate() - 1);
-  if (key === todayISO(previous)) return `昨日 · ${dated}`;
-  return dated;
+/** Calendar day heading used on record lists. */
+export function relativeDayHeading(ts: number): string {
+  return formatDayHeading(ts);
 }
 
 export function formatTime(ts: number): string {
