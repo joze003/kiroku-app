@@ -2,14 +2,20 @@ import { esc } from './html';
 
 /** What changed in this version. Shown under the version line in 設定. */
 export const RELEASE_NOTES = [
-  'Day Oneのショートカットを差し替えた',
-  '設定のバージョン履歴で、最新の変更を出し、過去の変更は閉じて残すようにした',
-  '日付から「今日」「昨日」を外し、日付だけにした',
-  '見る画面の日付を控えめにし、一覧の時間表示をやめた',
+  'パソコン画面で横幅と本文欄を広くして、書きやすくした',
 ];
 
 /** Earlier versions, kept collapsed under the latest notes. */
 export const PREVIOUS_RELEASES = [
+  {
+    version: '1.4.3',
+    notes: [
+      'Day Oneのショートカットを差し替えた',
+      '設定のバージョン履歴で、最新の変更を出し、過去の変更は閉じて残すようにした',
+      '日付から「今日」「昨日」を外し、日付だけにした',
+      '見る画面の日付を控えめにし、一覧の時間表示をやめた',
+    ],
+  },
   {
     version: '1.4.2',
     notes: [

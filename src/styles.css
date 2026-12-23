@@ -1606,3 +1606,15 @@ h2.lock-title {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* PC: wider notebook and a taller writing area. Phone layout stays unchanged. */
+@media (min-width: 768px) {
+  #app,
+  #app::before {
+    width: min(820px, 100%);
+  }
+  .field textarea {
+    min-height: 280px;
+    resize: vertical;
+  }
+}
