@@ -202,10 +202,13 @@ async function fetchPublicUrl(rawUrl: string): Promise<FetchedUrlInfo> {
 
 async function callGemini(apiKey: string, parts: unknown[], systemInstruction: string): Promise<unknown> {
   const model = env('GEMINI_MODEL') || 'gemini-2.5-flash';
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const response = await fetch(endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey,
+    },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: systemInstruction }] },
       contents: [{ role: 'user', parts }],
@@ -219,6 +222,8 @@ async function callGemini(apiKey: string, parts: unknown[], systemInstruction: s
     throw new Error('rate_limit');
   }
   if (!response.ok) {
+    const detail = (await response.text().catch(() => '')).replaceAll(apiKey, '[redacted]').slice(0, 300);
+    console.error('ai-assist gemini error', response.status, detail);
     throw new Error(`gemini_${response.status}`);
   }
   const payload = (await response.json()) as {
