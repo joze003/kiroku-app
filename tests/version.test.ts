@@ -9,17 +9,20 @@ describe('version label', () => {
 
   it('lists this release under the version text and keeps older notes closed', () => {
     const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
-    expect(pkg.version).toBe('1.5.0');
-    expect(RELEASE_NOTES).toHaveLength(3);
-    expect(PREVIOUS_RELEASES[0]?.version).toBe('1.4.4');
-    expect(PREVIOUS_RELEASES[0]?.notes).toHaveLength(1);
-    expect(PREVIOUS_RELEASES[1]?.version).toBe('1.4.3');
-    expect(PREVIOUS_RELEASES[1]?.notes).toHaveLength(4);
-    expect(PREVIOUS_RELEASES[2]?.version).toBe('1.4.2');
-    expect(PREVIOUS_RELEASES[2]?.notes).toHaveLength(8);
+    expect(pkg.version).toBe('1.6.0');
+    expect(RELEASE_NOTES).toHaveLength(4);
+    expect(PREVIOUS_RELEASES[0]?.version).toBe('1.5.0');
+    expect(PREVIOUS_RELEASES[0]?.notes).toHaveLength(3);
+    expect(PREVIOUS_RELEASES[1]?.version).toBe('1.4.4');
+    expect(PREVIOUS_RELEASES[1]?.notes).toHaveLength(1);
+    expect(PREVIOUS_RELEASES[2]?.version).toBe('1.4.3');
+    expect(PREVIOUS_RELEASES[2]?.notes).toHaveLength(4);
+    expect(PREVIOUS_RELEASES[3]?.version).toBe('1.4.2');
+    expect(PREVIOUS_RELEASES[3]?.notes).toHaveLength(8);
     const html = releaseNotesHtml();
     expect(html.startsWith('<ul class="release-notes"')).toBe(true);
     for (const note of RELEASE_NOTES) expect(html).toContain(note);
+    expect(html).toContain('<details class="past-release"><summary>1.5.0 の変更</summary>');
     expect(html).toContain('<details class="past-release"><summary>1.4.4 の変更</summary>');
     expect(html).toContain('<details class="past-release"><summary>1.4.3 の変更</summary>');
     expect(html).toContain('<details class="past-release"><summary>1.4.2 の変更</summary>');

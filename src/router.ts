@@ -27,6 +27,7 @@ export type Route =
   | { name: 'notifications' }
   | { name: 'salon' }
   | { name: 'salon-coupons' }
+  | { name: 'ai-capture' }
   | { name: 'join'; code: string };
 
 export function parseHash(hash: string): Route {
@@ -47,6 +48,7 @@ export function parseHash(hash: string): Route {
   if (parts[0] === 'notifications') return { name: 'notifications' };
   if (parts[0] === 'salon' && parts[1] === 'coupons') return { name: 'salon-coupons' };
   if (parts[0] === 'salon') return { name: 'salon' };
+  if (parts[0] === 'ai-capture') return { name: 'ai-capture' };
   if (parts[0] === 'join' && parts[1]) return { name: 'join', code: id(1) };
   if (parts[0] === 'categories' && parts[1] === 'new') return { name: 'category-edit', id: 'new' };
   if (parts[0] === 'categories' && parts[1]) return { name: 'category-edit', id: id(1) };

@@ -5,6 +5,7 @@ import { formatDayHeading } from './model';
 import { stampFor, stampStyle, warekiHeading, weekdayKanji } from './present';
 import { TAB_LABELS, navigate, parseHash, returnPath, setLeaveGuard, type Route, type TabName } from './router';
 import { app } from './state';
+import { renderAiCapture } from './views/ai-capture';
 import { renderBackup } from './views/backup-view';
 import { renderCalendar, renderDay } from './views/calendar';
 import { CATEGORIES_TITLE, renderCategories, renderCategoryEdit } from './views/categories';
@@ -48,6 +49,7 @@ const EVA_TITLE_EN: Record<string, string> = {
   招待をうける: 'JOIN',
   [SALON_TITLE]: 'SALON',
   [SALON_COUPON_TITLE]: 'COUPON',
+  AIおまかせ登録: 'AI CAPTURE',
 };
 
 const TABS: { id: TabName; href: string; label: string }[] = [
@@ -147,6 +149,43 @@ function bindChrome(root: HTMLElement): void {
   });
 }
 
+type ScrollSnapshot = {
+  scrollTop: number;
+  folds: Map<string, boolean>;
+};
+
+function foldKey(details: HTMLDetailsElement): string {
+  const section = details.closest('#cat-open')
+    ? 'open'
+    : details.closest('#cat-completed')
+      ? 'completed'
+      : 'root';
+  const parentYear = details.classList.contains('fold-month')
+    ? details.parentElement?.closest('details.fold-year')?.querySelector(':scope > summary')?.textContent?.trim() ?? ''
+    : '';
+  const label = details.querySelector(':scope > summary')?.textContent?.trim() ?? '';
+  return `${section}|${parentYear}|${label}`;
+}
+
+function captureScrollSnapshot(root: HTMLElement): ScrollSnapshot {
+  const content = root.querySelector<HTMLElement>('.content');
+  const folds = new Map<string, boolean>();
+  root.querySelectorAll<HTMLDetailsElement>('details.fold-year, details.fold-month').forEach((details) => {
+    folds.set(foldKey(details), details.open);
+  });
+  return { scrollTop: content?.scrollTop ?? 0, folds };
+}
+
+function restoreScrollSnapshot(root: HTMLElement, content: HTMLElement, snapshot: ScrollSnapshot): void {
+  root.querySelectorAll<HTMLDetailsElement>('details.fold-year, details.fold-month').forEach((details) => {
+    const saved = snapshot.folds.get(foldKey(details));
+    if (saved !== undefined) details.open = saved;
+  });
+  content.scrollTop = snapshot.scrollTop;
+}
+
+let pendingSnapshot: ScrollSnapshot | null = null;
+
 function mount(root: HTMLElement, tab: TabName | null, header: Header, view: (body: HTMLElement) => void): void {
   root.replaceChildren();
   const screen = document.createElement('div');
@@ -176,6 +215,10 @@ function mount(root: HTMLElement, tab: TabName | null, header: Header, view: (bo
     const searchControls = body.querySelectorAll<HTMLElement>('.view-find, .cat-tools');
     searchControls.forEach((controls) => searchDock?.append(controls));
     searchDock.hidden = searchDock.childElementCount === 0;
+  }
+  if (pendingSnapshot) {
+    restoreScrollSnapshot(root, content, pendingSnapshot);
+    pendingSnapshot = null;
   }
 }
 
@@ -210,6 +253,7 @@ function newEntryTitle(id: string): string {
 }
 
 let renderedRoute = '';
+let renderedHash = '';
 
 export function render(): void {
   const root = document.getElementById('app');
@@ -238,8 +282,11 @@ export function render(): void {
         return;
       }
     }
+    const currentHash = location.hash || '#/';
+    pendingSnapshot = renderedHash === currentHash ? captureScrollSnapshot(root) : null;
     const entered = renderedRoute !== route.name;
     renderedRoute = route.name;
+    renderedHash = currentHash;
     switch (route.name) {
       case 'home':
         mount(root, 'home', { kind: 'mast', gearBack: '/' }, renderHome);
@@ -316,6 +363,9 @@ export function render(): void {
         break;
       case 'salon-coupons':
         mount(root, null, { kind: 'title', title: SALON_COUPON_TITLE, back: SALON_PATH }, (body) => renderSalonCoupons(body, entered));
+        break;
+      case 'ai-capture':
+        mount(root, 'home', { kind: 'title', title: 'AIおまかせ登録', back: '/' }, renderAiCapture);
         break;
       case 'join':
         mount(root, null, { kind: 'title', title: '招待をうける', back: '/menu' }, (body) => renderSync(body, route.code));

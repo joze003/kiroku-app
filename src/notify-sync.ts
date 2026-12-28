@@ -1,7 +1,7 @@
 import * as db from './db';
 import { isSharedCategory } from './model';
 import { notificationsActive, notifyOf, partnerUpdateCopy, planNotificationRows, type ReminderItemRow } from './notify';
-import { sendPartnerUpdate } from './push';
+import { currentPushEndpoint, sendPartnerUpdate } from './push';
 import { clientFor } from './sync/supabase';
 import type { SyncViewState } from './sync/controller';
 import type { Category, Entry } from './types';
@@ -122,13 +122,19 @@ export function queuePartnerUpdate(category: Category, entry: Entry): void {
   if (!isSharedCategory(category) || category.secret) return;
   const copy = partnerUpdateCopy(category, entry, view.displayName);
   const base = typeof location !== 'undefined' ? `${location.origin}${import.meta.env.BASE_URL || '/'}` : 'https://joze003.github.io/kiroku-app/';
+  const householdId = view.householdId;
   const url = `${base.replace(/\/?$/, '/')}#/e/${encodeURIComponent(entry.id)}`;
-  void sendPartnerUpdate({
-    householdId: view.householdId,
-    title: copy.title,
-    body: copy.body,
-    url,
-  }).catch((error) => {
-    console.error(error);
-  });
+  void currentPushEndpoint()
+    .then((senderEndpoint) =>
+      sendPartnerUpdate({
+        householdId,
+        title: copy.title,
+        body: copy.body,
+        url,
+        senderEndpoint,
+      }),
+    )
+    .catch((error) => {
+      console.error(error);
+    });
 }

@@ -14,3 +14,8 @@ verify_jwt = false
 # cron は x-cron-secret で照合する。ダッシュボードでは JWT 検証をオフにする。
 [functions.push-notify]
 verify_jwt = false
+
+# AIおまかせ登録・うろ覚え検索（Gemini API）。関数内で JWT を見る。
+# デプロイ後、ダッシュボードまたは CLI で GEMINI_API_KEY を Secrets / Vault に登録する。
+[functions.ai-assist]
+verify_jwt = false
