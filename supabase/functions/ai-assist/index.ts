@@ -200,21 +200,15 @@ async function fetchPublicUrl(rawUrl: string): Promise<FetchedUrlInfo> {
   }
 }
 
-function geminiEndpoint(model: string, apiKey: string): string {
-  const encodedModel = encodeURIComponent(model);
-  const encodedKey = encodeURIComponent(apiKey);
-  if (apiKey.startsWith('AQ.')) {
-    return `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodedModel}:generateContent?key=${encodedKey}`;
-  }
-  return `https://generativelanguage.googleapis.com/v1beta/models/${encodedModel}:generateContent?key=${encodedKey}`;
-}
-
 async function callGemini(apiKey: string, parts: unknown[], systemInstruction: string): Promise<unknown> {
   const model = env('GEMINI_MODEL') || 'gemini-2.5-flash';
-  const endpoint = geminiEndpoint(model, apiKey);
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const response = await fetch(endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey,
+    },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: systemInstruction }] },
       contents: [{ role: 'user', parts }],
