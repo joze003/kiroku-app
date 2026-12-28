@@ -200,9 +200,18 @@ async function fetchPublicUrl(rawUrl: string): Promise<FetchedUrlInfo> {
   }
 }
 
+function geminiEndpoint(model: string, apiKey: string): string {
+  const encodedModel = encodeURIComponent(model);
+  const encodedKey = encodeURIComponent(apiKey);
+  if (apiKey.startsWith('AQ.')) {
+    return `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodedModel}:generateContent?key=${encodedKey}`;
+  }
+  return `https://generativelanguage.googleapis.com/v1beta/models/${encodedModel}:generateContent?key=${encodedKey}`;
+}
+
 async function callGemini(apiKey: string, parts: unknown[], systemInstruction: string): Promise<unknown> {
   const model = env('GEMINI_MODEL') || 'gemini-2.5-flash';
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const endpoint = geminiEndpoint(model, apiKey);
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -219,6 +228,8 @@ async function callGemini(apiKey: string, parts: unknown[], systemInstruction: s
     throw new Error('rate_limit');
   }
   if (!response.ok) {
+    const detail = (await response.text().catch(() => '')).replaceAll(apiKey, '[redacted]').slice(0, 300);
+    console.error('ai-assist gemini error', response.status, detail);
     throw new Error(`gemini_${response.status}`);
   }
   const payload = (await response.json()) as {
