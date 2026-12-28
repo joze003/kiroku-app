@@ -168,11 +168,24 @@ export async function sendTestPush(): Promise<void> {
   if (!response.ok) throw new Error('test');
 }
 
+export async function currentPushEndpoint(): Promise<string> {
+  if (!pushSupported()) return '';
+  try {
+    const registration = await navigator.serviceWorker.getRegistration();
+    if (!registration) return '';
+    const subscription = await registration.pushManager.getSubscription();
+    return subscription?.endpoint ?? '';
+  } catch {
+    return '';
+  }
+}
+
 export async function sendPartnerUpdate(input: {
   householdId: string;
   title: string;
   body: string;
   url: string;
+  senderEndpoint?: string;
 }): Promise<void> {
   const response = await authorizedFetch({
     action: 'partner-update',
@@ -180,6 +193,7 @@ export async function sendPartnerUpdate(input: {
     title: input.title,
     body: input.body,
     url: input.url,
+    ...(input.senderEndpoint ? { sender_endpoint: input.senderEndpoint } : {}),
   });
   if (!response.ok) throw new Error('partner');
 }

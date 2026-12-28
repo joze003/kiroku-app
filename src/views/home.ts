@@ -8,7 +8,17 @@ import { app } from '../state';
 import { navigate } from '../router';
 
 export function renderHome(root: HTMLElement): void {
-  root.innerHTML = '<div data-upcoming-deadlines></div><div class="quick-slot" data-quick-host></div><div data-board></div>';
+  root.innerHTML = `<div data-upcoming-deadlines></div>
+    <div class="ai-home-entry">
+      <button type="button" class="ai-launch-btn" data-testid="open-ai-capture">
+        <span class="ai-launch-mark" aria-hidden="true">AI</span>
+        <span class="ai-launch-txt"><b>AIおまかせ登録</b><small>カメラ・スクショ・URL・メモからまとめて登録</small></span>
+        <span class="ai-launch-go" aria-hidden="true">›</span>
+      </button>
+    </div>
+    <div class="quick-slot" data-quick-host></div>
+    <div data-board></div>`;
+  root.querySelector('[data-testid="open-ai-capture"]')?.addEventListener('click', () => navigate('/ai-capture'));
   renderUpcomingDeadlines(root.querySelector<HTMLElement>('[data-upcoming-deadlines]'));
   const quick = root.querySelector<HTMLElement>('[data-quick-host]');
   const board = root.querySelector<HTMLElement>('[data-board]');

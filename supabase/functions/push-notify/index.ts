@@ -21,6 +21,7 @@ type Body = {
   title?: unknown;
   body?: unknown;
   url?: unknown;
+  sender_endpoint?: unknown;
 };
 
 function corsHeaders(origin: string | null): Headers {
@@ -154,7 +155,7 @@ Deno.serve(async (req) => {
   let body: Body;
   try {
     const text = await req.text();
-    if (text.length > 4000) return json({ error: 'bad request' }, 400, headers);
+    if (text.length > 8000) return json({ error: 'bad request' }, 400, headers);
     body = text ? (JSON.parse(text) as Body) : {};
   } catch {
     return json({ error: 'bad request' }, 400, headers);
@@ -224,8 +225,10 @@ Deno.serve(async (req) => {
       const householdId = clip(body.household_id, 80);
       if (!householdId || !(await isMember(admin, householdId, user.id))) return json({ error: 'forbidden' }, 403, headers);
       const members = await householdMemberIds(admin, householdId);
-      const partners = members.filter((id) => id !== user.id);
-      const subs = await subscriptionsForUsers(admin, partners);
+      const senderEndpoint = clip(body.sender_endpoint, 2000);
+      const subs = senderEndpoint
+        ? (await subscriptionsForUsers(admin, members)).filter((row) => row.endpoint !== senderEndpoint)
+        : await subscriptionsForUsers(admin, members.filter((id) => id !== user.id));
       const title = clip(body.title, 80) || 'ぴぴのーと';
       const text = clip(body.body, 160) || '相手が記録を更新したよ';
       const url = clip(body.url, 300) || APP_URL;

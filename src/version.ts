@@ -2,13 +2,22 @@ import { esc } from './html';
 
 /** What changed in this version. Shown under the version line in 設定. */
 export const RELEASE_NOTES = [
-  '設定に通知設定を足して、このiPhoneで通知を受け取れるようにした',
-  'カテゴリごとに期限リマインド、毎日リマインド、相手の更新通知を選べるようにした',
-  'シークレットのカテゴリは通知を常にオフにした',
+  '記す画面に「AIおまかせ登録」を足し、カメラ・写真・スクショ・URL・メモからまとめて下書き登録できるようにした',
+  '見る画面に「AIに聞く」を足し、うろ覚えの言葉で記録を探せるようにした（シークレットはAI送信対象外）',
+  '一覧で完了を切り替えても先頭に戻らず、スクロール位置と年・月の開閉を保つようにした',
+  '同じアカウントでログインしている2台の間でも、相手の更新通知が届くようにした',
 ];
 
 /** Earlier versions, kept collapsed under the latest notes. */
 export const PREVIOUS_RELEASES = [
+  {
+    version: '1.5.0',
+    notes: [
+      '設定に通知設定を足して、このiPhoneで通知を受け取れるようにした',
+      'カテゴリごとに期限リマインド、毎日リマインド、相手の更新通知を選べるようにした',
+      'シークレットのカテゴリは通知を常にオフにした',
+    ],
+  },
   {
     version: '1.4.4',
     notes: [
